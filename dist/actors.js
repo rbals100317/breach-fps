@@ -1133,33 +1133,34 @@ export function modelFactory(T,audit){
  // Only the camera-relative presentation animates, so seams stay closed.
  const cutlery=new Map();
  function blade(key){
-  if(!cutlery.has(key))cutlery.set(key,bladeArt(T,key));
+  if(!cutlery.has(key))cutlery.set(key,bladeArt(T,key,audit));
   return cutlery.get(key);
  }
  function bladeView(scene){
   const root=group(scene),art=group(root),{link,oval,shell,done}=batch(root,fabric);
   root.visible=false;
   const patch=0x464e4e,ink=0x222931,thread=0x8a887a;
-  const A=v(-.21,.124,.163),B=v(-.024,.042,-.001),at=t=>A.clone().lerp(B,t).toArray();
-  link(at(0),at(.94),.114,.106,0x434c43);
-  for(let i=0;i<8;i++){
-   const a=.19+i*.082,r=.128-.003*i;
+  const A=v(-.182,.214,.15),B=v(-.009,.052,-.003),at=t=>A.clone().lerp(B,t).toArray();
+  link(at(-.85),at(.74),.108,.102,0x434c43);
+  for(let i=0;i<7;i++){
+   const a=.17+i*.076,r=.119-.0025*i;
    link(at(a-.11),at(a+.13),r,r*.97,i%2?0x50594c:0x3f483f,true);
   }
-  link(at(.73),at(.89),.106,.1,ink);
-  for(let j=0;j<6;j++)link(at(.744+j*.022),at(.752+j*.022),.107,.102,j===1?thread:0x303539);
-  link(at(.885),at(1),.097,.089,0x282d2a);
+  link(at(.695),at(.76),.11,.104,0x38403c);
+  link(at(.74),at(.905),.099,.098,ink);
+  for(let j=0;j<6;j++)link(at(.755+j*.026),at(.764+j*.026),.101,.099,j===1?thread:0x3a4146);
+  link(at(.892),at(1.05),.09,.086,0x282d2a);
   oval(-.008,.026,-.009,.118,.105,.082,ink,[.17,0,-.15]);
   oval(.002,.004,-.022,.113,.101,.082,ink);
   // Four padded ridges and recessed seams, with a separate raised palm patch.
   for(let j=0;j<4;j++){
-   const x=.036-j*.026,y=-.031+.004*Math.abs(1-j);
+   const x=.035-j*.025,y=-.031+.004*Math.abs(1-j);
    link([x,y+.022,-.029],[x,y-.009,.006],.027,.031,0x282f32);
    oval(x,y,.007,.029,.031,.039,patch,[.48,0,-.19]);
    link([x,y,.009],[x-.002,y+.026,.032],.028,.029,ink);
    oval(x-.002,y+.029,.033,.029,.036,.028,0x343b3e,[-.31,0,.12]);
-   shell(x-.003,y+.021,.045,.021,.021,.006,.002,patch,[.28,0,.1]);
-   for(const t of [-1,1])link([x-.01,y+.021+t*.006,.047+t*.001],[x+.005,y+.021+t*.006,.047+t*.001],.0015,.0015,0x64695f);
+   oval(x-.003,y+.021,.045,.023,.025,.009,patch,[.28,0,.1]);
+   for(const t of [-1,1])link([x-.01,y+.021+t*.005,.049+t*.001],[x+.005,y+.021+t*.005,.049+t*.001],.0015,.0015,0x64695f);
   }
   oval(.014,.043,.016,.091,.071,.067,ink,[0,.15,-.61]);
   link([-.007,.056,.024],[.028,.038,.042],.045,.044,0x303739);
@@ -1178,18 +1179,19 @@ export function modelFactory(T,audit){
    if(!root.visible)return false;
    if(key!==p.blade){
     key=p.blade;art.clear();art.add(blade(key));
+    art.rotation.x=key==='arc'?pi:0;
    }
    const moon=key==='arc',iris=key==='veil',phase=Math.min(1,(match.time-p.swungAt)/SWING_TIME);
    const pulse=sin(pi*Math.pow(phase,.71))**2,sweep=sin(2*pi*phase)*pulse;
    const u=inspect*(1-pulse),a=sin(t*2.7),b=sin(t*4.1);
    const lift=moon?.013*a:iris?.011*b:.009*a;
-   const drop=moon?.101:.133;
-   root.position.set((moon?.196:.189)-u*(moon?.114:.117)-pulse*.233+swayX+.009*sin(t*6.4)*bob,
-    -drop+.002*sin(2.4*t)+u*(drop-.059+lift)+.006*cos(t*12.8)*bob+.042*sweep-.014*pulse-.29*draw+swayY,
-    (moon?-.457:-.408)-.105*pulse+u*(moon?.046:.034)+.007*bob*sin(t*6));
+   const drop=moon?.115:.124;
+   root.position.set((moon?.18:.183)-u*(moon?.138:.111)-pulse*.233+swayX+.009*sin(t*6.4)*bob,
+    -drop+.002*sin(2.4*t)+u*(drop-(moon?.075:.059)+lift)+.006*cos(t*12.8)*bob+.042*sweep-.014*pulse-.29*draw+swayY,
+    (moon?-.475:-.428)-.105*pulse+u*(moon?.081:.054)+.007*bob*sin(t*6));
    root.rotation.set(.13+.024*sin(t*3)+sweep*.37+u*(moon?.47*b:iris?.64*a:.31*b),
-     .76-.41*pulse+u*((iris?.28:moon?.44:.35)*a-.76),
-     (moon?2.18:2.36)+u*(moon?.57+.21*a:iris?.57+.115*b:.49+.065*a)+pulse*1.05+.47*draw-.035*bob*sin(t*6.4),'ZXY');
+     (moon?.63:.76)*(1-u)-.41*pulse+u*(iris?.28:moon?.36:.35)*a,
+     (moon?2.76:2.4)+u*(moon?.32+.175*a:iris?.53+.115*b:.45+.065*a)+pulse*(moon?.66:1.01)+.47*draw-.035*bob*sin(t*6.4),'ZXY');
    return true;
   }
   return {update};

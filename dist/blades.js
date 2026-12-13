@@ -6,11 +6,18 @@ export const BLADES=Object.freeze({
 });
 export const BLADE_KEYS=Object.keys(BLADES);
 export const SWING_TIME=.54;
-export function bladeArt(T,key){
+export function bladeArt(T,key,audit){
  const item=BLADES[key],accent=new T.Color(item.color),group=new T.Group();
  group.name=item.name;
  // Coordinates are local to the graphic. Batch the relief, the satin faces
  // and the illuminated inlays into three draws with no image downloads.
+ const shapes=audit?[]:null;
+ function track(g){
+  g.computeBoundingBox();
+  const bounds=g.boundingBox.clone();
+  bounds.g=g;bounds.mat=new T.Matrix4();
+  shapes.push(bounds);
+ }
  const buffers=Array.from({length:3},()=>({positions:[],normals:[],colors:[]}));
  const v=new T.Vector3(),normal=new T.Vector3();
  const black=0x101820,dark=0x25303d,iron=0x536173,satin=0xb1c2d4,snow=0xe4f2ff;
@@ -25,6 +32,7 @@ export function bladeArt(T,key){
    buf.normals.push(normal.x,normal.y,normal.z);
    buf.colors.push(color.r,color.g,color.b);
   }
+  if(shapes)track(geo);
   geo.dispose();
  }
  function plate(xy,depth,col,bevel=1,layer=0,z=0){
@@ -36,8 +44,8 @@ export function bladeArt(T,key){
     bevelSegments:3,bevelSize:bevel,bevelThickness:bevel});
   add(geo.translate(0,0,z-depth*.5),col,layer);
  }
- function pair(xy,z,c,b=.3,k=0){
-  for(const sign of [1,-1])plate(xy,.7,c,b,k,sign*z);
+ function pair(xy,z,c,b=.3,k=0,relief=.7){
+  for(const sign of [1,-1])plate(xy,relief,c,b,k,sign*(z-(relief-.7)*.5));
  }
  function band(x,y,r,t,c,k=0,depth=0,start=0,span=Math.PI*2){
   const g=new T.TorusGeometry(r,t,10,Math.max(8,Math.ceil(span*12)),span);
@@ -55,7 +63,7 @@ export function bladeArt(T,key){
  }
  // Each contour sample spans a row of distinct triangular colour facets.
  function facet(rows,palette,ridge){
-  const data=buffers[1];
+  const data=buffers[1],start=data.positions.length;
   for(const sign of [1,-1]){
    const strip=rows.map(([x,y,u,w,d])=>ridge.map(([a,h])=>new T.Vector3(
     .001*(x+(u-x)*a),.001*(y+(w-y)*a),sign*.001*d*h)));
@@ -77,6 +85,11 @@ export function bladeArt(T,key){
      face(a[k],b[k],b[k+1],palette[k]);face(a[k],b[k+1],a[k+1],palette[k]);
     }
    }
+  }
+  if(shapes){
+   const geo=new T.BufferGeometry();
+   geo.setAttribute('position',new T.Float32BufferAttribute(data.positions.slice(start).map(x=>x*1000),3));
+   track(geo);
   }
  }
  if(key==='edge'){
@@ -103,7 +116,7 @@ export function bladeArt(T,key){
   plate([-90,-10,-82,-20,-73,-20,-66,-12,-66,19,-83,19,-90,9],23,iron,1.8);
   pair([-84,-9,-79,-15,-73,-15,-71,14,-84,9],13.9,black);
   gem(-77,0,14.6,5.6);gem(32,1,14,4);
-  for(const x of [-62,-56,-50])pair([x,-10,x+3,-10,x+10,10,x+7,10],15.4,accent,.15,2);
+  for(const x of [-62,-56,-50])pair([x,-10,x+3,-10,x+10,10,x+7,10],15.4,accent,.15,2,2.1);
  }else if(key==='arc'){
   const rows=[];
   for(let j=0;j<=32;j++){
@@ -115,8 +128,13 @@ export function bladeArt(T,key){
     [[0,0],[.042,.52],[.12,.76],[.31,1],[.53,1],[.69,.79],[.965,.19],[1,0]]);
   for(let i=0;i<9;i++){
    const a=.028+i*.113,z=7.28;
-   const xy=(r,u)=>[72+r*Math.sin(u),98-r*Math.cos(u)];
-   pair([...xy(119,a),...xy(119,a+.075),...xy(124,a+.092),...xy(124,a+.061)],z*(1-(a/1.67)**5),accent,.06,2);
+   const xy=(v,u)=>{
+    const t=(u+.24)/1.88;
+    const r=89+(1-v)*52*(1-t**3.1)+v*(9*Math.sin(t*Math.PI)-2*(1-t));
+    return [72+r*Math.sin(u),98-r*Math.cos(u)];
+   };
+   pair([...xy(.50,a),...xy(.50,a+.075),...xy(.36,a+.092),...xy(.36,a+.061)],
+    z*(1-((a+.24)/1.88)**5),accent,.06,2,1.1);
   }
   plate([-81,-7,-71,-18,-33,-22,28,-29,47,-39,67,-38,70,-10,59,16,52,20,39,8,24,10,18,14,8,11,0,13,-7,19,-21,16,-31,20,-37,26,-55,25,-77,32],23,black,2);
   plate([-76,-4,-67,-15,39,-27,55,-34,64,-31,51,2,-59,25,-75,20],25,0x127b83,1.45);
@@ -189,5 +207,6 @@ export function bladeArt(T,key){
   }
   group.add(new T.Mesh(g,mat));
  }
+ if(shapes)audit(key,shapes);
  return group;
 }
