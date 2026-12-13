@@ -1,4 +1,6 @@
 // Optional GitHub Actions smoke test. Render fixed camera positions for art review.
+import {Match} from '../dist/core.js';
+import {summarizeMatch} from '../dist/record.js';
 import {reviewMotion} from './preview.mjs';
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -291,11 +293,28 @@ try{
  assert.equal(await page.$eval('#zone',el=>el.hidden),false);
  await page.keyboard.press('v');await page.keyboard.down('w');await page.keyboard.down('Shift');
  await page.evaluate(()=>window.stepGame(5));await snap('relay-run');
+ await page.keyboard.press('h');await snap('relay-left');
+ assert.equal(await page.evaluate(()=>window.breachDiagnostics().motion.handSide),'left');
+ await page.keyboard.press('h');
  await page.keyboard.up('Shift');await page.keyboard.up('w');
+ // Seed only the private history store with real, deterministic CPU match data.
+ const recaps=[];
+ for(const mode of ['relay','dm']){
+  let seed=42;
+  const m=new Match({mode,spectator:true,map:'alpine',rng:()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)});
+  for(let i=0;i<60*331&&m.phase!=='ended';i++){m.update(1/60);m.events.length=0;}
+  assert.equal(m.phase,'ended');recaps.push(summarizeMatch(m));
+ }
+ await page.evaluate(rows=>localStorage.setItem('breach-recaps',JSON.stringify(rows)),recaps);
  await page.goto(base+'BREACH.html');
  await page.waitForFunction(()=>window.breachDiagnostics?.().mode==='lobby');
  await page.click('#settingsBtn');await page.select('#quality','low');await page.click('#closeSettings');
  await snap('low');
+ await page.click('#record');await snap('recap');
+ assert.ok(await page.$eval('#line0',n=>n.getAttribute('d').length>80));
+ await page.select('#savedGames','1');assert.equal(await page.$eval('#resultExtraLabel',el=>el.textContent),'헤드샷');
+ await page.keyboard.press('Escape');
+ assert.ok(await page.$eval('#results',el=>el.classList.contains('hidden')));
  await page.click('#settingsBtn');await page.select('#quality','ultra');await page.select('#stats','on');await snap('settings');
  await page.click('#closeSettings');await page.click('[data-map="solara"]');
  await snap('ultra');
@@ -330,6 +349,17 @@ try{
  await page.select('#armSpeed','0.25');
  await page.evaluate(()=>window.stepGame(4));
  assert.equal(await page.$eval('#armSeconds',el=>el.value),'0.88s');
+ await page.keyboard.press('Period');await snap('hands-step');
+ assert.equal(await page.$eval('#armSeconds',el=>el.value),'0.90s');
+ await page.keyboard.press('Comma');await page.keyboard.press('h');await snap('hands-left');
+ assert.equal(await page.$eval('#armSeconds',el=>el.value),'0.88s');
+ await page.keyboard.press('h');await page.click('#armInspect');
+ await page.$eval('#armSeek',el=>{el.value=519;el.dispatchEvent(new Event('input'));});
+ await snap('hands-display');
+ await page.keyboard.press('ArrowLeft');await snap('hands-arc');
+ assert.equal(await page.$eval('#armTitle',el=>el.textContent),'TIDAL');
+ await page.keyboard.press('z');await snap('hands-regular');
+ assert.equal(await page.$eval('#armExpand',el=>el.getAttribute('aria-pressed')),'false');
  await page.click('#armBack');
  await page.goto(base+'?showcase=43#effects');
  await page.waitForFunction(()=>window.breachDiagnostics?.().motion.preview==='effect');

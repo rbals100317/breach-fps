@@ -357,3 +357,52 @@ select:hover{border-color:#ffffff92}option{color:white;background:#151b23}
 @media(max-width:850px){#zone{top:151px;left:9px;transform:scale(.74);transform-origin:top left}}
 @media(max-height:532px) and (min-width:851px){.menu-content>.eyebrow,.mode small{display:none}.menu-content h1{font-size:26px}}
 
+
+.quick #record{padding:0 12px;margin-right:0;color:#ffe1a0}
+.quick #record:disabled{background:none;border-color:transparent;cursor:default;color:#dae0e4}
+#results .results-panel{width:min(650px,95vw);padding:clamp(18px,3.5vh,34px);background:linear-gradient(140deg,#233442,#111d28 63%,#111820);border-top:2px solid #f5bf67}
+#resultTitle{font-size:clamp(32px,6.8vh,62px);line-height:1.1;margin:2px 0 8px;color:#6ff1e4;font-style:italic;font-weight:900}
+#resultTitle[data-result="1"]{color:#ffa967}
+#resultTitle[data-result="2"]{color:#f7f8fa}
+#resultSub{font-size:15px;letter-spacing:1px}
+#resultEyebrow{letter-spacing:1px;font-size:12px}
+#savedGames{margin-bottom:18px;width:100%;height:38px;background:#0c1823;color:#f8fbff;border:1px solid #8193a34d;text-align:center;padding:0 10px}
+#savedGames[hidden],#again[hidden]{display:none}
+#results footer{display:flex;align-items:stretch;gap:10px;margin-top:20px}
+#results footer button{margin:0;flex:1;font-size:14px;min-height:42px}
+#results .result-stats{margin:15px 0;gap:0;padding:14px 0}
+.result-stats>div{flex:1}
+#results .result-stats b{font:700 clamp(21px,4.2vh,36px) Arial,sans-serif;margin-bottom:3px}
+.result-stats>div+div{border-left:1px solid #b7dcff1e}
+#progression{width:100%;height:auto;display:block;margin-top:4px;background:linear-gradient(#21334200,#96d7ff07)}
+.chart-head,.axis{display:flex;align-items:center;gap:15px;font-size:12px}
+.chart-head b:before{content:'';display:inline-block;width:7px;height:7px;background:currentColor;margin-right:6px}
+#resultTeam{color:#6ff1e4}
+#resultRival{color:#ffa967}
+#resultMore{margin-left:auto;color:#bacbd1;font-size:11px}
+.axis{color:#96afbd;justify-content:space-between;font:11px monospace}
+@media(max-height:620px){
+ #results .results-panel{padding:16px 22px}
+ #savedGames{margin-bottom:10px;height:30px}#results footer{margin-top:12px}
+ #results .result-stats{padding:9px 0;margin:10px 0}
+}
+@media(max-width:850px){.quick #record:not(:disabled){display:flex;font-size:11px;padding:0 6px}}
+@media(max-width:600px){
+ .chart-head{gap:6px;font-size:11px;flex-wrap:wrap}
+ #resultMore{font-size:10px}#results .result-stats span{font-size:10px}
+ .quick #record:not(:disabled){font-size:0}.quick #record:not(:disabled):before{content:'전적';font-size:11px}
+}
+
+
+#armLegend{display:none}
+#armExpand{font:700 12px Arial;white-space:nowrap;color:#d9e4ed;background:#c6e7ff0b;border:1px solid #c6e7ff35;padding:7px 10px}
+#armExpand:hover,#armExpand[aria-pressed=true]{border-color:var(--finish);color:var(--finish)}
+#armory.expanded{padding:0 2.5vw 1vh;gap:2vh;grid-template-rows:clamp(44px,8vh,75px) 1fr}
+#armory.expanded #collection,#armory.expanded .plaque,#armory.expanded .indices,#armory.expanded footer{display:none}
+#armory.expanded .arm-layout{grid-template-columns:1fr;grid-template-rows:1fr;gap:0}
+#armory.expanded .studio{grid-template-rows:1fr auto}
+#armory.expanded #armLegend{pointer-events:none;position:absolute;top:4%;left:2.3%;display:grid;gap:7px;text-shadow:0 2px 9px #111a}
+#armBeat{font:900 clamp(15px,1.4vw,22px) Arial;color:var(--finish)}
+#armLegend small{color:#d5e3eacc;font-size:12px}
+@media(max-width:640px){#armLegend small{display:none}#armExpand{padding:5px}#armClips button,#armReset{padding:5px}}
+

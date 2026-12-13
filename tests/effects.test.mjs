@@ -70,15 +70,18 @@ test('Operator variants share batched meshes and keep independent animated joint
   assert.equal(hits.length,8);assert.equal(hits.filter(p=>p.userData.head).length,1);
   assert.equal(head.children[0].geometry,other.g.getObjectByName('Head').children[0].geometry);
   assert.notEqual(head,other.g.getObjectByName('Head'));
-  const poses=new Set(),feet=new Set();
+  const poses=new Set(),feet=new Set(),arms=new Set();
+  const arm=g.getObjectByName('Left sleeve'),otherArm=g.getObjectByName('Right sleeve');
+  assert.ok(arm&&otherArm);
   for(let i=0;i<100;i++){
    actor.tick({alive:true,x:0,y:0,z:0,yaw:i*.043,move:4},1/60,i/60);
    g.updateMatrixWorld();
+   arms.add(arm.rotation.z.toFixed(4)+'/'+otherArm.rotation.x.toFixed(4));
    poses.add(head.rotation.y.toFixed(4));feet.add(boot.rotation.x.toFixed(4));
    boot.getWorldPosition(point);assert.ok(point.y>.061&&point.y<.253);
    assert.ok(hits.every(o=>o.matrixWorld.elements.every(Number.isFinite)));
   }
-  assert.ok(poses.size>12&&feet.size>12);
+  assert.ok(poses.size>12&&feet.size>12&&arms.size>12);
   let triangles=0;
   g.traverse(o=>{if(o.isMesh&&o.material.visible)triangles+=(o.geometry.index?.count||o.geometry.attributes.position.count)/3;});
   assert.ok(triangles<12500);

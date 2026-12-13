@@ -1092,6 +1092,12 @@ export function modelFactory(T,audit){
    for(let i=0;i<3;i++)bandAt(shoulder,elbow,.57+i*.124,.623+i*.124,.208-.004*i,trim);
    oval(...elbow,.187,.17,.176,suit);
    oval(elbow[0]+k*.046,elbow[1]-.037,elbow[2]+.034,.14,.135,.13,carbon);
+   // Split the two forearms at their pivot while retaining batched meshes.
+   {
+   const arm=group(body,...elbow),lower=batch(arm);
+   arm.name=k===1?'Right sleeve':'Left sleeve';
+   const {link,oval}=lower;
+   const bandAt=(a,b,t,u,w,c)=>link(along(a,b,t),along(a,b,u),w,w*.99,c);
    link(elbow,wrist,.143,.147,trim);
    link(elbow,along(elbow,wrist,.815),.175,.17,suit,true);
    for(let j=0;j<3;j++)bandAt(elbow,wrist,.33+j*.131,.383+j*.135,.191-j*.006,trim);
@@ -1099,6 +1105,9 @@ export function modelFactory(T,audit){
    bandAt(elbow,wrist,.76,.805,.167,steel);
    oval(...wrist,.134,.14,.142,carbon);
    for(let j=0;j<4;j++)oval(wrist[0]+.026*k,wrist[1]+.023,wrist[2]-.069+.026*j,.093,.095,.033,0x353938);
+   const mesh=lower.done();
+   mesh.position.copy(arm.position).multiplyScalar(-1);
+   }
   }
 
   done();
@@ -1159,22 +1168,33 @@ export function modelFactory(T,audit){
    proxy(hip,cube,k*.024,-.18,-.018,.218,.523,.243);
    proxy(hip.children[0],cube,k*.039,-.19,0,.209,.458,.253);
   }
-  const prop=new T.Mesh(silhouette('ar'),crowd);body.add(prop);
+  const sleeveL=body.getObjectByName('Left sleeve'),sleeveR=body.getObjectByName('Right sleeve');
+  const prop=new T.Mesh(silhouette('ar'),crowd);sleeveR.add(prop);
   prop.receiveShadow=true;
   const head=body.getObjectByName('Head'),feet=[left,right].map(l=>l.getObjectByName('Boot'));
-  let phase=id*.76,speed=0,outfit;
+  let phase=id*.76,speed=0,outfit,pose=0,prior=0,after=0,reach=0;
   function tick(a,dt,t){
    g.visible=a.alive;if(!a.alive)return;
    if((a.slot||'ar')!==outfit){
-    outfit=a.slot||'ar';prop.geometry=silhouette(outfit);prop.position.set(.103,.39,WEAPONS[outfit].side?-.232:-.221);
+    outfit=a.slot||'ar';prop.geometry=silhouette(outfit);prop.position.set(.103,.39,WEAPONS[outfit].side?-.232:-.221).sub(sleeveR.position);
    }
-   prop.visible=!a.cast;prop.rotation.x=a.reloadAt?.32:0;
+   prop.visible=!a.cast;
+   prior+=dt;
+   if(a.reloadAt&&prior>=WEAPONS[outfit].reload)prior=0;
+   if(!a.reloadAt)prior=WEAPONS[outfit].reload;
+   const wave=a.reloadAt?sin(prior/WEAPONS[outfit].reload*pi):0;
+   pose=T.MathUtils.damp(pose,wave,16,dt);
+   after=T.MathUtils.damp(after,pose,10.5,dt);
+   reach=T.MathUtils.damp(reach,a.cast?(a.cast.released?1:-.71):0,15,dt);
    speed=T.MathUtils.damp(speed,Math.min(1,a.move/3.5),15,dt);phase+=dt*speed*10.4;
    g.position.set(a.x,a.y||0,a.z);
    const gap=a.yaw-g.rotation.y;
    g.rotation.y+=Math.atan2(Math.sin(gap),Math.cos(gap))*(1-Math.exp(-dt*21));
    const gait=sin(phase),breathe=sin(t*2.3+id);
    const lead=T.MathUtils.clamp(Math.atan2(sin(gap),cos(gap)),-.39,.39);
+   const lift=.024*speed*cos(phase*2-.32)+.009*breathe;
+   sleeveR.rotation.set(lift+.219*pose+.46*reach,-.08*pose+.042*lead,-.18*pose-.21*reach);
+   sleeveL.rotation.set(.91*lift-.365*after-.41*reach,.301*pose+.041*lead,.144*after-.2*reach+.026*gait*speed);
    body.position.y=.929+(.036*Math.abs(gait)-.014)*speed+.005*breathe;
    body.position.x=.014*speed*cos(phase);
    body.rotation.x=-.047-.114*speed+(a.cast?.released?.19:a.cast?-.14:0);
@@ -1326,6 +1346,7 @@ export function modelFactory(T,audit){
     grip.position.y+=cos(step*2)*pace*.014+.041*(opts.jump||0);
     grip.rotation.z+=.073*pace*sin(step);
     applyInertia(grip,opts.hand,1-swing);
+    grip.position.y-=.27*(opts.lower||0);
     const open=motionRamp(age,.135,.222)*(1-motionRamp(age,.29,.50));
     thumb.rotation.set(open*.52,.38*open,.055*sin(t*2.4)-.24*open);
     for(let j=0;j<4;j++){
@@ -1361,17 +1382,39 @@ export function modelFactory(T,audit){
  // Cuffs follow the wrist. The far end is constrained in camera space:
  // a rotating hand can never pull a cut-off sleeve across the lens.
  function animatedSleeve(parent,anchor,radius,side,short=false){
-  const {link,done}=batch(parent,fabric);
+  const {link,done,contour}=batch(parent,fabric);
   const at=t=>[0,t,0];
-  link(at(-.12),at(1.22),radius*.85,radius*.85,0x313937);
-  for(let i=0;i<8;i++){
-   const a=.255+i*.115,r=radius*(.9+.035*i+.062*sin(i*4.31));
-   link(at(a-.106),at(a+.125),r,r*.96,i%2?0x485145:0x3f483f,true);
+  const section=(y,w,d,light=1,ruffle=.02,offset=0)=>[y,offset*side,0,radius*w,radius*d,light,ruffle];
+  // Vary the ellipse along the forearm. Fabric bunches just below the
+  // narrower wrist wrap. The seams follow the surface of each fold.
+  const folds=[section(.109,.751,.736,.56),section(.18,.908,.87,.82),section(.21,.993,.934,1,.055),
+   section(.233,.986,.922,.91,.048),section(.251,.909,.858,.67,.057),
+   section(.295,1.045,.963,1.07,.083),section(.327,1.04,.951,1,.047),
+   section(.336,.993,.902,.76,.071),section(.394,1.105,1.002,1,.056),
+   section(.493,1.149,1.03,1,.042,.002),section(.561,1.127,1.056,.86,.07,.002),
+   section(.605,1.172,1.108,1,.054),section(.741,1.224,1.14,1,.043),
+   section(.783,1.209,1.1,.81,.081),section(.83,1.27,1.15,1,.036),
+   section(.98,1.267,1.15,.97),section(1.25,1.23,1.18,.84)];
+  contour(folds,0x464f49,22,.93);
+  for(let j=0;j<6;j++){
+   const a=pi/3*j+.26,points=[];
+   for(let k=0;k<folds.length;k++){
+    const [y,x,z,w,d,,c]=folds[k];
+    const radius=.52*(1+c*(.69*sin(a*3+k*2.5)+.31*cos(5*a+k*1.14)));
+    points.push([x+radius*w*cos(a),y,z+radius*d*sin(a)]);
+    if(k>0)link(points[k-1],points[k],.0022,.0022,0x343c38,true);
+   }
   }
-  link(at(.18),at(.249),radius*.965,radius*.93,0x3a423e);
-  link(at(.015),at(.195),radius*.86,radius*.88,0x252d32);
-  for(let j=0;j<6;j++)link(at(.037+j*.025),at(.044+j*.025),radius*.888,radius*.905,j===4?thread:0x3b4348);
-  link(at(-.065),at(.036),radius*.807,radius*.807,carbon);
+  contour([section(-.066,.672,.599),section(-.01,.761,.711),section(.038,.796,.763),
+   section(.107,.827,.779),section(.17,.855,.829,.7)],0x222a30,20,.81);
+  link(at(.046),at(.173),radius*.876,radius*.893,0x181f24);
+  link(at(.056),at(.157),radius*.894,radius*.913,0x333a3c);
+  for(let j=0;j<3;j++)link(at(.072+j*.022),at(.077+j*.022),radius*.914,radius*.916,j===0?thread:0x202729);
+  link(at(.164),at(.191),radius*.91,radius*.935,0x272e33);
+  for(let j=0;j<20;j++){
+   const a=j*pi/10,b=a+.152;
+   link([radius*.46*cos(a),.142,radius*.46*sin(a)],[radius*.46*cos(b),.142,radius*.46*sin(b)],.0012,.0012,0x8b9083,true);
+  }
   const arm=done(),direction=v(0,0,0),inverse=new T.Quaternion();
   arm.name='Cuff';arm.position.copy(anchor);
   return (x,y,z)=>{
@@ -1462,7 +1505,7 @@ export function modelFactory(T,audit){
    palm.rotation.set(
     .315+.13*swing+.13*open+.073*wave-.22*reach-.32*draw+.28*jump+.039*lift,
     -.478-.106*swing-.16*open+.37*wave+.143*side+.066*roll+.31*reach,
-    .604-.128*swing+.373*open-.491*wave+.061*flight-.201*travel-.33*reach-.14*roll+.26*draw,
+    .467-.128*swing+.308*open-.419*wave+.061*flight-.201*travel-.33*reach-.14*roll+.26*draw,
     'YXZ');
    for(let j=0;j<4;j++){
     const {finger,tip}=fingers[j];
@@ -1490,12 +1533,22 @@ export function modelFactory(T,audit){
   palm.oval(.002,.004,-.022,.113,.101,.082,ink);
   palm.oval(.014,.043,.016,.091,.071,.067,ink,[0,.15,-.61]);
   palm.oval(.002,.057,.009,.097,.047,.066,0x323b3e);
+  palm.oval(-.021,.028,.026,.066,.071,.033,0x303939,[.18,.11,-.29]);
+  for(let j=0;j<4;j++){
+   const x=-.037+.024*j;
+   palm.oval(x,.012,.016,.027,.039,.038,0x353d3d,[.32,0,.13]);
+   palm.link([x-.01,.018,.036],[x+.01,.022,.036],.0017,.0017,0x666c5e);
+  }
+  palm.link([-.038,.033,.042],[-.017,.042,.044],.002,.002,0x5c625c);
+  palm.link([-.017,.042,.044],[.003,.045,.042],.002,.002,0x5c625c);
   palm.done();
   for(let j=0;j<4;j++){
    const x=.035-j*.025,y=-.031+.004*Math.abs(1-j);
    const finger=group(hand,x,y+.022,-.029),digit=batch(finger,fabric);
    const tip=group(finger,0,-.026,.036),pad=batch(tip,fabric);
    finger.name='Finger '+j;
+   const taper=[.99,1.04,.973,.854][j];
+   finger.scale.set(.99,.927+.073*taper,taper);
    digit.link([0,0,0],[0,-.031,.035],.027,.031,0x282f32);
    digit.oval(0,-.022,.036,.029,.031,.039,patch,[.48,0,-.19]);
    digit.oval(0,-.004,.004,.029,.03,.034,ink);
@@ -1511,11 +1564,14 @@ export function modelFactory(T,audit){
   thumb.name='Thumb';
   pad.link([0,0,0],[.035,-.018,.018],.045,.044,0x303739);
   pad.oval(.036,-.021,.018,.049,.044,.044,0x393e42);
-  pad.link([.035,-.02,.018],[.05,-.05,.018],.038,.043,0x464b4b);
-  pad.oval(.051,-.047,.018,.037,.048,.041,0x353b3e,[0,-.1,-.24]);
-  pad.shell(.053,-.045,.038,.022,.028,.006,.003,0x222932,[0,.1,-.22]);
-  for(let j=0;j<4;j++)pad.link([.043,-.053+.005*j,.042],[.06,-.052+.005*j,.041],.0013,.0013,thread);
   pad.done();
+  const distal=group(thumb,.035,-.021,.018),cap=batch(distal,fabric);
+  distal.name='Thumb tip';
+  cap.link([0,0,0],[.016,-.03,.001],.038,.043,0x464b4b);
+  cap.oval(.016,-.029,.001,.037,.048,.041,0x353b3e,[0,-.1,-.24]);
+  cap.shell(.018,-.024,.02,.022,.028,.006,.003,0x222932,[0,.1,-.22]);
+  for(let j=0;j<4;j++)cap.link([.008,-.032+.005*j,.024],[.025,-.031+.005*j,.023],.0013,.0013,thread);
+  cap.done();
   let key=null;
   function update(match,t,draw,inspect,bob,swayX,swayY,opts={}){
    const p=match.player;
@@ -1544,10 +1600,12 @@ export function modelFactory(T,audit){
     const rest=key==='arc'?-.022*j:key==='edge'?.01*j:-.014*j;
     const follow=motionRamp(cue,.11*j,.675+.09*j);
     finger.rotation.set(rest+follow*(.066+.041*j)-squeeze+relax*(.825+.036*j)-.056*press+lift+.06*look*sin(t*5-j),0,
-      (.166*relax-.035)*(1.5-j));
+      (.198*relax-.035)*(1.5-j));
     tip.rotation.x=.156*follow-.8*squeeze+relax*(1.52-.041*j)-.05*press+.065*look*sin(t*4-j*.75);
    }
-   thumb.rotation.set(-.42*open-.185*cue,.22*open+.057*look+.106*cue,.51*open+.05*press+lift+.14*cue);
+   thumb.rotation.set(-.23*open-.185*cue,-.18*open+.057*look+.106*cue,.135*open+.05*press+lift+.14*cue);
+   distal.rotation.set(.14*open-.073*cue,.22*cue-.146*open,.465*open-.073*press-.131*cue);
+   thumb.position.set(-.007+.019*open,.056-.018*open,.024+.01*open);
    hand.rotation.set(.34*open,-.038*look-.27*state.orbit,.03*look+.23*state.orbit);
    sleeve(.32-.09*open+.021*(opts.hand?.side||0),-.47,-.055);
    ribbon.update(key,root,art,t,state.trail);

@@ -52,19 +52,23 @@ export function createEnvironment(T,scene,level,renderer){
  sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-70,right:70,bottom:-70,top:70,near:1,far:238});
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00018;sun.shadow.normalBias=.021;sun.shadow.radius=2;
  root.add(ambient,sun,sun.target);
+ const time={value:0};
  const sky=new T.Mesh(new T.SphereGeometry(186,48,24),new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,
-  uniforms:{noiseMap:{value:grain},sunDir:{value:sun.position.clone().normalize()},topColor:{value:col(alpine?0x246598:night?0x101c3b:old?0x4887ad:0x1466a4)},horizon:{value:col(night?0x68758f:old?0xffdfb5:0xd1e9ee)}},
+  uniforms:{time,noiseMap:{value:grain},sunDir:{value:sun.position.clone().normalize()},topColor:{value:col(alpine?0x246598:night?0x101c3b:old?0x4887ad:0x1466a4)},horizon:{value:col(night?0x68758f:old?0xffdfb5:0xd1e9ee)}},
   vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`
-   varying vec3 d;uniform sampler2D noiseMap;uniform vec3 sunDir,topColor,horizon;
+   varying vec3 d;uniform float time;uniform sampler2D noiseMap;uniform vec3 sunDir,topColor,horizon;
    void main(){
     vec3 v=normalize(d);float h=max(v.y,0.);float l=max(dot(v,sunDir),0.);
     vec3 sky=mix(horizon,topColor,pow(smoothstep(-.03,.82,h),.4));
-    vec2 uv=v.xz/(h+.045)*vec2(.24,.39);
-    float f=texture2D(noiseMap,uv*.11).r*.54+texture2D(noiseMap,uv*.39).r*.30+texture2D(noiseMap,uv*.95).r*.16;
+    vec2 wind=vec2(.00215,-.00062)*time;
+    vec2 uv=v.xz/(h+.045)*vec2(.24,.39)+wind;
+    float f=texture2D(noiseMap,uv*.11).r*.54+texture2D(noiseMap,uv*.39+wind*.17).r*.30+texture2D(noiseMap,uv*.95).r*.16;
     float cloud=smoothstep(.48,.68,f)*smoothstep(.015,.18,h);
-    sky=mix(sky,horizon*1.24,cloud*.82);
+    float rim=smoothstep(.42,.59,f)*(1.-smoothstep(.59,.69,f))*smoothstep(.05,.26,h);
+    sky=mix(sky,horizon*(1.30-.21*cloud),cloud*.84);
+    sky+=horizon*rim*(.065+.19*pow(l,7.));
     sky+=horizon*(pow(l,10.)*.28+pow(l,90.)*.57+pow(l,1600.));
     gl_FragColor=vec4(sky,1.);
     #include <colorspace_fragment>
@@ -73,7 +77,7 @@ export function createEnvironment(T,scene,level,renderer){
  sky.renderOrder=-1;root.add(sky);
  // Material detail uses world-space coordinates to keep one texel scale across walls of any size.
  const wet=new T.WebGLRenderTarget(1,1),mirror=new T.PerspectiveCamera(),resolution=new T.Vector2();
- const reflectOn={value:0},time={value:0};
+ const reflectOn={value:0};
  function weather(material,type){
   material.customProgramCacheKey=()=>level.id+type;
   material.onBeforeCompile=s=>{
@@ -1225,6 +1229,40 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
     fragmentShader:'varying float a;void main(){gl_FragColor=vec4(.72,.82,.94,a);}'});
   rainfall=new T.LineSegments(g,m);root.add(rainfall);
  }
+ // Flecks over the port and plaza drift at different heights. Reuse the
+ // arena clock and one static attribute buffer to avoid per-particle work.
+ let flecks;
+ if(old||port){
+  const data=[];
+  for(let j=0;j<1850;j++){
+   const x=43*sin(j*5.42537),z=51*cos(j*13.7321);
+   if(level.galleries.some(({open:b})=>Math.abs(b.x-x)<b.w/2+2&&Math.abs(b.z-z)<b.d/2+2))continue;
+   data.push(x,.32+7.4*(j*.381966%1),z);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(data,3));
+  const sheen=new T.ShaderMaterial({
+   transparent:true,depthWrite:false,uniforms:{time,tint:{value:col(old?0xffd695:0xdbf2ff)}},
+   vertexShader:`uniform float time;
+    varying float alpha;
+    void main(){
+     float k=float(gl_VertexID);
+     float t=k+time*(.51+.33*sin(k));
+     vec3 pos=position+vec3(1.46*sin(t*.74),.26*cos(t),.89*sin(t*1.11));
+     vec4 v=modelViewMatrix*vec4(pos,1.);
+     alpha=.4*pow(.5+.5*sin(2.3*t),2.)*smoothstep(1.,3.5,-v.z)*(1.-smoothstep(8.,24.,-v.z));
+     gl_Position=projectionMatrix*v;
+     gl_PointSize=clamp((18.+7.*sin(k*.94))/max(-v.z,1.),1.,5.);
+    }`,
+   fragmentShader:`varying float alpha;uniform vec3 tint;
+    void main(){
+     vec2 c=gl_PointCoord-.5;
+     gl_FragColor=vec4(tint,alpha*(1.-smoothstep(.01,.25,dot(c,c))));
+     #include <colorspace_fragment>
+    }`
+  });
+  flecks=new T.Points(geo,sheen);root.add(flecks);
+ }
  // Contact shading from the resolved depth buffer. The view model is rendered afterwards
  // so foreground hands never cause a dark halo on distant walls.
  // Independent periodic noise for the haze. Surface grain deliberately has
@@ -1402,6 +1440,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   sun.shadow.mapSize.set(size,size);sun.castShadow=enabled;
   renderer.shadowMap.enabled=enabled;renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=enabled;
   reflectOn.value=night&&enabled?1:0;
+  if(flecks)flecks.visible=enabled;
   for(const m of Object.values(styles))m.needsUpdate=true;
   floor.material.needsUpdate=true;
  }

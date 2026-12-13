@@ -21,12 +21,13 @@ export function handDynamics(){
   if(flying&&!air)springs[4].v=-Math.min(7.7,4.1+Math.abs(springs[4].x)*5);
   if(!flying&&air&&up>0)springs[4].v=-4.1;
   flying=air;
+  const lastRoll=springs[2].x*.8-springs[0].x*.4;
   const s=followHand(springs[0],13,handLimit(side),dt);
   const f=followHand(springs[1],15,handLimit(front),dt);
   const yaw=followHand(springs[2],22,handLimit(x),dt);
   const pitch=followHand(springs[3],19,handLimit(y),dt);
   const lift=followHand(springs[4],15,air?handLimit(up/8):0,dt);
-  const wrist=followHand(springs[5],12,yaw*.8-s*.4,dt);
+  const wrist=followHand(springs[5],12,(lastRoll+yaw*.8-s*.4)*.5,dt);
   const dip=followHand(springs[6],14,low,dt);
   frame.side=scale*s;frame.front=scale*f;
   frame.turn=scale*yaw;frame.tilt=scale*pitch;
@@ -61,7 +62,7 @@ export function previewStride(seconds){
    const front=ramp((t-.15)*4)*ramp((3.34-t)*4),up=6.1-17*(t-1.44);
    const x=Math.sin(t*5)*.33*run-.83*side,y=air?-.35:Math.sin(t*8)*.17*bob;
    const hand=driver.advance(1/hz,{front,side,x,y,air,up});
-   step+=(4.4+bob*(2.7+run*1.2))/hz;
+   step+=(3.46+bob*(4.54+run*1.78))/hz;
    walkCache.push({step,run,bob,hand:{...hand},jump:hand.height,swayX:0,swayY:0});
   }
  }
@@ -76,4 +77,45 @@ export function applyInertia(g,hand,scale){
  g.rotation.z+=scale*(.067*side+.039*lean-.062*roll-.021*stop);
  g.rotation.x+=scale*(-.053*tilt-.054*stop+.026*snap);
  g.rotation.y+=scale*(.047*turn+.029*roll-.024*side);
+}
+
+// Preserve the last actual frame during a switch, even halfway through a
+// flourish. Reuse mesh references and matrices, never clone a material or a
+// large texture. The parent descends, and incoming art rises on its own clip.
+export function handExit(T,scene){
+ const root=new T.Group(),pool=[],inverse=new T.Matrix4();
+ root.name='Outgoing pose';root.visible=false;scene.add(root);
+ let age=1;
+ function clear(){root.visible=false;age=1;}
+ function start(){
+  if(age<.05)return;
+  clear();scene.updateMatrixWorld(true);inverse.copy(scene.matrixWorld).invert();
+  let count=0;
+  scene.traverseVisible(node=>{
+   if(!node.isMesh||node.material.transparent)return;
+   const part=pool[count]??(pool[count]=new T.Mesh(node.geometry,node.material));
+   if(!part.parent)root.add(part);
+   part.matrixAutoUpdate=false;part.matrix.multiplyMatrices(inverse,node.matrixWorld);part.matrixWorldNeedsUpdate=true;
+   part.geometry=node.geometry;part.material=node.material;
+   if(node.morphTargetInfluences){
+    part.morphTargetInfluences=node.morphTargetInfluences.slice();
+   }else part.morphTargetInfluences=undefined;
+   part.visible=true;count++;
+  });
+  for(let i=count;i<pool.length;i++)pool[i].visible=false;
+  if(!count)return;
+  root.position.set(0,0,0);root.rotation.set(0,0,0);
+  root.visible=true;age=0;
+ }
+ function advance(dt){
+  if(!root.visible)return 0;
+  age+=dt;
+  const t=Math.min(1,age/.115);
+  if(t>=1){clear();return 0;}
+  const q=t*t*(2-t);
+  root.rotation.set(-.329*q,.12*q,-.142*q);
+  root.position.set(.026*q,-.52*q,.043*q);
+  return Math.max(0,1-t*1.25);
+ }
+ return {start,advance,clear};
 }

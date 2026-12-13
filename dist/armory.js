@@ -75,11 +75,18 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  // Render the exact first-person rig into the existing studio viewport.
  // The preview has its own clock; seeking never touches the live match.
  let preview=null,closeRig,lastSwing=false;
+ const take=new T.Group();scene.add(take);
  const monitor=new T.PerspectiveCamera(54,1,.015,5);
  const mock={time:0,player:{alive:true,melee:true,blade:null,swungAt:-5}};
+ function enlarge(on){
+  ui.classList.toggle('expanded',on);
+  $('armExpand').textContent=on?'축소':'확대';
+  $('armExpand').setAttribute('aria-pressed',String(on));
+ }
+ $('armExpand').onclick=()=>enlarge(!ui.classList.contains('expanded'));
  function stop(){
   if(!preview)return;
-  if(preview.model)scene.remove(preview.model.g);
+  if(preview.model)take.remove(preview.model.g);
   closeRig?.reset();preview=null;pivot.visible=true;
   for(const id of ['armDraw','armInspect','armAction','armWalk'])$(id).setAttribute('aria-pressed','false');
   $('armFx').textContent='효과 미리보기';
@@ -98,8 +105,8 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   stop();
   const knife=!!BLADES[selected];
   const model=knife||item?null:kit.equip(selected);
-  if(model){model.g.visible=true;model.flash.visible=false;scene.add(model.g);}
-  else if(knife){closeRig??=kit.bladeView(scene);mock.player.blade=selected;}
+  if(model){model.g.visible=true;model.flash.visible=false;take.add(model.g);}
+  else if(knife){closeRig??=kit.bladeView(take);mock.player.blade=selected;}
   if(action==='swing')lastSwing=!lastSwing;
   const duration=item?{frag:2.18,flash:1.38,smoke:11}[selected]:poseDuration(selected,action);
   preview={action,elapsed:0,last:null,model,duration};
@@ -125,6 +132,12 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   const ratio=Math.min(1,p.elapsed/p.duration);
   const draw=p.action==='draw'?1-ratio:0,inspect=p.action==='inspect'?1:0;
   $('armSeek').value=Math.round(1000*ratio);
+  if(ui.classList.contains('expanded')){
+   const beat=p.elapsed;
+   const caption=p.action==='walk'?(beat<.57?'걷기':beat<1.44?'달리기':beat<2.16?'점프':beat<2.38?'착지':beat<3.43?'방향 전환':'멈추기'):
+    ({inspect:'자세히 보기',draw:'꺼내기',swing:'공격',reload:'재장전',effect:'효과'})[p.action];
+   $('armBeat').textContent=$('armTitle').textContent+'  /  '+caption;
+  }
   $('armSeconds').textContent=Math.min(p.elapsed,p.duration).toFixed(2)+'s';
   if(p.action==='effect'){
    stageEffect(selected,p.elapsed,cam.aspect);
@@ -137,7 +150,9 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
    mock.time=p.elapsed;mock.player.swungAt=p.action==='swing'?0:-5;
    closeRig.update(mock,p.elapsed,draw,inspect,walk?.bob||0,0,0,{...walk,focus:ratio,alternate:lastSwing});
   }
+  take.scale.x=$('handSide').value==='left'?-1:1;
   frameMonitor(monitor,selected,p.action,cam.aspect);
+  monitor.position.x*=take.scale.x;
   return monitor;
  }
  $('armWalk').onclick=()=>play('walk');
@@ -152,7 +167,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   closeRig?.reset();
  };
  function reset(){
-  stop();
+  stop();enlarge(false);
   yaw=BLADES[selected]?-.255:UTILITIES[selected]?-.34:Math.PI/2-.32;
   tilt=BLADES[selected]?.29:UTILITIES[selected]?.28:.205;zoom=1;drag=null;rotateIdle=true;
  }
@@ -212,7 +227,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  }
  function close(){
   stop();
-  active=false;drag=null;show('armory',false);show('menu');$('openArmory').focus({preventScroll:true});
+  enlarge(false);active=false;drag=null;show('armory',false);show('menu');$('openArmory').focus({preventScroll:true});
  }
  $('openArmory').onclick=open;$('armBack').onclick=close;
  $('armReset').onclick=reset;
@@ -239,8 +254,14 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  node.onwheel=e=>{e.preventDefault();if(preview)return;zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.68,1.86);};
  node.ondblclick=reset;
  function keyboard(e){
-  if(e.code==='Escape'){close();return;}
-  if(e.target===$('armSpeed'))return;
+  if(e.code==='Escape'){if(ui.classList.contains('expanded'))enlarge(false);else close();return;}
+  if(preview&&!e.repeat&&e.code==='KeyZ')$('armExpand').click();
+  if(preview&&(e.code==='Period'||e.code==='Comma')){
+   e.preventDefault();
+   pause(true);preview.elapsed=clamp(preview.elapsed+(e.code==='Comma'?-1:1)/60,0,preview.duration);
+   closeRig?.reset();return;
+  }
+  if(e.target===$('armSpeed')&&e.code.startsWith('Arrow'))return;
   if(!e.repeat&&e.code==='KeyW'&&!UTILITIES[selected])play('walk');
   if(!e.repeat&&e.code==='KeyF')play('inspect');
   if(!e.repeat&&e.code==='KeyR'&&WEAPONS[selected])play('reload');
@@ -249,7 +270,10 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   if(['KeyV','Digit6'].includes(e.code))pick(blade);
   if(['Digit3','Digit4','Digit5'].includes(e.code))pick(GEAR_KEYS[Number(e.code.at(-1))-3]);
   if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
-   e.preventDefault();pick(keys[(keys.indexOf(selected)+(e.code==='ArrowLeft'?-1:1)+keys.length)%keys.length]);
+   e.preventDefault();
+   const keep=ui.classList.contains('expanded')&&preview?.action;
+   pick(keys[(keys.indexOf(selected)+(e.code==='ArrowLeft'?-1:1)+keys.length)%keys.length]);
+   if(keep){play(keep);enlarge(true);}
    list.querySelector('[aria-pressed="true"]').scrollIntoView({block:'nearest',inline:'nearest'});
   }
  }
@@ -279,7 +303,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  }
  function showcase(effects=false,hands=false){
   open();pick(effects?'frag':'veil');play(effects?'effect':hands?'walk':'inspect');
-  if(hands){preview.elapsed=.78;$('armSpeed').value='0.5';}
+  if(hands){preview.elapsed=.78;$('armSpeed').value='0.5';enlarge(true);}
   if(effects){preview.elapsed=.684;pause(true);}
  }
  return {showcase,get active(){return active},get preview(){return preview?.action||null},get blade(){return blade},keyboard,render};
