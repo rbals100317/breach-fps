@@ -380,6 +380,9 @@ try{
  await page.waitForFunction(()=>window.breachDiagnostics?.().armory);
  await page.evaluate(()=>window.stepGame(5));await snap('crew-portrait');
  if(recordClips)await captureReel(page,false,true);
+ await page.keyboard.press('ArrowRight');await snap('crew-portrait-next');
+ assert.equal(await page.$eval('#armEquip',b=>b.textContent),'전신 보기');
+ await page.keyboard.press('ArrowLeft');
  const crewKeys=['nova','echo','flint','kite','onyx','ghost'];
  assert.equal(await page.$$eval('#collection button:not([hidden])',nodes=>nodes.length),6);
  const beforeChoice=await page.$eval('#loadout',el=>el.value);
@@ -387,8 +390,12 @@ try{
  for(const name of crewKeys){
   await page.click('[data-gear="'+name+'"]');
   assert.equal(await page.$eval('#armTitle',e=>e.textContent),name.toUpperCase());
-  await page.keyboard.press('w');await page.evaluate(()=>window.stepGame(3));
-  await page.keyboard.press('Space');await snap('crew-'+name);
+  if(name==='nova'){
+   await page.keyboard.press('w');await page.evaluate(()=>window.stepGame(3));
+   await page.keyboard.press('Space');
+  }
+  await snap('crew-'+name);
+  assert.equal(await page.$eval('#crewRun',e=>e.getAttribute('aria-pressed')),'true');
   assert.equal(await page.$eval('#crewHold',e=>e.textContent),'재생');
  }
  await page.keyboard.press('ArrowRight');
@@ -401,8 +408,18 @@ try{
  await snap('fire');
  assert.equal(await page.$eval('#armFire',el=>el.getAttribute('aria-pressed')),'true');
  if(recordClips)await captureReel(page,true);
+ await page.$eval('#armSeek',el=>{el.value=125;el.dispatchEvent(new Event('input'));});
+ await snap('fire-held');
  await page.keyboard.press('ArrowRight');await snap('fire-next');
  assert.equal(await page.evaluate(()=>window.breachDiagnostics().motion.preview),'fire');
+ assert.equal(await page.$eval('#armSeek',e=>Number(e.value)),125);
+ assert.equal(await page.$eval('#armPause',e=>e.getAttribute('aria-label')),'재생');
+ await page.click('#clipPrev');await snap('fire-return');
+ assert.equal(await page.$eval('#armTitle',e=>e.textContent),'AR-4');
+ assert.equal(await page.$eval('#armSeek',e=>Number(e.value)),125);
+ await page.click('#clipNext');await page.click('#armExpand');
+ await page.click('[data-gear="swift"]');await snap('fire-card');
+ assert.equal(await page.$eval('#armSeek',e=>Number(e.value)),125);
  await page.click('#armBack');
  await page.goto(base+'?qa=hands#hands');
  await page.waitForFunction(()=>window.breachDiagnostics?.().motion.preview==='walk');

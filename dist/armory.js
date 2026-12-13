@@ -83,6 +83,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  const mock={time:0,player:{alive:true,melee:true,blade:null,swungAt:-5}};
  function enlarge(on){
   ui.classList.toggle('expanded',on);
+  $('clipNav').hidden=!on;
   $('armExpand').textContent=on?'축소':'확대';
   $('armExpand').setAttribute('aria-pressed',String(on));
  }
@@ -93,6 +94,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   closeRig?.reset();preview=null;pivot.visible=true;
   for(const id of ['armDraw','armInspect','armAction','armWalk','armFire'])$(id).setAttribute('aria-pressed','false');
   $('armFx').textContent='효과 미리보기';
+  ui.classList.remove('effect-view');
   $('armReset').textContent='시점 초기화';$('studioHint').hidden=false;$('timeline').hidden=true;
  }
  function pause(on){
@@ -115,6 +117,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   const duration=item?{frag:2.18,flash:1.38,smoke:11}[selected]:poseDuration(selected,action);
   preview={action,elapsed:0,last:null,model,duration};
   pivot.visible=false;
+  ui.classList.toggle('effect-view',!!item);
   if(item)$('armFx').textContent='다시 재생';
   else $(action==='fire'?'armFire':action==='walk'?'armWalk':action==='inspect'?'armInspect':action==='draw'?'armDraw':'armAction').setAttribute('aria-pressed','true');
   $('armReset').textContent='3D 모델';
@@ -140,7 +143,8 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
    const beat=p.elapsed;
    const caption=p.action==='walk'?(beat<.57?'걷기':beat<1.44?'달리기':beat<2.16?'점프':beat<2.38?'착지':beat<3.43?'방향 전환':'멈추기'):
     ({fire:'사격',inspect:'자세히 보기',draw:'꺼내기',swing:'공격',reload:'재장전',effect:'효과'})[p.action];
-   $('armBeat').textContent=$('armTitle').textContent+'  /  '+caption;
+   const text=$('armTitle').textContent+'  /  '+caption;
+   if($('armBeat').textContent!==text)$('armBeat').textContent=text;
   }
   $('armSeconds').textContent=Math.min(p.elapsed,p.duration).toFixed(2)+'s';
   if(p.action==='effect'){
@@ -184,6 +188,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  function pick(key){
   stop();
   const item=UTILITIES[key],knife=BLADES[key],character=crew.keys.includes(key);
+  const comparing=character&&keys===crew.keys&&selected!==key;
   $('armCrew').setAttribute('aria-pressed',String(character));
   ui.classList.toggle('cast',character);
   $('crewControls').hidden=!character;
@@ -207,7 +212,9 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
    b.classList.toggle('equipped',[$('loadout').value,$('sidearm').value,blade].includes(b.dataset.gear));
   }
   if(character){
-   selected=key;model=crew.card(key);wrap.clear();wrap.add(model.clone);reset();return;
+   selected=key;model=crew.card(key,comparing);wrap.clear();wrap.add(model.clone);
+   if(!comparing)reset();
+   return;
   }
   if(!cards.has(key)){
    const clone=(item?kit.token(key):knife?kit.blade(key):kit.equip(key).display).clone();
@@ -231,6 +238,27 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   $('armEquip').textContent=item?'기본 지급　✓':(knife?blade:$(w.side?'sidearm':'loadout').value)===key?'장착 중　✓':slot+' 장착';
 
  }
+ // Keep time and playback state when changing the model mid-comparison.
+ // Effect events share a start time. Poses of different lengths share a phase.
+ function compare(key){
+  const previous=preview,wide=ui.classList.contains('expanded');
+  const alternate=lastSwing;
+  pick(key);
+  if(previous){
+   play(previous.action);
+   lastSwing=alternate;
+   preview.elapsed=previous.action==='effect'?Math.min(previous.elapsed,preview.duration):
+    Math.min(1,previous.elapsed/previous.duration)*preview.duration;
+   if(previous.paused)pause(true);
+   enlarge(wide);
+  }
+  list.querySelector('[aria-pressed="true"]').scrollIntoView({block:'nearest',inline:'nearest'});
+ }
+ function cycle(delta){
+  compare(keys[(keys.indexOf(selected)+delta+keys.length)%keys.length]);
+ }
+ $('clipPrev').onclick=()=>cycle(-1);
+ $('clipNext').onclick=()=>cycle(1);
  for(const key of [...guns,...BLADE_KEYS,...GEAR_KEYS]){
   const b=document.createElement('button'),item=UTILITIES[key],w=item||BLADES[key]||WEAPONS[key];
   b.dataset.gear=key;
@@ -239,7 +267,8 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
    b.innerHTML='<span><b>'+w.code+'</b><small>'+w.name+'</small></span><kbd>'+w.key+'</kbd>';
    b.prepend(logo);b.style.setProperty('--item',w.color);
   }else b.innerHTML=iconFor(key)+'<span><b>'+w.name+'</b><small>'+w.label+'</small></span><i>✓</i>';
-  b.onclick=()=>pick(key);list.appendChild(b);
+  b.onclick=()=>preview?.paused&&keys.includes(key)&&selected!==key?compare(key):pick(key);
+  list.appendChild(b);
  }
  function open(){
   active=true;show('menu',false);show('armory');pick($('loadout').value);
@@ -274,7 +303,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  };
  node.onlostpointercapture=()=>{drag=null;};
  node.onwheel=e=>{e.preventDefault();if(preview)return;zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.68,1.86);};
- node.ondblclick=reset;
+ node.ondblclick=e=>{if(!e.target.closest('button'))reset();};
  function keyboard(e){
   if(e.code==='Escape'){if(ui.classList.contains('expanded'))enlarge(false);else close();return;}
   if(keys===crew.keys)crew.keyboard(e);
@@ -290,15 +319,12 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   if(!e.repeat&&e.code==='KeyT'&&WEAPONS[selected])play('fire');
   if(!e.repeat&&e.code==='KeyR'&&WEAPONS[selected])play('reload');
   if(preview&&e.code==='Space'){e.preventDefault();if(!e.repeat)pause(!preview.paused);return;}
-  if(e.target===$('armSeek')&&(e.code==='ArrowLeft'||e.code==='ArrowRight'))return;
+  if(e.target===$('armSeek')&&!e.shiftKey&&(e.code==='ArrowLeft'||e.code==='ArrowRight'))return;
   if(['KeyV','Digit6'].includes(e.code))pick(blade);
   if(['Digit3','Digit4','Digit5'].includes(e.code))pick(GEAR_KEYS[Number(e.code.at(-1))-3]);
   if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
    e.preventDefault();
-   const keep=ui.classList.contains('expanded')&&preview?.action;
-   pick(keys[(keys.indexOf(selected)+(e.code==='ArrowLeft'?-1:1)+keys.length)%keys.length]);
-   if(keep){play(keep);enlarge(true);}
-   list.querySelector('[aria-pressed="true"]').scrollIntoView({block:'nearest',inline:'nearest'});
+   cycle(e.code==='ArrowLeft'?-1:1);
   }
  }
  function render(t){

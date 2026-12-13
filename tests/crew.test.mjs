@@ -44,3 +44,36 @@ test('Six operator models remain framed in the gallery and have independent cloc
   }
  }finally{globalThis.document=before;}
 });
+
+test('Paused outfit comparisons share the same stride, focus and viewing angle',()=>{
+ const before=globalThis.document,nodes=new Map();
+ const make=()=>({dataset:{},style:{setProperty(){}},setAttribute(k,v){this[k]=v;},
+  getContext:()=>({fillRect(){},createRadialGradient:()=>({addColorStop(){}})})});
+ const $=key=>{if(!nodes.has(key))nodes.set(key,make());return nodes.get(key);};
+ globalThis.document={createElement:make};
+ try{
+  const cast=castStudio(T,modelFactory(T),$,{appendChild(){}},()=>{});
+  const pivot=new T.Group(),wrap=new T.Group(),cam=new T.PerspectiveCamera(27,1.5,.01,48);
+  pivot.add(wrap);
+  let t=0;
+  const draw=()=>{
+   cast.draw(t+=.05,cam,pivot,wrap,3.6,-.2,1.1,true);
+   pivot.updateMatrixWorld(true);
+   return [cam.position.z,...wrap.getObjectByName('Boot').matrixWorld.toArray()];
+  };
+  wrap.add(cast.card('echo').clone);
+  cast.magnify();$('crewRun').onclick();
+  for(let i=0;i<35;i++)draw();
+  $('crewHold').onclick();
+  const held=draw();
+  assert.ok(cam.position.z<2);
+  for(const key of cast.keys){
+   wrap.clear();wrap.add(cast.card(key,true).clone);
+   const compare=draw();
+   assert.ok(compare.every((v,i)=>Math.abs(v-held[i])<1e-7),key);
+   assert.equal($('crewHold')['aria-pressed'],'true');
+   assert.equal($('crewRun')['aria-pressed'],'true');
+  }
+  $('crewHold').onclick();assert.notDeepEqual(draw(),held);
+ }finally{globalThis.document=before;}
+});

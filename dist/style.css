@@ -430,3 +430,18 @@ body:has(#armory:not(.hidden),#lab:not(.hidden),#results:not(.hidden)) #fps{disp
 @media(max-width:1060px){#armTabs button{padding-inline:8px}}
 @media(max-width:770px){#armTabs{gap:2px}#armTabs button{padding-inline:4px}#armory.cast #collection svg{display:none}#armory.cast .plaque h2{font-size:24px}#armory.cast #armData strong{font-size:11px}}
 @media(max-width:620px){#armory.cast #collection{height:auto;grid-template-columns:repeat(6,99px);grid-template-rows:54px}#armory.cast #armTag{display:inline;font-size:11px}#armory.cast #armData{display:none}#armory.cast .indices{display:none}#armory.cast .plaque{left:12px;top:12px}#armory.cast .plaque .eyebrow,#armory.cast #armFinish{display:none}#armory.cast .plaque h2{font-size:18px}#armTabs button{font-size:10px;padding-inline:3px}#armBack{font-size:10px;padding-inline:4px}}
+
+/* Keep the controls legible over both the studio and bright snow. */
+#clipNav:not([hidden]){position:absolute;inset:0 1.45%;display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+#clipNav button{pointer-events:auto;width:38px;height:54px;justify-content:center;line-height:1;padding:0 0 5px;border:1px solid #e7f3ff45;background:#0c1621b8;color:#e3e8eb;font:400 30px Arial;border-radius:3px}
+#clipNav button:hover,#clipNav button:focus-visible{color:var(--finish);border-color:var(--finish);background:#101c26ef}
+#armory.effect-view #armLegend{background:linear-gradient(90deg,#081119ed,#101a25b5);padding:10px 16px;border-left:2px solid var(--finish)}
+#armory.effect-view #armLegend small{color:#edf4f8}
+#armory.effect-view #armLegend small span{display:none}
+#armory.cast #turntable{cursor:grab}
+@media(max-width:640px){
+ #clipNav button{width:30px;height:44px;font-size:24px}
+ #armory.effect-view #armLegend{padding:6px 10px}
+ #openArmory{padding-inline:9px;gap:6px}
+ #openArmory small{font-size:11px}
+}

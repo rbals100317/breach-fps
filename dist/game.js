@@ -63,9 +63,9 @@ function stageEffect(kind,time,aspect){
  const distance=smoke?8.35:6.2;
  const cam=sampleCamera;
  cam.aspect=aspect;
- cam.fov=Math.max(smoke?46:34,2*Math.atan(.62/aspect)*180/Math.PI);
+ cam.fov=Math.max(smoke?46:kind==='frag'?41:34,2*Math.atan(.62/aspect)*180/Math.PI);
  cam.position.set(x,ground+(smoke?1.76:1.08),z+distance);
- cam.lookAt(x,ground+(smoke?1.74:1.24),z);
+ cam.lookAt(x,ground+(smoke?1.74:kind==='frag'?1.36:1.24),z);
  cam.updateProjectionMatrix();
  const event={kind,x,y:ground+.24,z};
  if(!exhibition.length){

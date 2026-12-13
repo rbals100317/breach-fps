@@ -1380,7 +1380,8 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   vec3 closest(vec3 a,vec3 b){return dot(a,a)<dot(b,b)?a:b;}
   void main(){
    vec3 p=positionAt(st);
-   vec3 base=texture2D(source,st).rgb;
+   vec4 sceneSample=texture2D(source,st);
+   vec3 base=sceneSample.rgb;
    float dist=-p.z;
    float occ=0.;
    if(radius>0.&&dist<55.){
@@ -1401,7 +1402,9 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
     }
     occ*=1.-smoothstep(30.,55.,dist);
    }
-   base*=1.-min(.53,occ*.131);
+   // Transparent effects do not write depth. Apply the occlusion of the
+   // stored background depth only to the uncovered fraction of the pixel.
+   base*=1.-sceneSample.a*min(.53,occ*.131);
    vec2 coord=st-.5;
    base*=1.035-.24*dot(coord,coord);
    base=mix(base,base*(1.07-.04*base),.6);

@@ -47,6 +47,36 @@ test('5.1 silhouettes and deterministic first person pulse under repeated seekin
   }
  }
 }));
+
+test('The hand animation survives a frame seek and respects reduced movement',()=>withKit(kit=>{
+ const model=kit.equip('ar');
+ const sample=(age,motion=1)=>{
+  placeGun(model,{time:.5,shotAge:age,motion});
+  return ['Support knuckle 0','Support knuckle 3','Near thumb'].map(k=>model.g.getObjectByName(k).rotation.z);
+ };
+ const base=sample(-1);
+ const pulse=sample(.043);
+ assert.ok(pulse[0]>base[0]&&pulse[2]>base[2]);
+ assert.ok(Math.abs(pulse[2]-base[2])>.003);
+ // Subtract the shared wrist motion before comparing individual fingers.
+ const lead=sample=>(sample[0]-base[0])-(sample[1]-base[1]);
+ assert.ok(lead(pulse)>.01&&lead(sample(.122))<-.01);
+ assert.deepEqual(sample(.043,0),base);
+ assert.deepEqual(sample(.55),base);
+ assert.deepEqual(sample(.043),pulse);
+}));
+test('Billboards keep background occlusion off their opaque centres with no extra pass',()=>{
+ const scene=new T.Scene();
+ createBursts(T,scene);
+ assert.equal(scene.children.length,2);
+ for(const [i,{material}] of scene.children.entries()){
+  assert.equal(material.blending,T.CustomBlending);
+  assert.equal(material.blendDst,i?T.OneFactor:T.OneMinusSrcAlphaFactor);
+  assert.equal(material.blendDstAlpha,T.OneMinusSrcAlphaFactor);
+  assert.equal(material.blendSrcAlpha,T.ZeroFactor);
+  assert.equal(material.depthWrite,false);
+ }
+});
 test('Effects reuse bounded storage and keep the distant glints out of the burst slots',()=>{
  const scene=new T.Scene(),lamp=new T.PointLight();
  const burst=createBursts(T,scene,lamp),trails=createLightTrails(T,scene);

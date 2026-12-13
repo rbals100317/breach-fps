@@ -215,9 +215,9 @@ export function modelFactory(T,audit){
   const start=pos.length/3,tint=new T.Color(color);
   const powerOf=a=>Math.sign(a)*Math.pow(Math.abs(a),power);
   const pt=(i,j)=>{
-   const [y,x,z,w,d,,crease=0]=rows[i],a=j*2*pi/n;
+   const [y,x,z,w,d,,crease=0,bias=0]=rows[i],a=j*2*pi/n;
    const bump=1+crease*(.69*sin(a*3+i*2.5)+.31*cos(5*a+i*1.14));
-   return v(x+w*.5*powerOf(cos(a))*bump,y,z+d*.5*powerOf(sin(a))*bump);
+   return v(x+w*.5*powerOf(cos(a))*bump,y+bias*(sin(a)+.22*cos(2*a)),z+d*.5*powerOf(sin(a))*bump);
   };
   for(let i=0;i<rows.length;i++)for(let j=0;j<n;j++){
    const p=pt(i,j),vertical=pt(Math.min(rows.length-1,i+1),j).sub(pt(Math.max(0,i-1),j));
@@ -333,8 +333,8 @@ export function modelFactory(T,audit){
   digitSection(jointPad,[-.019,.024,-.018],[-.024,.035,-.047],.033,leather,true);
   jointPad.shell(-.036,.035,-.036,.009,.021,.016,.003,welt,[.25,.123,.06]);
   jointPad.done();
-  const offsetX=modelFit[key].body[0]*.059;
-  const home=short?v(-.051,-.115,gZ-.029):v(-.009-offsetX,-.071,front);
+  const offsetX=modelFit[key].body[0]*.052;
+  const home=short?v(-.051,-.115,gZ-.029):v(-.006-offsetX,-.066,front);
   const center=v(0,0,0),palm=group(g),glove=batch(palm,fabric);
   palm.name='Support';
   glove.contour([[-.057,-.013,.03,.058,.073,.75],[-.046,-.012,.024,.083,.103],
@@ -350,7 +350,12 @@ export function modelFactory(T,audit){
    glove.shell(-.067,y+.003,z,.006,.026,.016,.003,welt,[.11,.08,.12]);
    glove.box(-.07,y+.001,z,.002,.013,.002,leather,[.11,.08,.12]);
   }
-  for(let j=0;j<10;j++)glove.box(-.061,-.02,-.037+j*.009,.002,.0015,.005,stitch);
+  // A raised leather surround with short stitches on the outer pad.
+  for(let j=0;j<10;j++){
+   const z=-.037+j*.009;
+   glove.box(-.062,-.02,z,.002,.0015,.005,stitch);
+   glove.box(-.064,.014,z,.002,.0014,.005,welt);
+  }
   for(let i=0;i<2;i++)glove.box(-.061,-.014,.017+.01*i,.003,.012,.005,ochre,[-.46,0,0]);
   glove.done();
   const fingers=[];
@@ -389,6 +394,10 @@ export function modelFactory(T,audit){
    center.y-=.014;
   }else center.set(-.075,-.145,grip-.01);
   const travel=v(0,0,0),cameraSpace=new T.Quaternion();
+  function squeeze(frame,delay){
+   const age=frame.shotAge-delay;
+   return age>=0&&age<.36?sin(age*31)*Math.exp(-age*15)*(frame.motion??1):0;
+  }
   function pose(weight,slide,relax,turn,check,energy,frame={}){
    const {time=0,focus=0,draw=0,hand:h}=frame;
    const lift=check*motionRamp(focus,.15,.417)*(1-motionRamp(focus,.458,.747));
@@ -402,13 +411,14 @@ export function modelFactory(T,audit){
    // their accents at different times and settle independently.
    const accent=check*motionRamp(focus,.441,.604)*(1-motionRamp(focus,.638,.866));
    const pulse=.36*weight+.32*settle+.23*lift+.54*accent;
+   // The glove compresses in a short wave, then relaxes at the wrist.
    for(let j=0;j<3;j++){
     const flex=motionRamp(pulse,j*.05,.64+.06*j);
-    curled[j].rotation.set(-.029*flex*(j+1)+drift,.089*flex+.022*energy+.008*shift,-.041*flex);
+    curled[j].rotation.set(-.029*flex*(j+1)+drift,.089*flex+.022*energy+.008*shift-.059*squeeze(frame,j*.012),-.041*flex);
    }
    near.rotation.set(-.088*accent+.026*settle+drift,.157*pulse+.034*swing,.036*turn);
    joint.rotation.set(-.137*accent-.04*weight,.13*lift-.095*turn,drift);
-   nearThumb.rotation.set(.132*lift-.072*accent,.197*pulse+.046*bend,.089*settle+.114*turn);
+   nearThumb.rotation.set(.132*lift-.072*accent,.197*pulse+.046*bend,.089*settle+.114*turn+.048*squeeze(frame,.029));
    right((short?.232:.34)+.018*swing+.012*shift,-.47,-.045);
    palm.position.lerpVectors(home,center,weight);
    travel.set(-.092*slide,-.398*slide,.096*slide);
@@ -422,6 +432,7 @@ export function modelFactory(T,audit){
    palm.position.z+=relax*.031*turn+.018*lift;
    palm.position.y+=.024*lift-.012*settle;
    palm.position.y-=relax*.045;
+   palm.position.y+=.004*squeeze(frame,.023);
    if(channel)channel.position.copy(travel);
    palm.rotation.set(.17*turn-.24*slide+.045*check+.18*lift+bend,.31*turn+.27*slide-.14*check+.2*lift,
     (short?.21:0)+.17*weight+.26*relax-.15*check);
@@ -429,9 +440,9 @@ export function modelFactory(T,audit){
     const {finger,tip}=fingers[j];
     const release=motionRamp(open,.06*j,.75+.067*j);
     const lag=motionRamp(open,.048+.075*j,.821+.053*j);
-    const ripple=sin(4.7*time-j*.52)*.013;
+    const ripple=sin(4.7*time-j*.52)*.013+.051*squeeze(frame,.025+j*.011);
     finger.rotation.set(.067*release*(j-1.5),.018*(j-1.5)*release,-.48*release+.035*energy+ripple-.024*shift);
-    tip.rotation.z=-.67*lag-.068*lift+ripple+.04*energy;
+    tip.rotation.z=(short?0:.115)*(1-release)*(1-weight)-.67*lag-.068*lift+ripple+.04*energy;
    }
    thumb.rotation.set(-.26*open+.086*check+drift,.32*open-.026*energy,.16*open-.03*energy+bend);
    end.rotation.set(.218*open-.063*lift,.32*lift+drift,.174*check-.098*relax);
@@ -1104,7 +1115,8 @@ export function modelFactory(T,audit){
   // weight on the pelvis and let the shoulder silhouette change with gait.
   contour([[-.162,0,.026,.288,.206,.52],[-.12,0,.021,.368,.273,.81,.045],
    [-.058,0,.006,.394,.291,1,.04],[-.017,0,.01,.383,.278,.78,.06],
-   [.042,0,.016,.369,.273,1,.046],[.067,0,.013,.332,.251,.61,.038],
+   [.018,0,.01,.374,.282,.72]],pants,16,.84);
+  contour([[.005,0,.01,.378,.285,.73],[.042,0,.016,.369,.273,1,.046],[.067,0,.013,.332,.251,.61,.038],
    [.098,0,.009,.367,.292,1,.046],[.125,0,.007,.353,.265,.76,.069],
    [.22,0,-.01,.391,.282,1,.049],[.34,0,-.028,.453,.305],
    [.429,0,-.034,.498,.295,1,.03],[.479,0,-.037,.449,.246],
@@ -1275,9 +1287,11 @@ export function modelFactory(T,audit){
     [1.159,.081,.072,.51]],suit,12);
    sweep(shoulder,elbow,[[.185,.196,.182,.64],[.21,.199,.183],[.34,.193,.177],[.367,.189,.174,.66]],band,12);
    sweep(shoulder,elbow,[[.375,.188,.175],[.393,.187,.174]],trim,12);
-   const outer=shoulder[0]+k*.092;
-   box(outer,.395,-.033,.018,.08,.088,vest,[.4,0,k*.21]);
-   box(outer+k*.01,.398,-.032,.011,.021,.059,edge,[.4,0,k*.21]);
+   const outer=shoulder[0]+k*(k>0?.094:.085);
+   // Seat each patch on the slope of its own shoulder.
+   const tabTilt=k>0?.325:-.057;
+   box(outer,.395,-.033,.019,.067,.081,vest,[.4,0,tabTilt]);
+   box(outer+k*.009,.398,-.032,.009,.018,.056,edge,[.4,0,tabTilt]);
    oval(elbow[0]+k*.029,elbow[1]-.019,elbow[2]+.026,.125,.129,.102,vest);
    const arm=group(body,...elbow),lower=batch(arm);
    arm.name=k===1?'Right sleeve':'Left sleeve';
@@ -1364,7 +1378,7 @@ export function modelFactory(T,audit){
   prop.receiveShadow=true;
   const head=body.getObjectByName('Head'),feet=[left,right].map(l=>l.getObjectByName('Boot'));
   let phase=id*.76,speed=0,outfit,pose=0,prior=0,after=0,reach=0,seen=-99,beat=1;
-  function tick(a,dt,t){
+  function tick(a,dt,t,studio){
    g.visible=a.alive;if(!a.alive){beat=1;seen=-99;return;}
    if(a.lastSeen>=0&&a.lastSeen!==seen&&!a.cast&&!a.melee)beat=0;
    seen=a.lastSeen;beat=Math.min(1,beat+dt);
@@ -1380,7 +1394,11 @@ export function modelFactory(T,audit){
    pose=T.MathUtils.damp(pose,wave,16,dt);
    after=T.MathUtils.damp(after,pose,10.5,dt);
    reach=T.MathUtils.damp(reach,a.cast?(a.cast.released?1:-.71):0,15,dt);
-   speed=T.MathUtils.damp(speed,Math.min(1,a.move/3.5),15,dt);phase+=dt*speed*10.4;
+   if(studio){
+    speed=studio.speed;phase=studio.phase;
+   }else{
+    speed=T.MathUtils.damp(speed,Math.min(1,a.move/3.5),15,dt);phase+=dt*speed*10.4;
+   }
    g.position.set(a.x,a.y||0,a.z);
    const gap=a.yaw-g.rotation.y;
    g.rotation.y+=Math.atan2(Math.sin(gap),Math.cos(gap))*(1-Math.exp(-dt*21));
@@ -1590,15 +1608,22 @@ export function modelFactory(T,audit){
    section(.645,1.149,1.029,1,.04,.007),section(.721,1.184,1.099,1,.052,.005),
    section(.771,1.121,1.034,.81,.074,.003),section(.806,1.24,1.118,1,.045,.003),
    section(.942,1.208,1.126,.97,.028),section(1.19,1.201,1.134,.82,.026)];
-  contour(folds,0x4b595e,24,.93);
+  // Slant the compression folds so the fabric bunches at one side of
+  // the wrist. Use the same displacement for the seam running over them.
+  const drape=[0,0,.006,.013,.018,.008,-.007,-.019,-.018,.007,.029,.023,.007,-.026,-.032,-.023,0,0];
+  folds.forEach((row,i)=>row.push(drape[i]*side));
+  contour(folds,0x47565d,24,.93);
   const signed=t=>Math.sign(t)*Math.pow(Math.abs(t),.93);
-  for(const a of [.66,2.24,4.03,4.124,5.53]){
+  for(const a of [.66,.73,2.24,4.03,4.124,5.53]){
    let previous;
    for(let k=0;k<folds.length;k++){
-    const [y,x,z,w,d,,c]=folds[k];
+    const [y,x,z,w,d,,c,bias]=folds[k];
     const r=.503*(1+c*(.69*sin(a*3+k*2.5)+.31*cos(5*a+k*1.14)));
-    const p=[x+r*w*signed(cos(a)),y,z+r*d*signed(sin(a))];
-    if(previous)link(previous,p,.00155,.00155,a===4.124?0x6b7371:0x2e3a42);
+    const p=[x+r*w*signed(cos(a)),y+bias*(sin(a)+.22*cos(2*a)),z+r*d*signed(sin(a))];
+    if(previous){
+     const raised=a===4.124||a===.73;
+     link(previous,p,raised?.00125:.00195,.00165,raised?0x778384:0x26353c);
+    }
     previous=p;
    }
   }

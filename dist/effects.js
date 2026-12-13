@@ -127,7 +127,13 @@ export function createBursts(T,scene,light=null){
   }
   const origin=stream('origin',3),particle=stream('particle',4),params=stream('params',4);
   const mat=new T.ShaderMaterial({uniforms:{field:{value:noise}},vertexShader:burstVert,fragmentShader:burstFrag,
-   transparent:true,side:T.DoubleSide,forceSinglePass:true,depthWrite:false,blending:glow?T.AdditiveBlending:T.NormalBlending});
+   transparent:true,side:T.DoubleSide,forceSinglePass:true,depthWrite:false,
+   // The colour pass keeps its regular over / additive blend. The unused
+   // alpha channel tracks how much of the opaque surface is still visible,
+   // so the post pass won't stamp background edges across bright particles.
+   blending:T.CustomBlending,blendSrc:T.SrcAlphaFactor,
+   blendDst:glow?T.OneFactor:T.OneMinusSrcAlphaFactor,
+   blendSrcAlpha:T.ZeroFactor,blendDstAlpha:T.OneMinusSrcAlphaFactor});
   const mesh=new T.Mesh(geo,mat);scene.add(mesh);mesh.frustumCulled=false;mesh.visible=false;
   mesh.name=glow?'Glow and streaks':'Dust and embers';mesh.renderOrder=glow?3:2;
   geo.instanceCount=0;

@@ -10,6 +10,9 @@ export function castStudio(T,kit,$,list,pick){
  let key='echo',last,clock=0,paused=false,moving=false,close=false;
  let focus=0,target=0;
  const body={x:0,y:0,z:0,alive:true,move:0,yaw:0,slot:'ar'};
+ // Use one animation clock for the turntable. Comparing outfits never
+ // advances a live character or jumps to another part of a stride.
+ const stride={speed:0,phase:0};
  function icon(id,colour){
   const hood=id%3===1,cap=id%3===0;
   const hat=hood?'M8 26 12 12 20 6 29 4 38 6 46 13 51 31 47 43 39 46 44 24 36 16 22 16 15 25 20 47 12 42Z':
@@ -39,9 +42,12 @@ export function castStudio(T,kit,$,list,pick){
   $('crewHold').setAttribute('aria-pressed',String(paused));
   $('crewHold').textContent=paused?'재생':'일시정지';
   $('armEquip').textContent=close?'전신 보기':'얼굴 확대';
+  $('armData').innerHTML=[['← →','대원 변경'],['W',$('crewRun').textContent],['스페이스',$('crewHold').textContent],['F',$('armEquip').textContent]]
+   .map(([input,label])=>'<div><small>'+input+'</small><strong>'+label+'</strong></div>').join('');
  }
  function reset(){
   close=false;paused=false;moving=false;target=0;last=null;
+  stride.speed=stride.phase=clock=0;
   controls();
  }
  function magnify(){
@@ -49,8 +55,10 @@ export function castStudio(T,kit,$,list,pick){
  }
  $('crewRun').onclick=()=>{moving=!moving;paused=false;controls();};
  $('crewHold').onclick=()=>{paused=!paused;controls();};
- function card(name){
-  key=name;clock=0;reset();focus=0;
+ function card(name,compare=false){
+  key=name;
+  if(!compare){reset();focus=0;}
+  last=null;
   const item=cards.get(key),{id,ally,colour,slot}=item;
   if(!item.rig){
    item.rig=kit.bot(id,ally,[]);
@@ -59,16 +67,14 @@ export function castStudio(T,kit,$,list,pick){
    item.size=new T.Vector3(1.28,2.18,1.9);
    item.clone.position.y=-.879;
   }
-  body.slot=slot;body.move=0;item.rig.tick(body,1,clock);
+  body.slot=slot;item.rig.tick(body,0,clock,stride);
   const team=ally?'블루':'오렌지';
   $('armory').style.setProperty('--finish',colour);
   $('armClass').textContent='대원　/　'+team;
   $('armTitle').textContent=name.toUpperCase();
   $('armFinish').textContent=uniforms[id%3]+' · '+(ally?'네이비':'샌드');
   $('armCount').textContent='0'+(1+keys.indexOf(key));$('armTotal').textContent=' / 06';
-  $('armTag').textContent='마우스로 돌려 보고 휠로 확대하세요.';
-  $('armData').innerHTML=[['← →','대원 변경'],['W','달리기'],['스페이스','재생·정지'],['F','얼굴 확대']]
-   .map(([input,label])=>'<div><small>'+input+'</small><strong>'+label+'</strong></div>').join('');
+  $('armTag').textContent='드래그로 회전 · 대원을 바꿔도 시점 유지';
   $('armEquip').disabled=false;
   return item;
  }
@@ -78,8 +84,9 @@ export function castStudio(T,kit,$,list,pick){
   const item=cards.get(key);
   if(!paused){
    clock+=dt;
-   body.move=moving?4:0;
-   item.rig.tick(body,dt,clock);
+   stride.speed=T.MathUtils.damp(stride.speed,moving?1:0,15,dt);
+   stride.phase+=dt*stride.speed*10.4;
+   item.rig.tick(body,dt,clock,stride);
   }
   focus=T.MathUtils.damp(focus,target,9,dt);
   const crop=focus*focus*(3-2*focus);
@@ -93,10 +100,11 @@ export function castStudio(T,kit,$,list,pick){
   camera.position.set(0,0,Math.max(1.414,1.94/camera.aspect,distance));
  }
  function keyboard(e){
+  if(e.code==='Space')e.preventDefault();
   if(e.repeat||e.target.tagName==='SELECT')return;
   if(e.code==='KeyF')magnify();
   if(e.code==='KeyW')$('crewRun').click();
-  if(e.code==='Space'){e.preventDefault();$('crewHold').click();}
+  if(e.code==='Space')$('crewHold').click();
  }
  return {keys,card,reset,magnify,draw,keyboard,get current(){return key}};
 }

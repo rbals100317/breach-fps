@@ -30,7 +30,9 @@ const flareFragment=`
   vec2 plume=(v-vec2(-.078-.136*life,.04+.581*life))/
     vec2(.213+.244*life,.235+.24*life);
   float cloud=1.-smoothstep(.05,1.04,length(plume)+noise*1.49);
-  float vapour=cloud*(.32+.18*low.g)*smoothstep(.002,.057,age)*(1.-life);
+  float tendril=1.-smoothstep(.01,.22,abs(v.x+.095+.09*life+.12*sin(9.*v.y-5.*life)+.51*noise));
+  float vapour=(cloud*(.35+.16*low.g)+tendril*.105*smoothstep(0.,.54,v.y)*cloud)*
+    smoothstep(.002,.057,age)*(1.-life);
   vec3 soot=mix(vec3(.092,.109,.132),vec3(.56,.62,.66),clamp(.56+noise,0.,1.));
   float dist=length(v),a=atan(uv.y,uv.x+.0001);
   float ray=pow(max(0.,cos(5.*a+sin(3.*a)*.72+noise*1.24)),3.);
@@ -40,19 +42,20 @@ const flareFragment=`
   float core=1.-smoothstep(.21,.991,dist/max(lobes,.06)-.65*noise);
   float base=exp(-dist*8.4),halo=exp(-dist*4.9);
   float streak=exp(-abs(v.y+v.x*.034)*138.)*exp(-abs(v.x)*3.56);
-  float fire=clamp(core*1.2+base*.8+noise*.42,0.,1.);
+  float fire=clamp(core*.786+base*.65+noise*.61-.26*wake,0.,1.);
   vec3 warm=mix(vec3(.904,.102,.01),vec3(1.,.513,.065),smoothstep(.13,.76,fire));
-  warm=mix(warm,vec3(1.29,1.16,.77),smoothstep(.62,1.,fire));
-  float flash=(core+.47*halo+.5*base+.6*streak)*heat;
+  warm=mix(warm,vec3(1.29,1.16,.77),smoothstep(.66,1.,fire));
+  float corona=exp(-abs(dist-lobes*.64)*17.)*(.3+.7*ray);
+  float flash=(core+.59*halo+.5*base+.52*streak+.48*corona)*heat;
   float motes=0.;
   if(age<.215){
-   for(int i=0;i<10;i++){
+   for(int i=0;i<14;i++){
     float j=float(i),phase=angle+j*2.4;
     vec2 path=vec2(cos(phase),sin(phase));
     float cycle=clamp(age*(4.9+2.61*fract(j*.713)),0.,1.);
     float reach=(.148+.793*(1.-pow(1.-cycle,3.)))*(.62+.37*fract(j*.211));
     vec2 local=v+vec2(0.,cycle*cycle*.133)-path*reach;
-    vec2 diff=vec2(dot(local,path)*10.6,dot(local,vec2(-path.y,path.x))*155.);
+    vec2 diff=vec2(dot(local,path)*(7.1+cycle*8.),dot(local,vec2(-path.y,path.x))*119.);
     motes+=max(0.,1.-length(diff))*(1.-cycle);
    }
   }
