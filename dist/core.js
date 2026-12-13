@@ -13,7 +13,7 @@ export const DIFFICULTIES={easy:{reaction:.65,accuracy:.39,damage:.65,speed:3.1}
 export function pointBlocked(x,z,r=.42,level=LEVELS.port){return level.solids.some(b=>Math.abs(x-b.x)<b.w/2+r&&Math.abs(z-b.z)<b.d/2+r);}
 export function lineBlocked(a,b,level=LEVELS.port){
  const dx=b.x-a.x,dz=b.z-a.z,dy=(b.y??1.35)-(a.y??1.35);
- return level.occluders.some(o=>{let lo=0,hi=1;const ay=a.y??1.35;for(const [s,v,min,max] of [[a.x,dx,o.x-o.w/2,o.x+o.w/2],[a.z,dz,o.z-o.d/2,o.z+o.d/2],[ay,dy,0,o.h]]){if(Math.abs(v)<1e-8){if(s<min||s>max)return false;}else{let t1=(min-s)/v,t2=(max-s)/v;if(t1>t2)[t1,t2]=[t2,t1];lo=Math.max(lo,t1);hi=Math.min(hi,t2);if(lo>hi)return false;}}return hi>0&&lo<1;});
+ return level.occluders.some(o=>{let lo=0,hi=1;const ay=a.y??1.35;for(const [s,v,min,max] of [[a.x,dx,o.x-o.w/2,o.x+o.w/2],[a.z,dz,o.z-o.d/2,o.z+o.d/2],[ay,dy,o.bottom||0,o.h]]){if(Math.abs(v)<1e-8){if(s<min||s>max)return false;}else{let t1=(min-s)/v,t2=(max-s)/v;if(t1>t2)[t1,t2]=[t2,t1];lo=Math.max(lo,t1);hi=Math.min(hi,t2);if(lo>hi)return false;}}return hi>0&&lo<1;});
 }
 export function moveActor(a,dx,dz,level=LEVELS.port){
  const r=.36;

@@ -42,9 +42,10 @@ try{
    return [r.info.render.calls,r.info.render.triangles,r.info.memory,r.domElement.toDataURL('image/jpeg',.9).split(',')[1]];
   };
  },base);
- for(const id of ['solara','akari','port']){
-  for(const [label,view] of [['vista',null],['start',[-4.4,1.64,29,-4.4,1.64,0,75]],['street',[3.8,1.64,12,-4,1.64,-12,75]],
-     ['stairs',id==='akari'?[19,2.4,1,27,1.55,-2,70]:id==='port'?[17,2.2,-10,28,1.2,-12,69]:[18.1,2.1,-12.5,27,1.52,-9,68]]]){
+ for(const id of ['alpine','solara','akari','port']){
+  for(const [label,view] of [['vista',null],['start',[-4.4,1.64,29,-4.4,1.64,0,75]],['street',id==='alpine'?[2.62,1.66,5.12,-2.5,2,-19,72]:[3.8,1.64,12,-4,1.64,-12,75]],
+     ['gallery',id==='alpine'?[-1.75,1.66,.89,3,1.8,-9,75]:id==='port'?[-5,1.63,-4.65,-17,2,-5.9,72]:id==='solara'?[-4.25,1.64,-1.63,-13.6,1.84,-.22,71]:[-3,1.65,3.76,-14,1.87,2.6,72]],
+     ['stairs',id==='alpine'?[22.5,2.4,1.9,3.5,2,-14.5,67]:id==='akari'?[19,2.4,1,27,1.55,-2,70]:id==='port'?[17,2.2,-10,28,1.2,-12,69]:[18.1,2.1,-12.5,27,1.52,-9,68]]]){
    const [calls,triangles,mem,frame]=await page.evaluate((id,view)=>window.preview(id,view),id,view);
    console.log(id,label,calls,triangles,mem);
    fs.writeFileSync('frames/'+id+'-'+label+'.jpg',Buffer.from(frame,'base64'));

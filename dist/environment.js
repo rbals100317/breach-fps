@@ -1,7 +1,8 @@
+import {districts} from './districts.js';
 // Static scenery, procedurally weathered surfaces and local lighting.
 // The map data is the only source of collision shapes.
 export function createEnvironment(T,scene,level,renderer){
- const night=level.id==='akari', old=level.id==='solara', port=level.id==='port';
+ const alpine=level.id==='alpine',night=level.id==='akari', old=level.id==='solara', port=level.id==='port';
  const root=new T.Group(),solidsMeshes=[],textures=new Set();
  scene.add(root);
  let seed=night?71:old?214:986;
@@ -42,17 +43,17 @@ export function createEnvironment(T,scene,level,renderer){
   const map=texture(ctx,false);map.wrapS=map.wrapT=T.RepeatWrapping;return map;
  }
  const grain=surface();
- const skyColor=night?0x677895:old?0xffdfb1:0xe5eff5;
- scene.background=col(skyColor);scene.fog=new T.FogExp2(skyColor,night?.016:old?.0105:.009);
- const ambient=new T.HemisphereLight(night?0xc0d6ff:0xe1efff,night?0x957775:old?0xe8b389:0xb6b2a5,night?1.42:1.91);
- const sun=new T.DirectionalLight(night?0xcce0ff:old?0xffe1ad:0xfff3da,night?1.24:old?3.33:3.1);
- sun.position.set(...(old?[38,37,18]:night?[-23,63,22]:[-29,56,33]));
+ const skyColor=alpine?0xdbe8fa:night?0x677895:old?0xffdfb1:0xe5eff5;
+ scene.background=col(skyColor);scene.fog=new T.FogExp2(skyColor,alpine?.0064:night?.016:old?.0105:.009);
+ const ambient=new T.HemisphereLight(night?0xc0d6ff:0xe1efff,night?0x957775:old?0xe8b389:0xb6b2a5,alpine?1.89:night?1.42:1.91);
+ const sun=new T.DirectionalLight(alpine?0xffe4c7:night?0xcce0ff:old?0xffe1ad:0xfff3da,alpine?2.09:night?1.24:old?3.33:3.1);
+ sun.position.set(...(alpine?[-28,37,23]:old?[38,37,18]:night?[-23,63,22]:[-29,56,33]));
  sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-47,right:47,bottom:-47,top:47,near:1,far:152});
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00018;sun.shadow.normalBias=.021;sun.shadow.radius=2;
  root.add(ambient,sun,sun.target);
  const sky=new T.Mesh(new T.SphereGeometry(186,48,24),new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,
-  uniforms:{noiseMap:{value:grain},sunDir:{value:sun.position.clone().normalize()},topColor:{value:col(night?0x101c3b:old?0x4887ad:0x1466a4)},horizon:{value:col(night?0x68758f:old?0xffdfb5:0xd1e9ee)}},
+  uniforms:{noiseMap:{value:grain},sunDir:{value:sun.position.clone().normalize()},topColor:{value:col(alpine?0x246598:night?0x101c3b:old?0x4887ad:0x1466a4)},horizon:{value:col(night?0x68758f:old?0xffdfb5:0xd1e9ee)}},
   vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`
    varying vec3 d;uniform sampler2D noiseMap;uniform vec3 sunDir,topColor,horizon;
@@ -269,6 +270,35 @@ export function createEnvironment(T,scene,level,renderer){
    const x=random()*60-30,z=random()*68-34;
    rect(x,z,random()*.08,random()*.05,pick(['#34271c6f','#4b392957','#f0d4a94a']));
   }
+  if(alpine){
+   rect(0,0,72,72,'#dce7ed');
+   for(let k=0;k<115;k++){
+    const x=random()*70-35,z=random()*70-35;
+    const g=c.createRadialGradient(x,z,0,x,z,1.5+random()*7);
+    g.addColorStop(0,random()>.54?'#ffffff55':'#68829d3d');g.addColorStop(1,'#ccd4ea00');rect(x,z,16,16,g);
+   }
+   for(let i=0;i<10;i++){
+    c.save();c.rotate(i===1?pi/2:random()*.76-.38);c.translate(44*random()-22,0);
+    for(let s of [-1,1]){
+     rect(s*.88,0,.42,72,'#62799139');
+     for(let z=-35;z<35;z+=.21)rect(s*.88,z,.382,.082,'#576c8127');
+    }c.restore();
+   }
+   for(let k of [-19,-8,3,12,20]){
+    for(let i=0;i<122;i++){
+     const px=k+.19*(i%2)+sin(i*.09)*1.83,z=i*.53-33;
+     c.save();c.translate(px,z);c.rotate(.32*cos(i*.09));
+     rect(0,0,.139,.316,'#fafbfc89');rect(.017,-.021,.113,.27,'#5c739050');rect(.012,.016,.103,.041,'#dae0e9');
+     c.restore();
+    }
+   }
+  }
+  for(const {open,alongX} of level.galleries){
+   const {x,z,w,d}=open;
+   rect(x,z,w,d,alpine?'#89969b':old?'#ad9a7e':night?'#2c3240':'#6b7378');
+   for(let k=-6;k<=6;k++)rect(x+(alongX?w*k/13:0),z+(alongX?0:d*k/13),alongX?.022:w,alongX?d:.022,'#20273577');
+   for(let j=0;j<9;j++)rect(x,z,w+.17*j,d+.17*j,'#150e1307');
+  }
   for(const b of level.solids){
    const {x,z,w,d}=b;
    if(night&&['building','kiosk'].includes(b.type)){
@@ -279,7 +309,7 @@ export function createEnvironment(T,scene,level,renderer){
    for(let j=0;j<16;j++){const r=pow(j/16,2)*1.35;
     rect(x,z,w+2*r,d+2*r,'#20160f16');
    }
-   if(b.type==='building')for(let i=0;i<115;i++){
+   if(!alpine&&b.type==='building')for(let i=0;i<115;i++){
     const a=random()*pi*2;
     const px=x+Math.sign(cos(a))*Math.min(1,Math.abs(cos(a))*1.47)*(w/2+random()*.95);
     const pz=z+Math.sign(sin(a))*Math.min(1,Math.abs(sin(a))*1.47)*(d/2+random()*.95);
@@ -930,12 +960,12 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
    }
   }
  }
- surround();
+ if(!alpine)surround();
  let number=0;
  for(const b of level.solids){
   const {x,z,w,d,h,type}=b;
   const m=new T.Mesh(geo.box,styles.metal);m.position.set(x,h/2,z);m.scale.set(w,h,d);m.updateMatrixWorld();solidsMeshes.push(m);
-  if(type==='wall'||type==='bowl')continue;
+  if(alpine||type==='wing'||type==='wall'||type==='bowl')continue;
   if(type==='building'||type==='kiosk'){(old?house:night?shopfront:warehouse)(b,number++);}
   else if(type==='well')fountain(b);
   else if(type==='container')container(b);
@@ -944,7 +974,13 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   else if(old&&[16,-10,10].includes(b.x))stonePallet(b);
   else cargo(b);
  }
- if(old)village();else if(port)dock();else skyline();
+ if(old)village();else if(port)dock();else if(night)skyline();
+ for(const {open:b} of level.galleries){
+  const m=new T.Mesh(geo.box,styles.metal);
+  m.position.set(b.x,(b.h+b.bottom)*.5,b.z);m.scale.set(b.w,b.h-b.bottom,b.d);
+  m.updateMatrixWorld();solidsMeshes.push(m);
+ }
+ const tickDistrict=districts({T,root,level,put,block,beam,badge,glow,faces,random,pick,cable,plant,texture});
  // Map-specific wayfinding stencils, mounted on real façades.
  for(let i=0;i<level.sites.length;i++){
   const {x,z,name}=level.sites[i],a=x<0?pi/2:-pi/2;
@@ -954,8 +990,8 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   block(27.765*Math.sign(x),ySign,z,1.69,1.58,.095,old?0xdbbc92:0xd7d5ca,'metal',a);
   badge(27.699*Math.sign(x),ySign,z,1.58,1.49,a,name,'transparent',ink,'paint');
   const dir=i?'B  →':'←  A';
-  const b=level.solids.slice(4).filter(s=>s.type==='building'&&s.x*x>0).sort((a,b)=>Math.abs(a.z-3)-Math.abs(b.z-3))[0];
-  const y=Math.min(b.h-.5,old?3.61:night?3.51:4.5),u=port?b.x+(i?-3.55:3.55):b.x;
+  const b=level.solids.filter(s=>s.type==='building'&&s.x*x>0).sort((a,b)=>Math.abs(a.z-3)-Math.abs(b.z-3))[0]||level.galleries[i].main;
+  const y=Math.min(b.h-.5,alpine?3.39:old?3.61:night?3.51:4.5),u=port?b.x+(i?-3.2:3.2):b.x;
   badge(u,y,b.z+b.d*.5+.48,2.16,.86,0,dir,i?'#204b55':'#a43a22','#fff1da');
   for(const k of [-1,1])block(u+k*.79,y,b.z+b.d*.5+.23,.06,.075,.475,dark);
   block(x,1.68,-33.74,1.92,1.75,.115,old?0xdfbf95:0xd2d0c5);
@@ -989,11 +1025,11 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   }
  }
 
- decor();
+ if(!alpine)decor();
  flush();
  // Moving details share one geometry per effect.
  let flyby=null,droplets=null;
- if(!night){
+ if(!night&&!alpine){
   const positions=new Float32Array(10*2*3*3);
   const g=new T.BufferGeometry();
   flyby=new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage);g.setAttribute('position',flyby);
@@ -1034,6 +1070,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   const g=new T.BufferGeometry(),pos=[];
   for(let i=0;i<2600;i++){
    const x=random()*59-29.5,z=random()*69-34.5,y=random()*13;
+   if(level.galleries.some(({open:o})=>Math.abs(x-o.x)<o.w*.5+1.5&&Math.abs(z-o.z)<o.d*.5+.3))continue;
    pos.push(x,y,z,x+.021,y+.24,z-.039);
   }
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
@@ -1116,7 +1153,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
  }
  function render(camera,elapsed){
   sky.position.copy(camera.position);time.value=elapsed;
-  animateDetails(elapsed);
+  animateDetails(elapsed);tickDistrict(elapsed);
   if(quality==='ultra')renderer.shadowMap.needsUpdate=true;
   renderer.getDrawingBufferSize(resolution);
   if(reflectOn.value){
