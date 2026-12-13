@@ -21,6 +21,10 @@
     <svg class="mode-icon" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 35 9v11q-2 11-15 18Q7 31 5 20V9Z"/><path d="m12 18 8-7 8 7m-16 8 8-7 8 7"/></svg>
     <span><b>폭파전</b><small>5 대 5 · 라운드별 구매 · 7라운드 선승</small></span><span class="radio"></span>
    </button>
+   <button class="mode" data-mode="relay" aria-pressed="false">
+    <svg class="mode-icon" viewBox="0 0 40 40" aria-hidden="true"><path d="M3 13 20 3l17 10-17 10ZM3 20l17 10 17-10M3 27l17 10 17-10"/></svg>
+    <span><b>거점전</b><small>5 대 5 · 45초마다 거점 이동 · 100점 선승</small></span><span class="radio"></span>
+   </button>
   </div>
   <div class="setup-row"><label>CPU 난이도<select id="difficulty"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label><label>주무기<select id="loadout"></select></label><label>보조무기<select id="sidearm"></select></label></div>
   <button id="openArmory"><svg viewBox="0 0 24 24"><path d="M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5V14"/></svg> 무기고 <small>총기 8 · 근접 3 · 투척 3</small><b>›</b></button>
@@ -53,8 +57,9 @@
    <div class="indices"><span id="armCount"></span><span id="armTotal"> / 08</span></div>
    <div class="arm-controls">
     <span id="studioHint">드래그 회전 · 휠 확대<span> · ← → 장비 변경</span></span>
-    <div id="timeline" hidden><button id="armPause" aria-label="일시정지">Ⅱ</button><input type="range" id="armSeek" aria-label="모션 탐색" min="0" max="1000" step="1" value="0"><output id="armSeconds">0.00s</output></div>
+    <div id="timeline" hidden><button id="armPause" aria-label="일시정지">Ⅱ</button><input type="range" id="armSeek" aria-label="모션 탐색" min="0" max="1000" step="1" value="0"><output id="armSeconds">0.00s</output><select id="armSpeed" aria-label="재생 속도"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option></select></div>
     <div id="armClips" role="group" aria-label="1인칭 모션 미리보기">
+     <button id="armWalk" aria-pressed="false" title="달리기 · 점프 · 방향 전환 (W)">이동</button>
      <button id="armDraw" aria-pressed="false">꺼내기</button>
      <button id="armInspect" aria-pressed="false" title="자세히 보기 (F)">자세히 보기</button>
      <button id="armAction" aria-pressed="false">재장전</button>
@@ -81,7 +86,7 @@
    <h2 id="labHeading">CPU 관찰</h2>
    <div class="lab-pickers">
     <select id="labMap" aria-label="관찰할 맵"></select>
-    <select id="labMode" aria-label="관찰할 경기 모드"><option value="dm">데스매치</option><option value="tactical">5 대 5 폭파전</option></select>
+    <select id="labMode" aria-label="관찰할 경기 모드"><option value="dm">데스매치</option><option value="tactical">5 대 5 폭파전</option><option value="relay">5 대 5 거점전</option></select>
    </div>
    <div id="labRoster" role="group" aria-label="관찰 대상"></div>
    <div id="labReading"><b id="labName"></b><span id="labIntent"></span></div>
@@ -111,6 +116,7 @@
 
  <div class="top-score"><div class="squad hidden" id="teamBlue"></div><div id="scoreLeft" class="score cyan">0</div><div class="time-block"><small id="modeLabel">DEATHMATCH</small><strong id="clock">05:00</strong><span id="roundLabel">20 KILLS TO WIN</span></div><div id="scoreRight" class="score orange">0</div><div class="squad hidden" id="teamGold"></div></div>
  <div class="radar-box"><canvas id="radar" width="400" height="440"></canvas><span id="location">방파제 / 중앙</span></div>
+ <div id="zone" hidden><b id="stationName"></b><strong id="stationTime"></strong><div><i id="direction"></i><span id="stationWhere"></span></div><i id="zoneMeter"></i></div>
  <div id="feed"></div>
  <div id="crosshair"><i></i><i></i><i></i><i></i><span></span></div><div id="hitmarker">×</div><div id="scope"><div></div><i></i><small id="scopeLabel"></small></div><div id="hurt"></div>
  <div id="notification" class="hidden"><small id="noticeLabel"></small><b id="noticeTitle"></b><span id="noticeSub"></span></div>
@@ -121,6 +127,7 @@
 </div>
 <div id="pause" class="overlay hidden"><section class="panel pause-panel"><div class="eyebrow">TAKE A BREATH</div><h2>잠시 정지</h2><p>준비되면 다시 전장으로 돌아가세요.</p><button id="resume" class="primary">계속 플레이</button><button id="pauseSettings" class="secondary">설정 · 조작법</button><button id="quit" class="text-button">로비로 돌아가기</button></section></div>
 <div id="settings" class="overlay hidden"><section class="panel settings-panel"><div class="panel-heading"><div><div class="eyebrow">YOUR SETUP</div><h2>설정 · 조작법</h2></div><button id="closeSettings" class="close" aria-label="설정 닫기">×</button></div><div class="setting"><label for="sensitivity">마우스 감도</label><input id="sensitivity" type="range" min="0.3" max="2" step="0.05" value="1"><output id="sensValue">1.00</output></div><div class="setting"><label for="volume">효과음</label><input id="volume" type="range" min="0" max="1" step="0.05" value=".6"><output id="volumeValue">60%</output></div><div class="setting"><label for="quality">그래픽</label><select id="quality"><option value="ultra">최고 · 고해상도 그림자와 반사</option><option value="high" selected>높음 · 그림자와 반사</option><option value="low">성능 · 그림자와 반사 끄기</option></select></div><div class="setting"><label for="fov">시야각</label><input id="fov" type="range" min="62" max="94" step="1" value="75"><output id="fovValue">75°</output></div>
+<div class="setting"><label for="movement">이동 시 흔들림</label><input id="movement" type="range" min="0" max="130" step="5" value="100"><output id="moveValue">100%</output></div>
 <div class="setting"><label for="modelSize">1인칭 모델 크기</label><input id="modelSize" type="range" min="80" max="115" step="1" value="100"><output id="sizeValue">100%</output></div>
 <div class="setting"><label for="flare">섬광 화면</label><select id="flare"><option value="dim">어둡게 · 빛 자극 줄이기</option><option value="soft">밝게 · 부드러운 빛</option></select></div>
 <div class="setting"><label for="stats">성능 표시</label><select id="stats"><option value="off">끄기</option><option value="on">FPS · 해상도</option></select></div>

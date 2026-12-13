@@ -1,3 +1,4 @@
+import {walkDuration,applyInertia} from './hands.js';
 import {WEAPONS} from './core.js';
 import {BLADES,SWING_TIME} from './blades.js';
 
@@ -9,6 +10,7 @@ export const poseLength={
  forge:[.51,3.34],pistol:[.26,2.4],crown:[.33,2.94]
 };
 export function poseDuration(key,clip){
+ if(clip==='walk')return walkDuration;
  if(clip==='draw')return poseLength[key][0];
  if(clip==='inspect')return poseLength[key][1];
  if(clip==='swing')return SWING_TIME;
@@ -119,6 +121,7 @@ export function createCloseMotion(T){
    .13+.024*sin(t*3)+d[3]+a[3]*f+b[3]+.055*move*sin(step)+jump*.31*travel,
    (moon?.63:.76)+d[4]+a[4]*f+b[4]+.044*move*cos(step)+.21*run*travel,
    (moon?2.76:2.4)+d[5]+a[5]*f+b[5]-.055*move*sin(step)+(.29*run-.12*jump)*travel,'ZXY');
+  applyInertia(root,opts.hand,travel);
   art.position.set(0,0,0);
   art.rotation.set(moon?PI:0,0,0);
   // IRIS performs a stylised suspended display, spinning about its visual
@@ -155,7 +158,7 @@ export function createCloseMotion(T){
    art.quaternion.multiply(spinQ);
   }
   passive.wing=iris?f*(.69*hump(u,.053,.342,.567)+1.14*hump(u,.425,.608,.923)):0;
-  passive.orbit=halo;
+  passive.orbit=halo;passive.phase=phase;passive.show=f;passive.focus=focus;
   passive.flex=flying+.53*halo;
   passive.accent=hump(focus,.11,.44,.86)*f;
   passive.flight=flying;
@@ -276,12 +279,13 @@ export function placeGun(model,frame){
  g.rotation.set(.032*(1-zoom)+recoil*.062+d[3]+r[3]+f*i[3]+.2*jump*stride+.013*Math.cos(step*2)*walk,
   .112*(1-zoom)+d[4]+r[4]*weight+f*i[4]*(short?1.14:long?.94:.975)+.018*Math.sin(step)*walk+.281*sprint,
   -.082*(1-zoom)+d[5]*weight+r[5]+f*i[5]*(wheel?1.53:heavy?.72:1)+.028*Math.sin(step)*walk+.01*recoil-.16*sprint);
+ applyInertia(g,frame.hand,stride*(1-zoom)*(1-draw));
  const arrive=motionRamp(refill,.042,.202),leave=motionRamp(refill,.76,.93);
  const weightShift=arrive*(1-leave);
  const offscreen=motionRamp(refill,.234,.42)*(1-motionRamp(refill,.468,.68));
  const loosen=hump(refill,.025,.11,.21)+hump(refill,.747,.837,.952);
  const turn=hump(refill,.025,.205,.42)-hump(refill,.445,.675,.91);
- poseHands(weightShift,offscreen,loosen,turn,f*i[4],settle+walk*.27+f*.27);
+ poseHands(weightShift,offscreen,loosen,turn,f*i[4],settle+walk*.27+f*.27,frame);
 
 }
 
@@ -294,7 +298,7 @@ export function frameMonitor(camera,key,action,aspect){
  const y=!close?-.049:elevated?-.01:focus?(crescent?-.045:-.074):crescent?-.083:-.102;
  camera.aspect=aspect;
  camera.fov=Math.max(fov,2*Math.atan((close?.76:.86)/aspect)*180/Math.PI);
- camera.position.set(close?.043:.034,y,.029);
+ camera.position.set(close?0:.034,y,.029);
  camera.updateProjectionMatrix();
  camera.updateMatrixWorld();
 }

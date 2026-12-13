@@ -9,7 +9,7 @@ assert.ok(Number.isSafeInteger(count)&&count>0&&count<=200);
 let matches=0,clips=0,stalls=0,overlaps=0,observations=0,totalRecovered=0,maxRecovery=0;
 const table=[],throws={frag:0,flash:0,smoke:0};
 for(const level of Object.values(LEVELS)){
- for(const mode of ['dm','tactical']){
+ for(const mode of ['dm','tactical','relay']){
   let done=0,elapsed=0,first=0,second=0,west=0,east=0,totalRounds=0,plants=0,defuses=0,reroutes=0,recoveries=0,fullScore=0;
   for(const difficulty of Object.keys(DIFFICULTIES)){
    for(let i=0;i<count;i++){
@@ -17,7 +17,7 @@ for(const level of Object.values(LEVELS)){
     const m=new Match({map:level.id,mode,difficulty,spectator:true,rng:rngFor(seed)});
     matches++;
     const visited=new Set();
-    for(let frame=0;frame<(mode==='dm'?301:2200)*60&&m.phase!=='ended';frame++){
+    for(let frame=0;frame<(mode==='dm'?301:mode==='relay'?331:2200)*60&&m.phase!=='ended';frame++){
      m.update(dt);
      for(const e of m.events){
       if(e.type==='plant')plants++;
@@ -41,6 +41,10 @@ for(const level of Object.values(LEVELS)){
     assert.equal(m.phase,'ended',level.id+' '+mode+' '+difficulty+' seed '+seed);
     if(mode==='tactical'){
      assert.equal(Math.max(...m.score),7);totalRounds+=m.round;
+    }else if(mode==='relay'){
+     assert.ok(m.relay.serial>=2&&Math.max(...m.score)>0&&Math.max(...m.score)<=100);
+     assert.equal(m.result,m.score[0]===m.score[1]?-1:Number(m.score[1]>m.score[0]));
+     if(Math.max(...m.score)===100)fullScore++;
     }else if(m.actors[m.result].kills>=m.fragLimit)fullScore++;
     if(visited.has(level.galleries[0]))first++;
     if(visited.has(level.galleries[1]))second++;

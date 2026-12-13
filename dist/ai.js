@@ -36,7 +36,9 @@ export class Blackboard {
  }
  refresh(match){
   const objective=match.bomb;
-  const status=objective?objective.state+'/'+objective.carrier+'/'+objective.defuser:'dm';
+  const r=match.relay;
+  const status=r?'relay/'+r.serial+'/'+(r.seconds<=7&&!r.overtime&&match.limit>r.seconds):
+   objective?objective.state+'/'+objective.carrier+'/'+objective.defuser:'dm';
   if(status===this.status&&match.time<this.nextRefresh&&
    (this.assigned===null||match.actors[this.assigned]?.alive))return;
   this.status=status;this.nextRefresh=match.time+.31;
@@ -79,6 +81,7 @@ function makeTree(){
   sequence(when(c=>c.acting),run('interact',()=>({arrived:true,priority:true}))),
   sequence(when(c=>c.carrier),run('deliver',c=>({point:c.m.level.sites[c.m.roundSite],key:'site'+c.m.roundSite,priority:true}))),
   sequence(when(c=>c.assigned),run('recover',c=>({point:c.m.bomb,key:c.m.bomb.state,priority:true,locked:true}))),
+  sequence(when(c=>!!c.m.relay),run('relay',c=>c.ai.station(c))),
   sequence(when(c=>c.visible),run('engage',c=>c.ai.encounter(c))),
   sequence(when(c=>c.m.bomb?.state==='planted'),run('support',c=>c.ai.position(c,'support'))),
   sequence(when(c=>!!c.bot.transit),run('zone',c=>c.ai.transit(c))),
@@ -189,6 +192,20 @@ export class BotDirector {
   }
   if(!last)return null;
   return {point:last,key:'memory'+last.id,moving:true};
+ }
+ // Two rotating seats can leave early. Remaining players spread out
+ // across the open part of the current disc. Keep goals stable by serial.
+ station({bot,m}){
+  const r=m.relay;
+  const index=(bot.id+r.serial*2)%5;
+  const early=!r.overtime&&m.limit>r.seconds&&r.seconds<=6.8-index*1.7&&index<2;
+  const node=early?r.next:r.point,serial=r.serial+Number(early);
+  const key='relay/'+serial;
+  if(bot.routeKey===key&&bot.goal)return {point:bot.goal,key};
+  const slot=(bot.id+serial*2)%5;
+  const angle=slot*Math.PI*.4+Math.PI*(.2*bot.team+serial*.26);
+  const radius=slot===2?1.66:2.78;
+  return {point:{x:node.x+radius*Math.cos(angle),z:node.z+radius*Math.sin(angle)},key};
  }
  position({bot,m,board},mode){
   const defending=bot.team!==m.attackTeam;

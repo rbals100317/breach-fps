@@ -133,6 +133,7 @@ try{
  await page.evaluate(()=>window.stepGame(6));
  assert.ok((await observe()).time-paused.time>1.7);
  await snap('lab-filter');
+ await page.select('#labMode','relay');await snap('lab-relay');
  await page.keyboard.press('Escape');
  assert.equal(await observe(),null);
  assert.equal(await page.evaluate(()=>window.breachDiagnostics().map),'alpine');
@@ -282,6 +283,15 @@ try{
   await page.keyboard.press('Escape');
   await page.waitForSelector('#pause',{visible:true,timeout:5000});await page.click('#quit');
  }
+ await page.goto(base+'?qa=station#relay');
+ await page.waitForFunction(()=>!!window.breachDiagnostics);
+ assert.equal(await page.$eval('[data-mode="relay"]',el=>el.getAttribute('aria-pressed')),'true');
+ await page.click('#deploy');await page.evaluate(()=>window.stepGame(4));
+ await snap('relay');
+ assert.equal(await page.$eval('#zone',el=>el.hidden),false);
+ await page.keyboard.press('v');await page.keyboard.down('w');await page.keyboard.down('Shift');
+ await page.evaluate(()=>window.stepGame(5));await snap('relay-run');
+ await page.keyboard.up('Shift');await page.keyboard.up('w');
  await page.goto(base+'BREACH.html');
  await page.waitForFunction(()=>window.breachDiagnostics?.().mode==='lobby');
  await page.click('#settingsBtn');await page.select('#quality','low');await page.click('#closeSettings');
@@ -313,6 +323,14 @@ try{
  assert.equal(await page.$eval('#armPause',el=>el.getAttribute('aria-label')),'재생');
  await page.click('#armBack');
  assert.equal(await page.evaluate(()=>window.breachDiagnostics().motion.preview),null);
+ await page.goto(base+'?qa=hands#hands');
+ await page.waitForFunction(()=>window.breachDiagnostics?.().motion.preview==='walk');
+ await snap('hands');
+ assert.equal(await page.$eval('#armSpeed',el=>el.value),'0.5');
+ await page.select('#armSpeed','0.25');
+ await page.evaluate(()=>window.stepGame(4));
+ assert.equal(await page.$eval('#armSeconds',el=>el.value),'0.88s');
+ await page.click('#armBack');
  await page.goto(base+'?showcase=43#effects');
  await page.waitForFunction(()=>window.breachDiagnostics?.().motion.preview==='effect');
  await snap('direct-effects');

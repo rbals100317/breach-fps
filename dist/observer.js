@@ -1,3 +1,4 @@
+import {RELAY} from './relay.js';
 import {UTILITIES} from './utility.js';
 import {Match} from './core.js';
 import {LEVELS,locationName,BOUNDS} from './maps.js';
@@ -6,7 +7,7 @@ import {LEVELS,locationName,BOUNDS} from './maps.js';
 // regular game. It never reads from a live player's session or writes records.
 export function createObserver($,show,current){
  const canvas=$('paths'),ctx=canvas.getContext('2d');
- const status={idle:'준비',explore:'자유 이동',interact:'목표 수행',support:'목표 주변 이동',
+ const status={relay:'거점 이동 · 점유',idle:'준비',explore:'자유 이동',interact:'목표 수행',support:'목표 주변 이동',
   deliver:'구역으로 이동',engage:'교전 중',zone:'담당 구역 이동',investigate:'마지막 목격 지점 확인',recover:'목표 회수'};
  const sky='#78dce4',gold='#ffc256',coral='#f09271',white='#e5efef';
  let game=null,index=0,running=false,acc=0,scale,ox,oy,refresh=0;
@@ -67,10 +68,10 @@ export function createObserver($,show,current){
  }
  function info(bot){
   const m=game,l=m.level;
-  const time=m.mode==='dm'?m.limit:m.bomb?.state==='planted'?m.bomb.timer:m.phaseTime;
+  const time=m.mode!=='tactical'?m.limit:m.bomb?.state==='planted'?m.bomb.timer:m.phaseTime;
   const minutes=Math.floor(Math.max(0,time)/60);
   $('labTime').textContent=[minutes,Math.floor(Math.max(0,time))%60].map(v=>String(v).padStart(2,'0')).join(':')+
-    (m.mode==='tactical'?'　R'+m.round+'　'+m.score.join(' – '):'　'+Math.max(...m.actors.map(a=>a.kills))+' / 20');
+    (m.relay?'　'+m.score.join(' – ')+'　거점 '+m.relay.point.label+' · '+Math.ceil(m.relay.seconds)+'초':m.mode==='tactical'?'　R'+m.round+'　'+m.score.join(' – '):'　'+Math.max(...m.actors.map(a=>a.kills))+' / 20');
   for(const a of m.actors)$('labRoster').children[a.id].classList.toggle('out',!a.alive);
   $('labName').textContent=bot.name;
   const waiting={buy:'준비 시간',roundEnd:'라운드 종료',ended:'경기 종료'}[m.phase];
@@ -125,7 +126,12 @@ export function createObserver($,show,current){
   if($('labMesh').checked)for(const c of game.nav.nodes){
    rectangle(c.x0,c.z0,c.x1-c.x0,c.z1-c.z0,'#65c9e013','#79bfcd48');
   }
-  for(const s of level.sites){
+  if(game.relay){
+   const r=game.relay,c=r.owner===0?sky:r.owner===1?coral:gold;
+   disk(r.point,scale*RELAY.radius,c+'38');disk(r.point,scale*RELAY.radius,c,true);
+   tag(r.point.label,r.point,c,0,15);
+   if(r.seconds<8&&!r.overtime&&game.limit>r.seconds)tag('NEXT',r.next,white,0,11);
+  }else for(const s of level.sites){
    const c=s.name==='A'?coral:sky;
    disk(s,scale*4.62,c+'18');disk(s,scale*4.62,c+'91',true);tag(s.name,s,c,0,16);
   }

@@ -119,7 +119,7 @@ export class UtilitySystem{
   for(const a of m.actors){
    if(!a.alive||m.time<a.invulnerable||m.phase!=='live')continue;
    if(a===owner&&a.lifeId!==p.lifeId)continue;
-   if(m.mode==='tactical'&&a.team===owner.team&&a!==owner)continue;
+   if(a.team===owner.team&&a!==owner)continue;
    const dst={x:a.x,y:a.y+(flash?1.53:1.01)-(a.crouch||0)*.53,z:a.z};
    const dx=p.x-a.x,dz=p.z-a.z,d=Math.hypot(dx,p.y-dst.y,dz);
    if(d>=range||this.blocked(p,dst,m.level))continue;

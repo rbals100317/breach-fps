@@ -14,6 +14,8 @@ export async function reviewMotion(page,snap){
  await page.click('#armBlades');
  for(const key of ['edge','arc','veil']){
   await page.click('[data-gear="'+key+'"]');
+  await page.click('#armWalk');assert.equal(await clip(),'walk');
+  for(const k of key==='veil'?[120,236,337,480,650,730]:[480])await seek(k,'walk-'+key+'-'+k);
   await page.click('#armDraw');assert.equal(await clip(),'draw');
   await seek(570,'arrive-'+key);
   await page.keyboard.press('f');assert.equal(await clip(),'inspect');
@@ -29,6 +31,10 @@ export async function reviewMotion(page,snap){
  await page.click('#armWeapons');
  for(const key of ['ar','smg','swift','sniper','nival','forge','pistol','crown']){
   await page.click('[data-gear="'+key+'"]');
+  if(key==='ar'||key==='pistol'){
+   await page.keyboard.press('w');assert.equal(await clip(),'walk');
+   await seek(251,'walk-'+key);
+  }
   await page.keyboard.press('r');
   assert.equal(await clip(),'reload');
   for(const t of key==='ar'||key==='forge'||key==='crown'?[108,217,294,439,595,676,823]:[212,315,481,686]){

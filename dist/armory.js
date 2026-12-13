@@ -1,3 +1,4 @@
+import {previewStride} from './hands.js';
 import {poseDuration,placeGun,frameMonitor} from './motion.js';
 import {BLADES,BLADE_KEYS} from './blades.js';
 import {UTILITIES,GEAR_KEYS} from './utility.js';
@@ -80,7 +81,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   if(!preview)return;
   if(preview.model)scene.remove(preview.model.g);
   closeRig?.reset();preview=null;pivot.visible=true;
-  for(const id of ['armDraw','armInspect','armAction'])$(id).setAttribute('aria-pressed','false');
+  for(const id of ['armDraw','armInspect','armAction','armWalk'])$(id).setAttribute('aria-pressed','false');
   $('armFx').textContent='효과 미리보기';
   $('armReset').textContent='시점 초기화';$('studioHint').hidden=false;$('timeline').hidden=true;
  }
@@ -104,7 +105,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   preview={action,elapsed:0,last:null,model,duration};
   pivot.visible=false;
   if(item)$('armFx').textContent='다시 재생';
-  else $(action==='inspect'?'armInspect':action==='draw'?'armDraw':'armAction').setAttribute('aria-pressed','true');
+  else $(action==='walk'?'armWalk':action==='inspect'?'armInspect':action==='draw'?'armDraw':'armAction').setAttribute('aria-pressed','true');
   $('armReset').textContent='3D 모델';
   $('studioHint').hidden=true;$('timeline').hidden=false;
   $('armSeek').value=0;pause(false);
@@ -112,7 +113,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  function stage(t){
   const p=preview,dt=p.last===null?0:Math.max(0,t-p.last);
   p.last=t;
-  if(!p.paused)p.elapsed+=dt;
+  if(!p.paused)p.elapsed+=dt*Number($('armSpeed').value);
   if(p.action==='effect'&&p.elapsed>=p.duration&&!p.paused){
    p.elapsed=p.duration;pause(true);
   }
@@ -129,15 +130,17 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
    stageEffect(selected,p.elapsed,cam.aspect);
    return null;
   }
+  const walk=p.action==='walk'?previewStride(p.elapsed):null;
   if(p.model){
-   placeGun(p.model,{time:p.elapsed,look:inspect,focus:ratio,draw,refill:p.action==='reload'?ratio:0});
+   placeGun(p.model,{...walk,time:p.elapsed,look:inspect,focus:ratio,draw,refill:p.action==='reload'?ratio:0});
   }else{
    mock.time=p.elapsed;mock.player.swungAt=p.action==='swing'?0:-5;
-   closeRig.update(mock,p.elapsed,draw,inspect,0,0,0,{focus:ratio,alternate:lastSwing});
+   closeRig.update(mock,p.elapsed,draw,inspect,walk?.bob||0,0,0,{...walk,focus:ratio,alternate:lastSwing});
   }
   frameMonitor(monitor,selected,p.action,cam.aspect);
   return monitor;
  }
+ $('armWalk').onclick=()=>play('walk');
  $('armDraw').onclick=()=>play('draw');
  $('armInspect').onclick=()=>play('inspect');
  $('armFx').onclick=()=>play('effect');
@@ -237,6 +240,8 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  node.ondblclick=reset;
  function keyboard(e){
   if(e.code==='Escape'){close();return;}
+  if(e.target===$('armSpeed'))return;
+  if(!e.repeat&&e.code==='KeyW'&&!UTILITIES[selected])play('walk');
   if(!e.repeat&&e.code==='KeyF')play('inspect');
   if(!e.repeat&&e.code==='KeyR'&&WEAPONS[selected])play('reload');
   if(preview&&e.code==='Space'){e.preventDefault();if(!e.repeat)pause(!preview.paused);return;}
@@ -272,8 +277,9 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
    renderer.setViewport(0,0,innerWidth,innerHeight);
   }
  }
- function showcase(effects=false){
-  open();pick(effects?'frag':'veil');play(effects?'effect':'inspect');
+ function showcase(effects=false,hands=false){
+  open();pick(effects?'frag':'veil');play(effects?'effect':hands?'walk':'inspect');
+  if(hands){preview.elapsed=.78;$('armSpeed').value='0.5';}
   if(effects){preview.elapsed=.684;pause(true);}
  }
  return {showcase,get active(){return active},get preview(){return preview?.action||null},get blade(){return blade},keyboard,render};
