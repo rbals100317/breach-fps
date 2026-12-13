@@ -1,3 +1,4 @@
+import {poseDuration,placeGun} from './motion.js';
 import {BLADES,BLADE_KEYS} from './blades.js';
 import {UTILITIES,GEAR_KEYS} from './utility.js';
 import {PRIMARY,SIDEARMS,WEAPONS,clamp} from './core.js';
@@ -70,21 +71,94 @@ export function createArmory(T,renderer,kit,$,show){
   if(options.includes(prefs?.[i]))sel.value=prefs[i];
   sel.addEventListener('change',save);
  }
+ // Render the exact first-person rig into the existing studio viewport.
+ // The preview has its own clock; seeking never touches the live match.
+ let preview=null,closeRig,lastSwing=false;
+ const monitor=new T.PerspectiveCamera(54,1,.015,5);
+ const mock={time:0,player:{alive:true,melee:true,blade:null,swungAt:-5}};
+ function stop(){
+  if(!preview)return;
+  if(preview.model)scene.remove(preview.model.g);
+  closeRig?.reset();preview=null;pivot.visible=true;
+  for(const id of ['armDraw','armInspect','armAction'])$(id).setAttribute('aria-pressed','false');
+  $('armReset').textContent='시점 초기화';$('studioHint').hidden=false;$('timeline').hidden=true;
+ }
+ function pause(on){
+  if(!preview)return;
+  preview.paused=on;
+  $('armPause').textContent=on?'▶':'Ⅱ';
+  $('armPause').setAttribute('aria-label',on?'재생':'일시정지');
+ }
+ function play(action){
+  if(UTILITIES[selected])return;
+  stop();
+  const knife=!!BLADES[selected];
+  const model=knife?null:kit.equip(selected);
+  if(model){model.g.visible=true;model.flash.visible=false;scene.add(model.g);}
+  else {closeRig??=kit.bladeView(scene);mock.player.blade=selected;}
+  if(action==='swing')lastSwing=!lastSwing;
+  preview={action,elapsed:0,last:null,model,duration:poseDuration(selected,action)};
+  pivot.visible=false;
+  $(action==='inspect'?'armInspect':action==='draw'?'armDraw':'armAction').setAttribute('aria-pressed','true');
+  $('armReset').textContent='3D 모델';
+  $('studioHint').hidden=true;$('timeline').hidden=false;
+  $('armSeek').value=0;pause(false);
+ }
+ function stage(t){
+  const p=preview,dt=p.last===null?0:Math.max(0,t-p.last);
+  p.last=t;
+  if(!p.paused)p.elapsed+=dt;
+  if(p.elapsed>p.duration+.55){
+   p.elapsed=0;
+   if(p.action==='swing')lastSwing=!lastSwing;
+   closeRig?.reset();
+  }
+  const ratio=Math.min(1,p.elapsed/p.duration);
+  const draw=p.action==='draw'?1-ratio:0,inspect=p.action==='inspect'?1:0;
+  $('armSeek').value=Math.round(1000*ratio);
+  $('armSeconds').textContent=Math.min(p.elapsed,p.duration).toFixed(2)+'s';
+  if(p.model){
+   placeGun(p.model,{time:p.elapsed,look:inspect,focus:ratio,draw,refill:p.action==='reload'?ratio:0});
+  }else{
+   mock.time=p.elapsed;mock.player.swungAt=p.action==='swing'?0:-5;
+   closeRig.update(mock,p.elapsed,draw,inspect,0,0,0,{focus:ratio,alternate:lastSwing});
+  }
+  monitor.aspect=cam.aspect;
+  monitor.fov=Math.max(55,2*Math.atan(.86/cam.aspect)*180/Math.PI);
+  monitor.position.set(.034,-.049,.029);
+  monitor.updateProjectionMatrix();
+  return monitor;
+ }
+ $('armDraw').onclick=()=>play('draw');
+ $('armInspect').onclick=()=>play('inspect');
+ $('armAction').onclick=()=>play(BLADES[selected]?'swing':'reload');
+ $('armPause').onclick=()=>pause(!preview?.paused);
+ $('armSeek').oninput=e=>{
+  if(!preview)return;
+  pause(true);preview.elapsed=preview.duration*Number(e.target.value)/1000;
+  closeRig?.reset();
+ };
  function reset(){
+  stop();
   yaw=BLADES[selected]?-.255:UTILITIES[selected]?-.34:Math.PI/2-.32;
   tilt=BLADES[selected]?.29:UTILITIES[selected]?.28:.205;zoom=1;drag=null;rotateIdle=true;
  }
  function pick(key){
+  stop();
   const item=UTILITIES[key],knife=BLADES[key];
   keys=item?GEAR_KEYS:knife?BLADE_KEYS:guns;
   if(item)lastItem=key;else if(knife)lastBlade=key;else lastGun=key;
   $('armWeapons').setAttribute('aria-pressed',String(keys===guns));
   $('armItems').setAttribute('aria-pressed',String(!!item));
   $('armBlades').setAttribute('aria-pressed',String(!!knife));
+  $('armClips').hidden=!!item;
+  $('armAction').textContent=knife?'공격':'재장전';
+  $('armAction').title=knife?'공격 모션':'재장전 모션 (R)';
   list.classList.toggle('blades',!!knife);
   list.classList.toggle('items',!!item);
   if(!cards.has(key)){
    const clone=(item?kit.token(key):knife?kit.blade(key):kit.equip(key).display).clone();
+   clone.getObjectByName('Inset')?.position.set(0,0,0);
    const bounds=new T.Box3().setFromObject(clone);
    bounds.getCenter(center);clone.position.copy(center).negate();
    cards.set(key,{clone,size:bounds.getSize(new T.Vector3())});
@@ -123,6 +197,7 @@ export function createArmory(T,renderer,kit,$,show){
   $('armBack').focus({preventScroll:true});
  }
  function close(){
+  stop();
   active=false;drag=null;show('armory',false);show('menu');$('openArmory').focus({preventScroll:true});
  }
  $('openArmory').onclick=open;$('armBack').onclick=close;
@@ -137,7 +212,7 @@ export function createArmory(T,renderer,kit,$,show){
   save();pick(selected);
  };
  node.onpointerdown=e=>{
-  if(e.button!==0)return;
+  if(e.button!==0||preview)return;
   node.setPointerCapture(e.pointerId);drag=e.pointerId;lastPos=[e.clientX,e.clientY];rotateIdle=false;
  };
  node.onpointermove=e=>{
@@ -147,10 +222,14 @@ export function createArmory(T,renderer,kit,$,show){
   lastPos=[e.clientX,e.clientY];
  };
  node.onlostpointercapture=()=>{drag=null;};
- node.onwheel=e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.68,1.86);};
+ node.onwheel=e=>{e.preventDefault();if(preview)return;zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.68,1.86);};
  node.ondblclick=reset;
  function keyboard(e){
-  if(e.code==='Escape')close();
+  if(e.code==='Escape'){close();return;}
+  if(!e.repeat&&e.code==='KeyF')play('inspect');
+  if(!e.repeat&&e.code==='KeyR'&&WEAPONS[selected])play('reload');
+  if(preview&&e.code==='Space'){e.preventDefault();if(!e.repeat)pause(!preview.paused);return;}
+  if(e.target===$('armSeek')&&(e.code==='ArrowLeft'||e.code==='ArrowRight'))return;
   if(['KeyV','Digit6'].includes(e.code))pick(blade);
   if(['Digit3','Digit4','Digit5'].includes(e.code))pick(GEAR_KEYS[Number(e.code.at(-1))-3]);
   if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
@@ -170,7 +249,7 @@ export function createArmory(T,renderer,kit,$,show){
   wrap.rotation.y=yaw+(rotateIdle?.08*Math.sin(t*.83):0);
   renderer.setClearColor(base);renderer.clear();
   renderer.setViewport(rect.left,innerHeight-rect.bottom,w,h);
-  renderer.render(scene,cam);renderer.setViewport(0,0,innerWidth,innerHeight);
+  renderer.render(scene,preview?stage(t):cam);renderer.setViewport(0,0,innerWidth,innerHeight);
  }
- return {get active(){return active},get blade(){return blade},keyboard,render};
+ return {get active(){return active},get preview(){return preview?.action||null},get blade(){return blade},keyboard,render};
 }

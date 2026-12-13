@@ -1,4 +1,5 @@
 // Optional GitHub Actions smoke test. Render fixed camera positions for art review.
+import {reviewMotion} from './preview.mjs';
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 import {spawn} from 'node:child_process';
@@ -102,6 +103,7 @@ try{
  assert.ok(await page.evaluate(()=>window.breachDiagnostics().drawCalls>5));
  await page.setViewport({width:1152,height:648});
  await page.click('#openArmory');
+ await reviewMotion(page,snap);
  for(const key of ['ar','smg','swift','nival','forge','sniper','pistol','crown']){
   await page.click('[data-gear="'+key+'"]');
   await snap('studio-'+key);
@@ -160,6 +162,8 @@ try{
  await page.mouse.down();await page.evaluate(()=>window.stepGame(2));await page.mouse.up();
  assert.ok(await page.$eval('#mag',el=>Number(el.textContent)<30),'gameplay input should consume ammunition');
  await page.keyboard.press('r');await snap('reload');
+ await page.evaluate(()=>window.stepGame(4));await snap('reload-raised');
+ assert.ok(await page.evaluate(()=>window.breachDiagnostics().motion.reload>.16));
  // Keyboard, cancellation, input locks, release, restock boundaries, smoke.
  const pack=()=>page.evaluate(()=>window.breachDiagnostics().utility);
  await page.keyboard.press('3');await snap('gear-frag');
@@ -219,6 +223,7 @@ try{
   assert.ok(await page.$eval('#ammoPanel',el=>el.classList.contains('blade')));
   await page.keyboard.press('f');await page.evaluate(()=>window.stepGame(5));
   await snap('inspect-'+key);
+  if(key==='veil'){await page.evaluate(()=>window.stepGame(12));await snap('inspect-flight');}
   await page.mouse.click(560,310);
   assert.ok(await page.evaluate(()=>window.breachDiagnostics().lastSwing>=0));
   await snap('swing-'+key);

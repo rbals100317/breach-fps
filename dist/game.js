@@ -1,3 +1,4 @@
+import {placeGun,poseDuration} from './motion.js';
 import {BLADES} from './blades.js';
 import {UTILITIES,GEAR_KEYS,throughMist} from './utility.js';
 import {createObserver} from './observer.js';
@@ -81,12 +82,32 @@ function clearBots(){
 function makeWeapon(key){
  if(weaponGroup)viewScene.remove(weaponGroup);
  inspectUntil=0;inspection=0;weaponKey=key;const model=modelKit.equip(key);weaponGroup=model.g;
- muzzle=model.flash;muzzleTimer=0;viewAim=0;drawProgress=1;
+ muzzle=model.flash;muzzleTimer=0;viewAim=0;drawProgress=1;stepMotion.reload=0;closeView.reset();
  viewScene.add(weaponGroup);
 }
 let audioCtx=null,master=null,noiseBuffer=null,volume=.6;
 function audioStart(){if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();master=audioCtx.createGain();master.gain.value=volume;master.connect(audioCtx.destination);noiseBuffer=audioCtx.createBuffer(1,audioCtx.sampleRate*.3,audioCtx.sampleRate);const d=noiseBuffer.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/d.length*8);}audioCtx.resume();}
 function tone(freq,duration=.1,gain=.1,type='sine',end=freq){if(!audioCtx||audioCtx.state!=='running')return;const t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(Math.max(1,end),t+duration);g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(master);o.start();o.stop(t+duration);}
+const inspectBeats={edge:[.135,.54],arc:[.12,.425,.71],veil:[.14,.395,.522,.666,.736]};
+function motionSound(event,key,beat=0){
+ if(audioCtx?.state!=='running'||!noiseBuffer)return;
+ const glint=event==='glint',heavy=key==='forge'||key==='crown',deep=event==='settle';
+ const timbre=key==='arc'?1.31:key==='veil'?1.76:heavy?.7:1;
+ const gain=glint?.047:deep?.147:.085,duration=glint?.135:deep?.095:.062;
+ const now=audioCtx.currentTime,src=audioCtx.createBufferSource();
+ const filter=audioCtx.createBiquadFilter(),env=audioCtx.createGain();
+ src.buffer=noiseBuffer;src.playbackRate.value=glint?.65:1;
+ filter.type='bandpass';filter.Q.value=glint?1.36:.81;
+ filter.frequency.setValueAtTime((glint?880:deep?2200:3500)*timbre,now);
+ filter.frequency.exponentialRampToValueAtTime((glint?3680:deep?175:613)*timbre,now+duration);
+ env.gain.setValueAtTime(.001,now);
+ env.gain.exponentialRampToValueAtTime(gain,now+(glint?.027:.005));
+ env.gain.exponentialRampToValueAtTime(.001,now+duration);
+ src.connect(filter);filter.connect(env);env.connect(master);src.start(now);src.stop(now+duration+.01);
+ if(deep)tone(184*timbre,.086,.048,'triangle',62);
+ else if(glint)tone((783+beat%2*204)*timbre,.125,.012,'sine',716*timbre);
+ else tone((event==='finish'?491:298)*timbre,.051,.025,'triangle',191*timbre);
+}
 function shotSound(key,distance=0){
  if(!audioCtx||audioCtx.state!=='running')return;
  const [speed,freq,cutoff,strength]=WEAPONS[key].audio;
@@ -99,7 +120,8 @@ function shotSound(key,distance=0){
 }
 
 let match=null,mode='dm',paused=false,shopOpen=false,settingsOpen=false,settingsBack='menu',started=false,locked=false,dragLook=false,ads=false,yaw=0,pitch=0,velocity={x:0,z:0},crouch=0,matchConfig=null;
-let inspectUntil=0,inspection=0,stairEase=0;
+let inspectUntil=0,inspection=0,stairEase=0,inspectStarted=-10,inspectBeat=0,otherSwing=false;
+const stepMotion={phase:0,walk:0,run:0,inAir:false,land:-1,reload:0};
 let keys=new Set(),shooting=false,mousePressed=false,stepAccumulator=0,lastFrame=performance.now(),renderTime=0,hudAt=0;
 let settings={sensitivity:1,volume:.6,quality:'high',fov:75,modelSize:100,stats:'off',flare:'dim'};
 try{settings={...settings,...JSON.parse(localStorage.getItem('breach-settings')||'{}')};}catch{}
@@ -147,7 +169,7 @@ function resetInputs(){keys.clear();inspectUntil=0;inspection=0;shooting=false;m
 function capture(){audioStart();try{const p=$('game').requestPointerLock();p?.catch(()=>{if(!match||!started)return;dragLook=true;notice('마우스를 움직여 시점을 조작하세요','이 브라우저에서는 마우스 고정이 제한됩니다.',5);});}catch{dragLook=true;}}
 function release(){if(document.pointerLockElement)document.exitPointerLock();resetInputs();}
 function startGame(){document.activeElement?.blur();matchConfig={mode,map:currentLevel.id,difficulty:$('difficulty').value,weapon:$('loadout').value,sidearm:$('sidearm').value,blade:armory.blade};match=new Match(matchConfig);showBladeSlot(match.player.blade);started=true;paused=false;stepAccumulator=0;noticeUntil=0;noticePriority=0;footstepAt=0;hitTime=0;hurtTime=0;ads=false;dragLook=false;camera.fov=settings.fov;hudAt=0;shopOpen=false;settingsOpen=false;clearBots();for(const a of match.actors)if(a.id)makeBot(a);yaw=match.player.yaw;pitch=0;stairEase=0;recoil=0;crouch=0;makeWeapon(match.player.slot);for(const id of ['menu','results','pause','shop','settings','death','scoreboard'])show(id,false);show('hud');$('feed').innerHTML='';resetInputs();capture();handleEvents();if(mode==='dm')notice(currentLevel.ko+'  ·  개인전','먼저 20킬을 달성하세요',2,'DEATHMATCH');}
-function lobby(){started=false;paused=false;shopOpen=false;match=null;release();clearBots();bombModel.visible=false;for(const id of ['hud','results','pause','shop','settings','scoreboard'])show(id,false);show('menu');updateRecord();}
+function lobby(){closeView.reset();started=false;paused=false;shopOpen=false;match=null;release();clearBots();bombModel.visible=false;for(const id of ['hud','results','pause','shop','settings','scoreboard'])show(id,false);show('menu');updateRecord();}
 function pauseGame(){if(!started||match.phase==='ended'||shopOpen||settingsOpen)return;paused=true;release();show('pause');show('scoreboard',false);}
 function resume(){paused=false;show('pause',false);capture();}
 function toggleShop(open){if(open&&(!match||match.mode!=='tactical'||match.phase!=='buy')){if(match)notice('구매 시간이 아닙니다','다음 라운드 준비 시간에 B를 누르세요.',2);return;}shopOpen=open;show('shop',open);if(open){release();$('shopMessage').textContent='생존하면 구매한 장비를 다음 라운드에 가져갑니다.';drawShop();}else if(started&&!paused&&!settingsOpen)capture();}
@@ -187,6 +209,7 @@ function selectGear(kind){
  emptyGearUntil=0;inspectUntil=0;inspection=0;ads=shooting=mousePressed=false;
  muzzleTimer=0;viewAim=0;recoil=0;
  if(!kind)drawProgress=.84;
+ closeView.reset();
  tone(kind?307:255,.061,.035,'triangle',kind?540:119);
 }
 let emptyGearUntil=0,emptyGearName='';
@@ -269,7 +292,14 @@ document.addEventListener('keydown',e=>{if(observer.active){observer.keyboard(e)
   }
   return;
  }
- if(e.code==='KeyF'&&!e.repeat&&match.player.alive&&!ads&&!match.player.reloadAt&&!match.player.held&&!match.player.cast)inspectUntil=inspectUntil>match.time?0:match.time+2.6;
+ if(e.code==='KeyF'&&!e.repeat&&match.player.alive&&!ads&&!match.player.reloadAt&&!match.player.held&&!match.player.cast){
+  const p=match.player;
+  if(inspectUntil>match.time)inspectUntil=0;
+  else if(!shooting&&(!p.melee||match.time>=p.fireAt)){
+   inspectStarted=match.time;inspectBeat=0;
+   inspectUntil=inspectStarted+poseDuration(p.melee?p.blade:p.slot,'inspect');
+  }
+ }
  if(e.code==='KeyR')match.reload();if(e.code==='Digit1'||e.code==='Digit2'){
   if(match.selectWeapon(e.code==='Digit1'?match.player.primary:match.player.sidearm)){
    makeWeapon(match.player.slot);ads=shooting=false;recoil=0;emptyGearUntil=0;
@@ -286,7 +316,7 @@ document.addEventListener('mousedown',e=>{
   if(p.held){match.utility.use(p,pitch,yaw);return;}
   if(p.cast)return;
   if(p.melee){
-   if(match.swing(pitch,yaw))inspectUntil=0;
+   if(match.swing(pitch,yaw)){inspectUntil=0;otherSwing=!otherSwing;}
    return;
   }
   shooting=true;mousePressed=true;shoot();
@@ -359,14 +389,14 @@ function handleEvents(){for(const e of match.events.splice(0)){
    source.connect(filter);filter.connect(env);env.connect(master);source.start(t);source.stop(t+.20);
   }
  }
- if(e.type==='spawn'&&e.actor===0){inspectUntil=inspection=emptyGearUntil=0;crouch=0;yaw=match.player.yaw;pitch=0;stairEase=0;ads=false;shooting=false;velocity.x=velocity.z=0;show('death',false);if(weaponKey!==match.player.slot)makeWeapon(match.player.slot);}
+ if(e.type==='spawn'&&e.actor===0){Object.assign(stepMotion,{phase:0,walk:0,run:0,inAir:false,land:-1,reload:0});closeView.reset();otherSwing=true;swayX=swayY=0;drawProgress=1;inspectUntil=inspection=emptyGearUntil=0;crouch=0;yaw=match.player.yaw;pitch=0;stairEase=0;ads=false;shooting=false;velocity.x=velocity.z=0;show('death',false);if(weaponKey!==match.player.slot)makeWeapon(match.player.slot);}
  if(e.type==='shot'){const a=match.actors[e.actor];shotSound(e.weapon,e.actor?dist(a,match.player):0);if(e.actor&&a.target!==null){const target=match.actors[a.target];if(target){
    const from=new THREE.Vector3(.11,1.36,-.89).applyAxisAngle(new THREE.Vector3(0,1,0),a.yaw);
    from.x+=a.x;from.z+=a.z;from.y+=a.y;
    impact(from,'light');
    tracer(from,new THREE.Vector3(target.x,(target.y||0)+1.2,target.z),0xf6bd79,.045);
   }}}
- if(e.type==='reload'&&e.actor===0){ads=false;inspectUntil=0;tone(190,.08,.1,'square',90);setTimeout(()=>tone(300,.07,.04,'square',160),250);}
+ if(e.type==='reload'&&e.actor===0){ads=false;inspectUntil=0;stepMotion.reload=0;motionSound('shift',match.player.slot);}
  if(e.type==='hit'){if(e.attacker===0&&e.actor!==e.attacker){hitTime=.14;$('hitmarker').style.color=e.head?'#f9bb78':'#fff';tone(e.head?1300:900,.035,.045);}if(e.actor===0){hurtTime=.35;tone(65,.15,.15,'triangle');}}
  if(e.type==='kill'){const a=match.actors[e.attacker],victim=match.actors[e.actor],row=document.createElement('div');row.className='kill'+(e.attacker===0?' player':'');row.innerHTML=`<span>${a.name}</span><em>${(WEAPONS[e.weapon]||UTILITIES[e.weapon]||BLADES[e.weapon]).name}${e.head?' ⊕':''}</em><b>${victim.name}</b>`;$('feed').prepend(row);while($('feed').children.length>5)$('feed').lastChild.remove();setTimeout(()=>row.remove(),6000);if(e.attacker===0&&e.actor!==0){tone(500,.15,.12,'sine',950);notice(e.head?'HEADSHOT':'적 처치',`${victim.name} · +$300`,1.5,'CONFIRMED',0);}if(e.actor===0){ads=false;show('death');$('death').innerHTML=match.mode==='dm'?'재출격 대기<small>잠시 후 전장으로 복귀합니다</small>':'전투 불능<small>아군의 전투를 관전합니다 · 다음 라운드에 복귀</small>';}}
  if(e.type==='round'){noticeUntil=0;noticePriority=0;notice(`ROUND ${e.round} · ${e.attackTeam===0?'공격':'방어'}`,e.attackTeam===0?'A 또는 B 구역에서 E를 길게 눌러 설치하세요.':'구역을 방어하고 설치된 폭탄을 해체하세요.',4,e.round===7?'SIDE SWITCH / 공수 교대':'B 키로 무기 구매',2);bombBeepAt=0;}
@@ -408,41 +438,43 @@ function updateModels(dt){
  if(b?.state==='planted'&&match.phase==='live'&&match.time>bombBeepAt){bombBeepAt=match.time+clamp(b.timer/40,.15,1);tone(1450,.07,.09);}
  if(weaponKey!==match.player.slot)makeWeapon(match.player.slot);recoil=THREE.MathUtils.damp(recoil,0,15,dt);muzzle.visible=muzzleTimer>0;muzzleTimer-=dt;muzzle.rotation.z=renderTime*37;
 
- const p=match.player,progress=p.reloadAt?clamp(1-(p.reloadAt-match.time)/WEAPONS[p.slot].reload,0,1):0;
- const swing=Math.sin(progress*Math.PI),target=ads&&!WEAPONS[p.slot].scope&&!progress;
+ const p=match.player,t=match.time,w=WEAPONS[p.slot],key=p.melee?p.blade:p.slot;
+ const refill=p.reloadAt?clamp(1-(p.reloadAt-t)/w.reload,0,1):0;
  const damp=THREE.MathUtils.damp;
- viewAim=damp(viewAim,target?1:0,17,dt);drawProgress=damp(drawProgress,0,p.slot==='forge'?9:WEAPONS[p.slot].side?16:12,dt);
+ const active=p.alive&&!p.held&&!p.cast;
+ const speed=Math.min(1,p.move/5);
+ if(p.airborne)stepMotion.inAir=true;
+ else if(stepMotion.inAir){stepMotion.inAir=false;stepMotion.land=t;}
+ const impact=Math.min(1,(t-stepMotion.land)/.31);
+ const jump=p.airborne?clamp(p.vy/9,-.5,.77):-Math.sin(impact*Math.PI)*.55;
+ stepMotion.phase+=dt*(4.4+Math.min(7.3,p.move)*.54);
+ stepMotion.walk=damp(stepMotion.walk,p.airborne?0:speed,12,dt);
+ stepMotion.run=damp(stepMotion.run,active&&!ads&&!refill&&p.move>5.45?1:0,10,dt);
+ viewAim=damp(viewAim,ads&&!w.scope&&!refill&&!p.melee?1:0,17,dt);
+ drawProgress=Math.max(0,drawProgress-dt/poseDuration(key,'draw'));
  swayX=damp(swayX,0,9,dt);swayY=damp(swayY,0,9,dt);
- const aim=viewAim,t=renderTime,move=!p.airborne?Math.min(p.move/5,1):0;
- const bob=(1-aim*.77)*move,rest=Math.sin(t*2.4)*.0017;
- const short=!!WEAPONS[p.slot].side,long=!!WEAPONS[p.slot].scope,compact=p.slot==='smg'||p.slot==='swift',heavy=p.slot==='forge';
- const x=(short?.152:long?.216:compact?.174:heavy?.218:.196)*(1-aim)+Math.sin(t*6.4)*.009*bob+swayX;
- const y=(long?-.254:short?-.159:compact?-.204:heavy?-.243:-.211)*(1-aim)-modelKit.equip(p.slot).aim*aim-swing*.116+rest+Math.cos(t*12.8)*.006*bob-drawProgress*.23+swayY;
- weaponGroup.position.set(x,y,(short?-.322:long?-.426:compact?-.378:heavy?-.449:-.399)+recoil*.034+aim*.038+swing*.032);
- weaponGroup.rotation.set(recoil*.062+.032*(1-aim)+swing*.193-drawProgress*.43,
-  (short?.087:.119)*(1-aim)+swing*.29+Math.sin(t*6.4)*.008*bob,
-  -.082*(1-aim)-swing*.78+Math.sin(t*6.4)*.024*bob+recoil*.01);
- if(progress){
-  const turn=Math.sin(progress*Math.PI*2)*swing;
-  weaponGroup.rotation.y+=swing*(heavy?.18:short?.24:.08);
-  weaponGroup.rotation.z+=turn*(short?.39:.155)+swing*(p.slot==='crown'?1.34:heavy?.31:0);
-  weaponGroup.position.x+=turn*.041;
-  weaponGroup.position.y+=swing*(short?.108:heavy?.055:.034)+turn*.025;
-  weaponGroup.position.z-=swing*(long?.085:.044);
+ if(refill||ads||!active||shooting)inspectUntil=0;
+ const focus=clamp((t-inspectStarted)/poseDuration(key,'inspect'),0,1);
+ inspection=damp(inspection,t<inspectUntil?1:0,t<inspectUntil?17:19,dt);
+ if(active){
+  if(refill>0){
+   if(stepMotion.reload<.224&&refill>=.224)motionSound('shift',key);
+   if(stepMotion.reload<.677&&refill>=.677)motionSound('settle',key);
+   if(stepMotion.reload<.846&&refill>=.846)motionSound('finish',key);
+  }
+  if(t<inspectUntil&&p.melee){
+   const chimes=inspectBeats[key];
+   while(inspectBeat<chimes.length&&focus>=chimes[inspectBeat]){
+    motionSound('glint',key,inspectBeat++);
+   }
+  }
  }
- if(progress||ads||!p.alive||shooting)inspectUntil=0;
- inspection=damp(inspection,match.time<inspectUntil?1:0,match.time<inspectUntil?7:16,dt);
- if(!p.melee&&inspection>.001){
-  const f=inspection;
-  weaponGroup.position.x+=f*(short?.174:long?.015:.042);
-  weaponGroup.position.y+=f*(short?.095:.103);
-  weaponGroup.position.z-=f*(short?-.012:long?.115:.083);
-  weaponGroup.rotation.x+=f*.147;
-  weaponGroup.rotation.y+=f*((short?1.04:.884)+.112*Math.sin(t*3));
-  weaponGroup.rotation.z+=f*(.25*Math.sin(t*3.4)+.021);
- }
- weaponGroup.visible=p.alive&&!p.melee&&!(ads&&long);
- closeView.update(match,t,drawProgress,inspection,bob,swayX,swayY);
+ stepMotion.reload=refill;
+ const opts={time:t,draw:drawProgress,look:inspection,focus,refill,zoom:viewAim,run:stepMotion.run,
+  bob:stepMotion.walk,step:stepMotion.phase,jump,swayX,swayY,recoil,alternate:otherSwing};
+ weaponGroup.visible=p.alive&&!p.melee&&!(ads&&w.scope);
+ if(weaponGroup.visible)placeGun(modelKit.equip(p.slot),opts);
+ closeView.update(match,t,drawProgress,inspection,opts.bob,swayX,swayY,opts);
  tokens3D.update(match,dt,t,weaponGroup);
 }
 // Cache the blueprint. Only moving dots and the player's view cone change during a match.
@@ -585,5 +617,6 @@ if(location.hash==='#blades')$('armBlades').click();
 requestAnimationFrame(animate);
 // Read-only diagnostics for local QA; no gameplay controls are exposed.
 window.breachDiagnostics=()=>({ready:true,gear:match?.player.melee?match.player.blade:match?.player.slot,blade:armory.blade,lastSwing:match?.player.swungAt,
+ motion:{focus:inspection,reload:stepMotion.reload,draw:drawProgress,alternate:otherSwing,preview:armory.preview},
  utility:match?{held:match.player.held,stock:{...match.player.pack},casting:match.player.cast?.kind,
   flying:match.utility.flying.length,clouds:match.utility.clouds.length,dazzle:match.player.dazzle}:null,armory:armory.active,observation:observer.snapshot(),map:currentLevel.id,resources:{...renderer.info.memory},mode:match?.mode||'lobby',phase:match?.phase,round:match?.round,bomb:match?.bomb?{state:match.bomb.state,timer:match.bomb.timer}:null,actors:match?.actors.map(a=>({id:a.id,alive:a.alive,x:a.x,z:a.z,kills:a.kills,health:a.health})),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles});

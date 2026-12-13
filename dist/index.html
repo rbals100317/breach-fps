@@ -51,7 +51,16 @@
    </div>
    <div id="turntable" aria-label="드래그로 모델 회전, 휠로 확대 및 축소"></div>
    <div class="indices"><span id="armCount"></span><span id="armTotal"> / 08</span></div>
-   <div class="arm-controls"><span>드래그로 회전　·　휠로 확대　·　← → 장비 변경</span><button id="armReset">시점 초기화</button></div>
+   <div class="arm-controls">
+    <span id="studioHint">드래그 회전 · 휠 확대<span> · ← → 장비 변경</span></span>
+    <div id="timeline" hidden><button id="armPause" aria-label="일시정지">Ⅱ</button><input type="range" id="armSeek" aria-label="모션 탐색" min="0" max="1000" step="1" value="0"><output id="armSeconds">0.00s</output></div>
+    <div id="armClips" role="group" aria-label="1인칭 모션 미리보기">
+     <button id="armDraw" aria-pressed="false">꺼내기</button>
+     <button id="armInspect" aria-pressed="false" title="자세히 보기 (F)">자세히 보기</button>
+     <button id="armAction" aria-pressed="false">재장전</button>
+    </div>
+    <button id="armReset">시점 초기화</button>
+   </div>
    <footer>
     <div class="arm-meta"><span id="armTag"></span><div id="armData"></div></div>
     <button id="armEquip" class="primary"></button>
