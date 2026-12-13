@@ -96,3 +96,29 @@ for(const map of Object.values(LEVELS)){
   }
  });
 }
+
+// The previous mesh area (actor radius and safety margin included) makes
+// the expansion measurable even if more decorative sets are added later.
+const originalArea={alpine:2626.728,akari:2665.323,solara:2596.834,port:2790.947};
+for(const level of Object.values(LEVELS)){
+ test(level.id+' | new perimeter is playable, connected and represented in both modes',()=>{
+  const nav=new NavGrid(level);
+  const area=nav.nodes.reduce((sum,n)=>sum+(n.x1-n.x0)*(n.z1-n.z0),0);
+  assert.ok(area/originalArea[level.id]>2.3);
+  assert.ok(level.galleries.length>=4);
+  assert.equal(level.spawns.filter(p=>Math.abs(p.x)>28||Math.abs(p.z)>34).length,8);
+  for(const s of level.spawns){
+   const eye={x:s.x,y:groundY(level,s.x,s.z)+1.64,z:s.z};
+   const ahead={x:s.x-6*Math.sin(s.yaw),y:eye.y,z:s.z-6*Math.cos(s.yaw)};
+   assert.ok(!lineBlocked(eye,ahead,level),'spawn faces a nearby wall');
+  }
+  const m=new Match({mode:'tactical',map:level.id,rng:seeded(7)});
+  for(const a of m.actors){
+   assert.equal(Math.abs(a.z),BOUNDS.spawnZ);
+   assert.ok(!pointBlocked(a.x,a.z,.42,level));
+   const site=level.sites[a.id%2];
+   const path=m.nav.path(a,site);
+   assert.ok(dist(path.at(-1),site)<.01);
+  }
+ });
+}

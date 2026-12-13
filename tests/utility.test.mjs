@@ -51,7 +51,9 @@ test('buy, intermission, death before release and new round never leak item stat
  assert.equal(u.clouds.length,0);
  m.phase='live';m.phaseTime=105;assert.ok(u.select(p,'smoke'));assert.ok(u.use(p));
  ticks(m,12);assert.equal(u.flying.length,1);
+ p.dazzle=1.1;
  m.endRound(1,'test');assert.equal(u.flying.length,0);
+ assert.equal(p.dazzle,0);assert.equal(p.cast,null);
  assert.ok(!u.select(p,'flash'));
 });
 test('frag | distance, solid occlusion, respawn shield, friendly immunity and credit',()=>{

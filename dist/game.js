@@ -438,7 +438,7 @@ function drawRadar(){
   for(const s of radarLevel.sites){
    const x=sx(s.x),y=sz(s.z),color=s.name==='A'?'#ffbd66':'#80dfef';
    d.fillStyle=color+'32';d.strokeStyle=color;d.lineWidth=1;
-   d.beginPath();d.arc(x,y,14.5,0,Math.PI*2);d.fill();d.stroke();
+   d.beginPath();d.ellipse(x,y,4.7*W/(2*rx),4.7*H/(2*rz),0,0,Math.PI*2);d.fill();d.stroke();
    d.fillStyle=color;d.fillText(s.name,x,y+5);
   }
  }

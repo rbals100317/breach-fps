@@ -185,3 +185,19 @@ test('when actors meet, movement corrections stop at walls and leave the player 
  assert.ok(dist(p,b)>.715&&dist(b,other)>.715);
 });
 
+
+test('fast opposing agents do not clip at the Akari lane or the Solara gallery',()=>{
+ // Replay the two historical regressions with the same clocks and seeds
+ // used by the standalone simulation. Check all pairs throughout the replay.
+ for(const [map,seed,frames] of [['akari',47527,6150],['solara',46808,18120]]){
+  const m=new Match({map,mode:'tactical',difficulty:'hard',spectator:true,rng:seeded(seed)});
+  for(let f=0;f<frames&&m.phase!=='ended';f++){
+   m.update(1/60);m.events.length=0;
+   if(m.phase!=='live')continue;
+   for(const a of m.actors)if(a.alive)for(let j=0;j<a.id;j++){
+    const b=m.actors[j];
+    if(b.alive)assert.ok(dist(a,b)>=.68,map+' overlap, frame '+f);
+   }
+  }
+ }
+});

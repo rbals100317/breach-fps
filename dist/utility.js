@@ -80,7 +80,12 @@ export class UtilitySystem{
  constructor(match,blocked){
   this.match=match;this.blocked=blocked;this.flying=[];this.clouds=[];this.sequence=0;
  }
- clear(){this.flying.length=0;this.clouds.length=0;}
+ clear(){
+  this.flying.length=0;this.clouds.length=0;
+  for(const a of this.match.actors){
+   a.cast=null;a.held=null;a.dazzle=0;
+  }
+ }
  select(a,kind){
   if(!a.alive||a.cast||!['live','buy'].includes(this.match.phase))return false;
   if(kind===null){a.held=null;return true;}
