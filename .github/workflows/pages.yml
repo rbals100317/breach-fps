@@ -26,6 +26,8 @@ jobs:
         with:
           path: dist
   deploy:
+    outputs:
+      published: ${{ steps.deployment.outputs.page_url }}
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -38,3 +40,17 @@ jobs:
       - name: Deploy game
         id: deployment
         uses: actions/deploy-pages@v4
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run build
+      - name: Verify public game files
+        env:
+          PAGE_URL: ${{ needs.deploy.outputs.published }}
+        run: node tests/check-pages.mjs "$PAGE_URL"
