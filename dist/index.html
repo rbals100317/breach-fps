@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="확장된 전장 4개, 무기 8종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치와 5대5 폭탄 설치·해체."><title>BREACH — Tactical FPS</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="확장된 전장 4개, 총기 8종, 근접 무기 3종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치와 5대5 폭탄 설치·해체."><title>BREACH — Tactical FPS</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
@@ -23,7 +23,7 @@
    </button>
   </div>
   <div class="setup-row"><label>CPU 난이도<select id="difficulty"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label><label>주무기<select id="loadout"></select></label><label>보조무기<select id="sidearm"></select></label></div>
-  <button id="openArmory"><svg viewBox="0 0 24 24"><path d="M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5V14"/></svg> 무기고 <small>무기 8종 · 투척 장비 3종</small><b>›</b></button>
+  <button id="openArmory"><svg viewBox="0 0 24 24"><path d="M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5V14"/></svg> 무기고 <small>총기 8 · 근접 3 · 투척 3</small><b>›</b></button>
   <button id="deploy" class="primary"><span class="play-triangle"></span> 경기 시작 <small>ENTER ↵</small></button>
  </section>
  <aside class="map-caption">
@@ -40,7 +40,7 @@
 </main>
 <section id="armory" class="hidden" aria-label="무기고">
  <header><div class="brand">BREACH <em>/</em> <b>무기고</b></div>
-  <nav id="armTabs" aria-label="장비 분류"><button id="armWeapons" aria-pressed="true">무기 <small>08</small></button><button id="armItems" aria-pressed="false">투척 장비 <small>03</small></button></nav>
+  <nav id="armTabs" aria-label="장비 분류"><button id="armWeapons" aria-pressed="true">총기 <small>08</small></button><button id="armBlades" aria-pressed="false">근접 무기 <small>03</small></button><button id="armItems" aria-pressed="false">투척 장비 <small>03</small></button></nav>
   <button id="armBack">로비로 돌아가기　<kbd>ESC</kbd></button></header>
  <div class="arm-layout">
   <nav id="collection" aria-label="무기 목록"></nav>
@@ -92,10 +92,11 @@
 </section>
 <div id="hud" class="hidden">
  <div id="dazzle"></div><div id="dazzleText" class="hidden">섬광 효과</div>
- <div id="packBar" aria-label="투척 장비">
+ <div id="packBar" aria-label="투척 장비와 근접 무기">
   <span id="pack-frag" style="--tint:#ff9b59"><kbd>3</kbd><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3m10-10 3-3"/></svg>수류탄</span>
   <span id="pack-flash" style="--tint:#ffe38b"><kbd>4</kbd><svg viewBox="0 0 24 24"><path d="M14 2 4 14l8-1-2 9 10-12-8 1z"/></svg>섬광탄</span>
   <span id="pack-smoke" style="--tint:#74e2d8"><kbd>5</kbd><svg viewBox="0 0 24 24"><path d="M2 6q5-4 10 0t10 0M2 12q5-4 10 0t10 0M2 18q5-4 10 0t10 0"/></svg>연막탄</span>
+  <span id="pack-blade"></span>
  </div>
 
  <div class="top-score"><div class="squad hidden" id="teamBlue"></div><div id="scoreLeft" class="score cyan">0</div><div class="time-block"><small id="modeLabel">DEATHMATCH</small><strong id="clock">05:00</strong><span id="roundLabel">20 KILLS TO WIN</span></div><div id="scoreRight" class="score orange">0</div><div class="squad hidden" id="teamGold"></div></div>
@@ -105,7 +106,7 @@
  <div id="notification" class="hidden"><small id="noticeLabel"></small><b id="noticeTitle"></b><span id="noticeSub"></span></div>
  <div id="objective" class="hidden"><b id="objectiveTitle"></b><div class="progress"><span id="objectiveProgress"></span></div></div>
  <div id="hint"></div><div id="death" class="hidden"></div>
- <div class="bottom-hud"><div class="vitals"><small>HEALTH</small><div><b id="health">100</b><span class="health-plus">+</span></div><div class="health-bar"><span id="healthBar"></span></div><p>ARMOR <strong id="armor">100</strong></p></div><div class="hotkeys"><span><kbd>R</kbd> 재장전</span><span><kbd>1</kbd><kbd>2</kbd> 무기</span><span><kbd>F</kbd> 살펴보기</span><span id="buyHint"><kbd>B</kbd> 구매</span><span><kbd>Tab</kbd> 점수</span><span><kbd>Esc</kbd> 일시정지</span></div><div class="ammo"><small id="weaponName">AR-4 / ASSAULT</small><div><b id="mag">30</b><span>/ <strong id="reserve">120</strong></span></div><p id="money"></p></div></div>
+ <div class="bottom-hud"><div class="vitals"><small>HEALTH</small><div><b id="health">100</b><span class="health-plus">+</span></div><div class="health-bar"><span id="healthBar"></span></div><p>ARMOR <strong id="armor">100</strong></p></div><div class="hotkeys"><span><kbd>R</kbd> 재장전</span><span><kbd>1</kbd><kbd>2</kbd> 무기</span><span><kbd>F</kbd> 살펴보기</span><span id="buyHint"><kbd>B</kbd> 구매</span><span><kbd>Tab</kbd> 점수</span><span><kbd>Esc</kbd> 일시정지</span></div><div class="ammo" id="ammoPanel"><small id="weaponName">AR-4 / ASSAULT</small><div class="rounds"><b id="mag">30</b><span>/ <strong id="reserve">120</strong></span></div><div id="bladeStatus"></div><p id="money"></p></div></div>
  <div id="reloadLabel" class="hidden">재장전 중 <span id="reloadFill"></span></div>
 </div>
 <div id="pause" class="overlay hidden"><section class="panel pause-panel"><div class="eyebrow">TAKE A BREATH</div><h2>잠시 정지</h2><p>준비되면 다시 전장으로 돌아가세요.</p><button id="resume" class="primary">계속 플레이</button><button id="pauseSettings" class="secondary">설정 · 조작법</button><button id="quit" class="text-button">로비로 돌아가기</button></section></div>
@@ -113,7 +114,7 @@
 <div class="setting"><label for="modelSize">1인칭 모델 크기</label><input id="modelSize" type="range" min="80" max="115" step="1" value="100"><output id="sizeValue">100%</output></div>
 <div class="setting"><label for="flare">섬광 화면</label><select id="flare"><option value="dim">어둡게 · 빛 자극 줄이기</option><option value="soft">밝게 · 부드러운 빛</option></select></div>
 <div class="setting"><label for="stats">성능 표시</label><select id="stats"><option value="off">끄기</option><option value="on">FPS · 해상도</option></select></div>
-<div class="controls-grid"><span><kbd>W A S D</kbd> 이동</span><span><kbd>마우스</kbd> 시점 이동</span><span><kbd>좌클릭</kbd> 사격</span><span><kbd>우클릭</kbd> 정조준</span><span><kbd>Space</kbd> 점프</span><span><kbd>Ctrl / C</kbd> 앉기</span><span><kbd>Shift</kbd> 달리기</span><span><kbd>R</kbd> 재장전</span><span><kbd>1 / 2</kbd> 주무기 / 보조무기</span><span><kbd>E 길게</kbd> 설치 / 해체</span><span><kbd>B</kbd> 구매 메뉴</span><span><kbd>Tab</kbd> 점수판</span><span><kbd>F</kbd> 무기 살펴보기</span><span><kbd>3 / 4 / 5</kbd> 수류탄 / 섬광탄 / 연막탄</span><span><kbd>좌 / 우클릭</kbd> 투척 / 취소</span><span><kbd>Esc</kbd> 일시정지</span></div><p class="settings-note">투척 장비는 부활하거나 새 라운드를 시작할 때 한 개씩 지급됩니다.<br>폭파전은 준비 시간 12초 · 라운드 105초 · 설치 3초 · 해체 6초 · 폭발 40초.<br>6라운드 이후 공수를 교대합니다. 아군 피해는 없습니다.</p></section></div>
+<div class="controls-grid"><span><kbd>W A S D</kbd> 이동</span><span><kbd>마우스</kbd> 시점 이동</span><span><kbd>좌클릭</kbd> 사격 / 근접 공격</span><span><kbd>우클릭</kbd> 정조준</span><span><kbd>Space</kbd> 점프</span><span><kbd>Ctrl / C</kbd> 앉기</span><span><kbd>Shift</kbd> 달리기</span><span><kbd>R</kbd> 재장전</span><span><kbd>1 / 2</kbd> 주무기 / 보조무기</span><span><kbd>E 길게</kbd> 설치 / 해체</span><span><kbd>B</kbd> 구매 메뉴</span><span><kbd>Tab</kbd> 점수판</span><span><kbd>F</kbd> 무기 살펴보기</span><span><kbd>V</kbd> 총기 ↔ 칼 전환</span><span><kbd>6</kbd> 장착한 칼 꺼내기</span><span><kbd>3 / 4 / 5</kbd> 수류탄 / 섬광탄 / 연막탄</span><span><kbd>좌 / 우클릭</kbd> 투척 / 취소</span><span><kbd>Esc</kbd> 일시정지</span></div><p class="settings-note">투척 장비는 부활하거나 새 라운드를 시작할 때 한 개씩 지급됩니다.<br>폭파전은 준비 시간 12초 · 라운드 105초 · 설치 3초 · 해체 6초 · 폭발 40초.<br>6라운드 이후 공수를 교대합니다. 아군 피해는 없습니다.</p></section></div>
 <div id="shop" class="overlay hidden"><section class="panel shop-panel"><div class="panel-heading"><div><div class="eyebrow">ROUND LOADOUT</div><h2>무기 구매</h2></div><button id="closeShop" class="close" aria-label="구매 메뉴 닫기">×</button></div><div class="shop-balance"><span id="shopTimer">준비 시간</span><b id="shopMoney">$4,000</b></div><div id="shopItems"></div><p id="shopMessage">구매한 무기는 생존하면 다음 라운드에도 유지됩니다.</p><button id="shopDone" class="primary">준비 완료</button></section></div>
 <div id="scoreboard" class="overlay hidden"><section class="panel board-panel"><div class="eyebrow">MATCH OVERVIEW</div><h2>스코어보드</h2><table><thead><tr><th>플레이어</th><th>처치</th><th>사망</th><th>K/D</th></tr></thead><tbody id="scoreRows"></tbody></table><p>Tab을 놓으면 닫힙니다.</p></section></div>
 <div id="results" class="overlay hidden"><section class="panel results-panel"><div class="eyebrow" id="resultEyebrow">OPERATION COMPLETE</div><h2 id="resultTitle">VICTORY</h2><p id="resultSub"></p><div class="result-stats"><div><b id="resultKills">0</b><span>처치</span></div><div><b id="resultDeaths">0</b><span>사망</span></div><div><b id="resultKD">0</b><span>K/D</span></div></div><button id="again" class="primary">다시 플레이</button><button id="resultLobby" class="secondary">로비로 돌아가기</button></section></div>

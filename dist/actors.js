@@ -1,3 +1,4 @@
+import {bladeArt,SWING_TIME} from './blades.js';
 import {UTILITIES,GEAR_KEYS} from './utility.js';
 import {WEAPONS} from './core.js';
 // Artist-authored silhouette ratios for the eight fictional models. Pivoting
@@ -5,14 +6,14 @@ import {WEAPONS} from './core.js';
 // Top pieces have their own seat plane, so the base stays in contact with
 // the body, independent of the width, length or height of the upper detail.
 const modelFit={
- ar:     {body:[.90,.91,1.04],top:[.056,.87,.88,.95],aim:.116},
- smg:    {body:[.92,.90,1.03],top:[.047,.83,.90,.93],aim:.084},
- swift:  {body:[.88,.92,1.045],top:[.061,.77,.87,.82],aim:.094},
- sniper: {body:[.91,.93,1.03],top:[.081,.74,.75,.79],aim:.122},
- nival:  {body:[.92,.90,1.01],top:[.081,.67,.71,.72],aim:.118},
- forge:  {body:[.92,.94,1.045],top:[.098,.81,.88,.87],aim:.124},
- pistol: {body:[.86,.91,.96],top:[.051,.85,.75,.89],aim:.063},
- crown:  {body:[.87,.91,1.015],top:[.055,.87,.76,.85],aim:.065}
+ ar:     {body:[.756,.8099,1.1492],top:[.056,.87,.88,.95],aim:.0963},
+ smg:    {body:[.7728,.801,1.1505],top:[.047,.83,.90,.93],aim:.0678},
+ swift:  {body:[.7568,.8096,1.1735],top:[.061,.77,.87,.82],aim:.0752},
+ sniper: {body:[.7735,.837,1.1186],top:[.081,.74,.75,.79],aim:.1035},
+ nival:  {body:[.782,.81,1.0979],top:[.081,.67,.71,.72],aim:.0999},
+ forge:  {body:[.7544,.8178,1.1474],top:[.098,.81,.88,.87],aim:.0997},
+ pistol: {body:[.7482,.819,1.0896],top:[.051,.85,.75,.89],aim:.0504},
+ crown:  {body:[.7308,.8099,1.1338],top:[.055,.87,.76,.85],aim:.0509}
 };
 function artPivot(T,x,y,z,sx,sy,sz){
  return new T.Matrix4().makeScale(sx,sy,sz).setPosition(x*(1-sx),y*(1-sy),z*(1-sz));
@@ -78,8 +79,8 @@ export function modelFactory(T,audit){
      outgoingLight*=.956+.082*grain;
      outgoingLight+=vec3(.85,.926,1.)*(.006+.053*softbox+.018*strip+.068*rim+.046*wear)*(.36+.81*sheen);
      vec3 localNormal=normalize(vNorm);
-     vec3 invBox=vec3(1./.34,1./.68,1./1.60);
-     vec3 stp=texPos+vec3(.17,.34,1.22);
+     vec3 invBox=vec3(1./.34,1./.68,1./1.76);
+     vec3 stp=texPos+vec3(.17,.34,1.34);
      float nearAO=textureLod(contactMap,(stp+localNormal*.013)*invBox,1.26).r;
      float farAO=textureLod(contactMap,(stp+localNormal*.033)*invBox,2.76).r;
      outgoingLight*=clamp(1.075-.56*nearAO-.61*farAO,.39,1.);
@@ -97,8 +98,8 @@ export function modelFactory(T,audit){
  // Bake a low-resolution occupancy volume once per display mesh. The shader
  // samples its filtered levels just above the surface for soft contact shading.
  function contactVolume(parts){
-  const W=34,H=68,D=160,N=W*H*D,field=new Uint8Array(N);
-  const from=v(-.17,-.34,-1.22),step=.01;
+  const W=34,H=68,D=176,N=W*H*D,field=new Uint8Array(N);
+  const from=v(-.17,-.34,-1.34),step=.01;
   for(const b of parts){
    const {min:a,max:c}=b;
    const x0=Math.max(0,Math.round((a.x-from.x)/step)),x1=Math.min(W,Math.round((c.x-from.x)/step));
@@ -1128,8 +1129,74 @@ export function modelFactory(T,audit){
   return {clear,update};
  }
 
+ // This rigid pose is attached to the same group as the gallery mesh.
+ // Only the camera-relative presentation animates, so seams stay closed.
+ const cutlery=new Map();
+ function blade(key){
+  if(!cutlery.has(key))cutlery.set(key,bladeArt(T,key));
+  return cutlery.get(key);
+ }
+ function bladeView(scene){
+  const root=group(scene),art=group(root),{link,oval,shell,done}=batch(root,fabric);
+  root.visible=false;
+  const patch=0x464e4e,ink=0x222931,thread=0x8a887a;
+  const A=v(-.21,.124,.163),B=v(-.024,.042,-.001),at=t=>A.clone().lerp(B,t).toArray();
+  link(at(0),at(.94),.114,.106,0x434c43);
+  for(let i=0;i<8;i++){
+   const a=.19+i*.082,r=.128-.003*i;
+   link(at(a-.11),at(a+.13),r,r*.97,i%2?0x50594c:0x3f483f,true);
+  }
+  link(at(.73),at(.89),.106,.1,ink);
+  for(let j=0;j<6;j++)link(at(.744+j*.022),at(.752+j*.022),.107,.102,j===1?thread:0x303539);
+  link(at(.885),at(1),.097,.089,0x282d2a);
+  oval(-.008,.026,-.009,.118,.105,.082,ink,[.17,0,-.15]);
+  oval(.002,.004,-.022,.113,.101,.082,ink);
+  // Four padded ridges and recessed seams, with a separate raised palm patch.
+  for(let j=0;j<4;j++){
+   const x=.036-j*.026,y=-.031+.004*Math.abs(1-j);
+   link([x,y+.022,-.029],[x,y-.009,.006],.027,.031,0x282f32);
+   oval(x,y,.007,.029,.031,.039,patch,[.48,0,-.19]);
+   link([x,y,.009],[x-.002,y+.026,.032],.028,.029,ink);
+   oval(x-.002,y+.029,.033,.029,.036,.028,0x343b3e,[-.31,0,.12]);
+   shell(x-.003,y+.021,.045,.021,.021,.006,.002,patch,[.28,0,.1]);
+   for(const t of [-1,1])link([x-.01,y+.021+t*.006,.047+t*.001],[x+.005,y+.021+t*.006,.047+t*.001],.0015,.0015,0x64695f);
+  }
+  oval(.014,.043,.016,.091,.071,.067,ink,[0,.15,-.61]);
+  link([-.007,.056,.024],[.028,.038,.042],.045,.044,0x303739);
+  oval(.029,.035,.042,.049,.044,.044,0x393e42);
+  link([.028,.036,.042],[.043,.006,.042],.038,.043,0x464b4b);
+  oval(.044,.009,.042,.037,.048,.041,0x353b3e,[0,-.1,-.24]);
+  shell(.046,.011,.062,.022,.028,.006,.003,0x222932,[0,.1,-.22]);
+  for(let j=0;j<4;j++)link([.036,.003+.005*j,.066],[.053,.004+.005*j,.065],.0013,.0013,thread);
+  done();
+  let key=null;
+  function update(match,t,draw,inspect,bob,swayX,swayY){
+   const p=match.player;
+   const lowering=p.cast?1-(match.time-p.cast.start-.5)/.17:0;
+   root.visible=p.alive&&p.melee&&!p.held&&lowering<=1;
+   draw=Math.max(draw,lowering);
+   if(!root.visible)return false;
+   if(key!==p.blade){
+    key=p.blade;art.clear();art.add(blade(key));
+   }
+   const moon=key==='arc',iris=key==='veil',phase=Math.min(1,(match.time-p.swungAt)/SWING_TIME);
+   const pulse=sin(pi*Math.pow(phase,.71))**2,sweep=sin(2*pi*phase)*pulse;
+   const u=inspect*(1-pulse),a=sin(t*2.7),b=sin(t*4.1);
+   const lift=moon?.013*a:iris?.011*b:.009*a;
+   const drop=moon?.101:.133;
+   root.position.set((moon?.196:.189)-u*(moon?.114:.117)-pulse*.233+swayX+.009*sin(t*6.4)*bob,
+    -drop+.002*sin(2.4*t)+u*(drop-.059+lift)+.006*cos(t*12.8)*bob+.042*sweep-.014*pulse-.29*draw+swayY,
+    (moon?-.457:-.408)-.105*pulse+u*(moon?.046:.034)+.007*bob*sin(t*6));
+   root.rotation.set(.13+.024*sin(t*3)+sweep*.37+u*(moon?.47*b:iris?.64*a:.31*b),
+     .76-.41*pulse+u*((iris?.28:moon?.44:.35)*a-.76),
+     (moon?2.18:2.36)+u*(moon?.57+.21*a:iris?.57+.115*b:.49+.065*a)+pulse*1.05+.47*draw-.035*bob*sin(t*6.4),'ZXY');
+   return true;
+  }
+  return {update};
+ }
+
  const models=new Map();
  function equip(key){if(!models.has(key))models.set(key,view(key));return models.get(key);}
- return {bot,equip,utilityArt,token};
+ return {bot,equip,utilityArt,token,blade,bladeView};
 }
 

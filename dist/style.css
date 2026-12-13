@@ -276,3 +276,27 @@ select:hover{border-color:#ffffff92}option{color:white;background:#151b23}
  #settings .controls-grid kbd{padding:3px 5px}
  #settings .settings-note{padding-top:7px;margin:7px 0 0;line-height:1.5}
 }
+
+/* Compact third collection and persistent quick slot */
+#collection.blades{grid-template-rows:repeat(3,minmax(68px,1fr));align-self:start;height:clamp(226px,45vh,425px)}
+#collection.blades .weapon-icon{width:43%}
+#packBar #pack-blade svg{width:36px;fill:var(--tint);stroke:none;height:16px}
+#ammoPanel.blade{border-color:var(--blade)}
+#bladeStatus,#ammoPanel.blade .rounds{display:none}
+#ammoPanel.blade #bladeStatus{display:flex;align-items:center;justify-content:end;gap:8px;height:55px;color:var(--blade);font:700 13px Arial,sans-serif}
+#bladeStatus svg{width:81px;height:33px;fill:currentColor}
+@media(max-width:960px){
+ #armTabs button{padding:6px 8px}
+ #armTabs button small{display:none}
+}
+@media(max-width:740px){
+ #armTabs button{padding:5px;font-size:11px}
+ #packBar #pack-blade svg{display:none}
+}
+@media(max-width:620px){
+ #collection.blades{height:auto;grid-template-columns:repeat(3,1fr);grid-template-rows:54px}
+ #armory .brand{display:none}
+ #collection.blades b{font-size:11px}
+ #collection.blades button{padding:0 4px}
+ #armBack{white-space:nowrap}
+}

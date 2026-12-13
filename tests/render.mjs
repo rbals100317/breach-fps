@@ -112,6 +112,13 @@ try{
   assert.ok(await page.$eval('#armEquip',el=>el.disabled));
   await snap('studio-'+key);
  }
+ await page.click('#armBlades');
+ for(const key of ['edge','arc','veil']){
+  await page.click('[data-gear="'+key+'"]');
+  await page.click('#armEquip');
+  assert.equal(await page.evaluate(()=>window.breachDiagnostics().blade),key);
+  await snap('studio-'+key);
+ }
  await page.click('#armWeapons');
  await page.click('#armEquip');
  await page.mouse.move(626,300);
@@ -199,6 +206,36 @@ try{
   await page.waitForSelector('#pause',{visible:true,timeout:5000});
   await page.click('#quit');
  }
+ // Use each loadout in a live game and check that the previous gun survives.
+ for(const key of ['edge','arc','veil']){
+  await page.click('#openArmory');await page.click('#armBlades');
+  await page.click('[data-gear="'+key+'"]');await page.click('#armEquip');
+  await page.click('#armBack');await page.click('#deploy');
+  await page.evaluate(()=>window.stepGame(1));
+  await page.keyboard.press('2');
+  await page.keyboard.press('v');await page.evaluate(()=>window.stepGame(3));
+  await snap('blade-'+key);
+  assert.equal(await page.evaluate(()=>window.breachDiagnostics().gear),key);
+  assert.ok(await page.$eval('#ammoPanel',el=>el.classList.contains('blade')));
+  await page.keyboard.press('f');await page.evaluate(()=>window.stepGame(5));
+  await snap('inspect-'+key);
+  await page.mouse.click(560,310);
+  assert.ok(await page.evaluate(()=>window.breachDiagnostics().lastSwing>=0));
+  await snap('swing-'+key);
+  await page.keyboard.press('3');await page.evaluate(()=>window.stepGame(1));
+  assert.equal((await pack()).held,'frag');
+  await page.keyboard.press('3');await page.evaluate(()=>window.stepGame(2));
+  assert.equal((await pack()).held,null);
+  assert.equal(await page.evaluate(()=>window.breachDiagnostics().gear),key);
+  await page.keyboard.press('v');await page.evaluate(()=>window.stepGame(1));
+  assert.equal(await page.evaluate(()=>window.breachDiagnostics().gear),'crown');
+  await page.keyboard.press('6');await page.evaluate(()=>window.stepGame(1));
+  assert.equal(await page.evaluate(()=>window.breachDiagnostics().gear),key);
+  await page.keyboard.press('1');await page.evaluate(()=>window.stepGame(1));
+  assert.equal(await page.evaluate(()=>window.breachDiagnostics().gear),'forge');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#pause',{visible:true,timeout:5000});await page.click('#quit');
+ }
  await page.goto(base+'BREACH.html');
  await page.waitForFunction(()=>window.breachDiagnostics?.().mode==='lobby');
  await page.click('#settingsBtn');await page.select('#quality','low');await page.click('#closeSettings');
@@ -218,6 +255,11 @@ try{
  await page.waitForFunction(()=>window.breachDiagnostics?.().armory);
  await page.evaluate(()=>window.stepGame(2));
  await page.click('#armBack');await snap('studio-back');
+ await page.goto(base+'BREACH.html#blades');
+ await page.waitForFunction(()=>window.breachDiagnostics?.().armory);
+ assert.equal(await page.evaluate(()=>window.breachDiagnostics().blade),'veil');
+ assert.equal(await page.$eval('#armTitle',el=>el.textContent),'IRIS');
+ await page.setViewport({width:1024,height:600});await snap('compact-blades');
  assert.equal(errors.length,0);
 
 }finally{

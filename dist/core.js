@@ -1,3 +1,4 @@
+import {BLADE_KEYS,SWING_TIME} from './blades.js';
 import {UtilitySystem,provision} from './utility.js';
 import {NavMesh} from './navigation.js';
 import {BotDirector} from './ai.js';
@@ -39,17 +40,18 @@ export function moveActor(a,dx,dz,level=LEVELS.port){
 export const NavGrid=NavMesh;
 const names=['YOU','ECHO','NOVA','FLINT','SAGE','VIPER','GHOST','ONYX','KITE','ROOK'];
 export class Match{
- constructor({mode='dm',difficulty='normal',weapon='ar',sidearm='pistol',map='port',rng=Math.random,spectator=false}={}){
+ constructor({mode='dm',difficulty='normal',weapon='ar',sidearm='pistol',blade='edge',map='port',rng=Math.random,spectator=false}={}){
+  if(!BLADE_KEYS.includes(blade))blade='edge';
   if(!PRIMARY.includes(weapon))weapon='ar';
   if(!SIDEARMS.includes(sidearm))sidearm='pistol';
   this.mode=mode;this.difficulty=difficulty;this.cfg=DIFFICULTIES[difficulty];this.rng=rng;this.level=LEVELS[map]||LEVELS.port;this.nav=new NavMesh(this.level);this.bots=new BotDirector(this,{lineBlocked,moveActor,weapons:WEAPONS});this.time=0;this.events=[];this.utility=new UtilitySystem(this,lineBlocked);this.score=[0,0];this.round=0;this.attackTeam=0;this.roundSite=0;this.result=null;this.bomb=null;this.phase='live';this.phaseTime=0;this.limit=300;this.fragLimit=20;this.actors=[];
-  for(let i=0;i<(mode==='dm'?8:10);i++)this.actors.push({id:i,cpu:i>0||spectator,name:i===0&&spectator?'ATLAS':names[i],team:mode==='dm'?i:(i<5?0:1),kills:0,deaths:0,money:4000,primary:weapon,slot:weapon,sidearm,health:100,armor:0,alive:true,x:0,y:0,z:0,vy:0,yaw:0,fireAt:0,reloadAt:0,invulnerable:0,respawnAt:0,seenFor:0,target:null,thinkAt:0,path:[],goal:null,action:0,lastSeen:-99,ammo:{},move:0});
+  for(let i=0;i<(mode==='dm'?8:10);i++)this.actors.push({id:i,cpu:i>0||spectator,name:i===0&&spectator?'ATLAS':names[i],team:mode==='dm'?i:(i<5?0:1),kills:0,deaths:0,money:4000,primary:weapon,slot:weapon,sidearm,blade,health:100,armor:0,alive:true,x:0,y:0,z:0,vy:0,yaw:0,fireAt:0,reloadAt:0,invulnerable:0,respawnAt:0,seenFor:0,target:null,thinkAt:0,path:[],goal:null,action:0,lastSeen:-99,ammo:{},move:0});
   if(mode==='tactical')this.newRound();else this.actors.forEach(a=>this.spawn(a));
  }
  get player(){return this.actors[0];}
  emit(type,data={}){this.events.push({type,...data});}
  spawn(a){
-  provision(a);
+  provision(a);a.melee=false;a.swungAt=-10;
   let p;
   if(this.mode==='dm'){
    const options=this.level.spawns.map(s=>({...s,safety:Math.min(...this.actors.filter(b=>b!==a&&b.alive).map(b=>dist(b,s)),90)+this.rng()*3}));options.sort((a,b)=>b.safety-a.safety);p=options[0];
@@ -94,18 +96,48 @@ export class Match{
     if(p.primary===p.sidearm)p.primary=item;
     p.sidearm=item;
    }else p.primary=item;
-   p.held=null;p.slot=item;p.reloadAt=0;p.ammo[item]={mag:w.mag,reserve:w.reserve};
+   p.held=null;p.melee=false;p.slot=item;p.reloadAt=0;p.ammo[item]={mag:w.mag,reserve:w.reserve};
   }
   this.emit('purchase',{item});return true;
  }
  selectWeapon(key){
   const p=this.player;
-  if(!p.alive||p.cast||key!==p.primary&&key!==p.sidearm||key===p.slot&&!p.held)return false;
-  p.held=null;
+  if(!p.alive||p.cast||key!==p.primary&&key!==p.sidearm||key===p.slot&&!p.held&&!p.melee)return false;
+  p.held=null;p.melee=false;
   p.slot=key;p.reloadAt=0;return true;
  }
- reload(a=this.player){const w=WEAPONS[a.slot],ammo=a.ammo[a.slot];if(!a.alive||a.held||a.cast||a.reloadAt||ammo.mag===w.mag||!ammo.reserve)return false;a.reloadAt=this.time+w.reload;this.emit('reload',{actor:a.id});return true;}
- fire(a=this.player){if(!a.alive||a.held||a.cast||this.phase!=='live'||a.reloadAt||this.time<a.fireAt)return false;const w=WEAPONS[a.slot],ammo=a.ammo[a.slot];if(!ammo.mag){this.reload(a);return false;}ammo.mag--;a.fireAt=this.time+w.rate;a.invulnerable=0;a.lastSeen=this.time;this.emit('shot',{actor:a.id,weapon:a.slot});return true;}
+ selectBlade(){
+  const p=this.player;
+  if(!p.alive||p.cast||(p.melee&&!p.held)||!['live','buy'].includes(this.phase))return false;
+  p.held=null;p.melee=true;p.reloadAt=0;
+  return true;
+ }
+ swing(pitch=0,yaw=this.player.yaw){
+  const p=this.player;
+  if(!p.alive||!p.melee||p.held||p.cast||p.action||this.bomb?.defuser===p.id||
+    this.phase!=='live'||this.time<p.fireAt||!Number.isFinite(pitch)||!Number.isFinite(yaw))return false;
+  p.swungAt=this.time;p.fireAt=this.time+SWING_TIME;p.invulnerable=0;p.lastSeen=this.time;
+  this.emit('swing',{actor:p.id,weapon:p.blade});
+  const eye={x:p.x,y:p.y+1.57-(p.crouch||0)*.6,z:p.z};
+  const dx=-Math.sin(yaw),dz=-Math.cos(yaw);
+  // A single forgiving crosshair query against the character volumes. Use
+  // the arena's occluders and ignore model scale and decorative geometry.
+  let best=null,nearest=Infinity;
+  for(const a of this.actors){
+   if(a===p||!a.alive||a.team===p.team)continue;
+   const x=a.x-p.x,z=a.z-p.z,depth=x*dx+z*dz;
+   if(depth<=0||Math.abs(x*dz-z*dx)>.38+depth*.295)continue;
+   const y=clamp(eye.y+depth*Math.tan(pitch),a.y+.23,a.y+1.72-(a.crouch||0)*.6);
+   const d=Math.hypot(x,z,y-eye.y);
+   if(d>2.18||d>=nearest||Math.abs(Math.atan2(y-eye.y,depth)-pitch)>.36)continue;
+   if(lineBlocked(eye,{x:a.x,y,z:a.z},this.level))continue;
+   best=a;nearest=d;
+  }
+  if(best)this.damage(best,60,p,false,p.blade);
+  return true;
+ }
+ reload(a=this.player){const w=WEAPONS[a.slot],ammo=a.ammo[a.slot];if(!a.alive||a.melee||a.held||a.cast||a.reloadAt||ammo.mag===w.mag||!ammo.reserve)return false;a.reloadAt=this.time+w.reload;this.emit('reload',{actor:a.id});return true;}
+ fire(a=this.player){if(!a.alive||a.melee||a.held||a.cast||this.phase!=='live'||a.reloadAt||this.time<a.fireAt)return false;const w=WEAPONS[a.slot],ammo=a.ammo[a.slot];if(!ammo.mag){this.reload(a);return false;}ammo.mag--;a.fireAt=this.time+w.rate;a.invulnerable=0;a.lastSeen=this.time;this.emit('shot',{actor:a.id,weapon:a.slot});return true;}
  damage(target,amount,attacker,head=false,source=attacker.slot){if(!target.alive||this.time<target.invulnerable||this.phase!=='live')return false;if(this.mode==='tactical'&&target!==attacker&&target.team===attacker.team)return false;const absorbed=Math.min(target.armor,amount*.38);target.armor-=absorbed;target.health=Math.max(0,target.health-(amount-absorbed));this.emit('hit',{actor:target.id,attacker:attacker.id,head});if(target.health<=0){target.alive=false;target.held=target.cast=null;target.dazzle=0;target.deaths++;target.respawnAt=this.time+3;if(target!==attacker){attacker.kills++;attacker.money=clamp(attacker.money+300,0,16000);}this.emit('kill',{actor:target.id,attacker:attacker.id,head,weapon:source});if(this.mode==='tactical'&&this.bomb.state==='carried'&&this.bomb.carrier===target.id){Object.assign(this.bomb,{state:'dropped',carrier:null,x:target.x,z:target.z,progress:0});this.emit('drop');}if(this.mode==='dm'&&attacker.kills>=this.fragLimit)this.endMatch(attacker.id);}return true;}
  endMatch(winner){this.phase='ended';this.utility.clear();this.result=winner;this.emit('matchEnd',{winner});}
  endRound(team,reason){if(this.phase==='roundEnd'||this.phase==='ended')return;this.score[team]++;this.phase='roundEnd';this.utility.clear();this.phaseTime=5;this.actors.forEach(a=>a.money=clamp(a.money+(a.team===team?3000:2100),0,16000));this.emit('roundEnd',{team,reason});}
