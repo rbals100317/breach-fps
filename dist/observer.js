@@ -130,7 +130,7 @@ export function createObserver($,show,current){
    const r=game.relay,c=r.owner===0?sky:r.owner===1?coral:gold;
    disk(r.point,scale*RELAY.radius,c+'38');disk(r.point,scale*RELAY.radius,c,true);
    tag(r.point.label,r.point,c,0,15);
-   if(r.seconds<8&&!r.overtime&&game.limit>r.seconds)tag('NEXT',r.next,white,0,11);
+   if(r.seconds<=7&&!r.overtime&&game.limit>r.seconds)tag('NEXT',r.next,white,0,11);
   }else for(const s of level.sites){
    const c=s.name==='A'?coral:sky;
    disk(s,scale*4.62,c+'18');disk(s,scale*4.62,c+'91',true);tag(s.name,s,c,0,16);

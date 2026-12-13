@@ -7,7 +7,7 @@ function rngFor(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/
 const count=Number(process.argv[2]||5);
 assert.ok(Number.isSafeInteger(count)&&count>0&&count<=200);
 let matches=0,clips=0,stalls=0,overlaps=0,observations=0,totalRecovered=0,maxRecovery=0;
-const table=[],throws={frag:0,flash:0,smoke:0};
+const incomplete=[],table=[],throws={frag:0,flash:0,smoke:0};
 for(const level of Object.values(LEVELS)){
  for(const mode of ['dm','tactical','relay']){
   let done=0,elapsed=0,first=0,second=0,west=0,east=0,totalRounds=0,plants=0,defuses=0,reroutes=0,recoveries=0,fullScore=0;
@@ -16,9 +16,24 @@ for(const level of Object.values(LEVELS)){
     const seed=0xb409+i*719,dt=1/60;
     const m=new Match({map:level.id,mode,difficulty,spectator:true,rng:rngFor(seed)});
     matches++;
-    const visited=new Set();
+    const visited=new Set(),pending=new Map();
+    let stallsAt=0;
     for(let frame=0;frame<(mode==='dm'?301:mode==='relay'?331:2200)*60&&m.phase!=='ended';frame++){
      m.update(dt);
+     if(m.bots.stats.stalls!==stallsAt||pending.size){
+      for(const a of m.actors){
+       const when=pending.get(a.id),origin=a.recoveryOrigin?.when;
+       if(when!=null&&(!a.alive||m.phase!=='live'||origin!==when)){
+        if(!a.alive||m.phase!=='live'||origin!=null){
+         incomplete.push({map:level.id,mode,difficulty,seed,actor:a.id,when,elapsed:m.time-when,
+          reason:!a.alive?'eliminated':m.phase!=='live'?'phase changed':'replanned'});
+        }
+        pending.delete(a.id);
+       }
+       if(origin!=null&&a.alive&&m.phase==='live')pending.set(a.id,origin);
+      }
+      stallsAt=m.bots.stats.stalls;
+     }
      for(const e of m.events){
       if(e.type==='plant')plants++;
       if(e.type==='toss')throws[e.kind]++;
@@ -60,6 +75,7 @@ for(const level of Object.values(LEVELS)){
   console.log(JSON.stringify(table.at(-1)));
  }
 }
+if(incomplete.length)console.log(JSON.stringify({incomplete}));
 console.log(JSON.stringify({matches,observations,clips,stalls,totalRecovered,maxRecovery,overlaps,throws}));
 assert.equal(clips,0);
 

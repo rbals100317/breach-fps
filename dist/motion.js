@@ -268,8 +268,8 @@ export function placeGun(model,frame){
  const stride=(1-f*.79)*(1-.78*zoom)*(1-.62*hump(refill,0,.33,1));
  const walk=bob*stride,sprint=run*stride;
  const x=(short?.152:long?.216:compact?.174:heavy?.218:.196)*(1-zoom);
- const y=(long?-.254:short?-.159:compact?-.204:heavy?-.243:-.211)*(1-zoom)-aim*zoom;
- const z=short?-.322:long?-.426:compact?-.378:heavy?-.449:-.399;
+ const y=(long?-.254:short?-.129:compact?-.204:heavy?-.243:-.211)*(1-zoom)-aim*zoom;
+ const z=short?-.363:long?-.426:compact?-.378:heavy?-.449:-.399;
  const settle=hump(refill,.636,.686,.735);
  g.position.set(
   x+d[0]+r[0]+f*i[0]*(short?.126:long?.062:.056)+swayX+.01*Math.sin(step)*walk-.013*sprint,
@@ -295,7 +295,7 @@ export function frameMonitor(camera,key,action,aspect){
  const close=!!BLADES[key],focus=action==='inspect',crescent=key==='arc';
  const elevated=key==='veil'&&focus;
  const fov=!close?55:elevated?56:focus&&crescent?53:focus?44:crescent?50:48;
- const y=!close?-.049:elevated?-.01:focus?(crescent?-.045:-.074):crescent?-.083:-.102;
+ const y=!close?(WEAPONS[key]?.side?-.074:-.049):elevated?-.01:focus?(crescent?-.045:-.074):crescent?-.083:-.102;
  camera.aspect=aspect;
  camera.fov=Math.max(fov,2*Math.atan((close?.76:.86)/aspect)*180/Math.PI);
  camera.position.set(close?0:.034,y,.029);

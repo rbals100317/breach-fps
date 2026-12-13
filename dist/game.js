@@ -639,7 +639,7 @@ function drawRadar(){
  c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,W,H);c.drawImage(blueprint,0,0,W,H);
  if(match.relay){
   const r=match.relay;
-  for(const point of r.seconds<7&&!r.overtime&&match.limit>r.seconds?[r.point,r.next]:[r.point]){
+  for(const point of r.seconds<=7&&!r.overtime&&match.limit>r.seconds?[r.point,r.next]:[r.point]){
    const now=point===r.point,col=now?stationColor(r):'#ffffff';
    const x=sx(point.x),y=sz(point.z);
    c.fillStyle=col+(now?'51':'19');c.strokeStyle=col;c.lineWidth=now?1.7:1;

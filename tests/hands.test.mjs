@@ -57,6 +57,27 @@ globalThis.document={createElement:()=>({getContext:()=>({
 const kit=modelFactory(T);
 for(const key of Object.keys(WEAPONS))kit.equip(key);
 if(old)globalThis.document=old;else delete globalThis.document;
+test('switching mid-gesture preserves the last rendered pose in both handedness settings',()=>{
+ const scene=new T.Scene(),view=new T.Group();scene.add(view);
+ const close=kit.bladeView(view),exit=handExit(T,view);
+ const mock={time:2,player:{alive:true,melee:true,swungAt:-10,blade:'veil'}};
+ for(const sign of [-1,1]){
+  view.scale.x=sign;
+  close.update(mock,2,0,1,0,0,0,{focus:.543});scene.updateMatrixWorld(true);
+  const articulated=close.art.children[0].children.find(m=>m.morphTargetInfluences?.length);
+  assert.ok(articulated);
+  exit.start();scene.updateMatrixWorld(true);
+  const still=view.getObjectByName('Outgoing pose');
+  const saved=still.children.find(m=>m.geometry===articulated.geometry);
+  assert.deepEqual(saved.morphTargetInfluences,articulated.morphTargetInfluences);
+  assert.ok(saved.matrixWorld.equals(articulated.matrixWorld));
+  const weights=saved.morphTargetInfluences.slice();
+  close.update(mock,2.1,0,0,0,0,0,{});close.reset();
+  exit.advance(1/60);
+  assert.deepEqual(saved.morphTargetInfluences,weights);
+  exit.advance(.15);assert.equal(still.visible,false);
+ }
+});
 for(const key of BLADE_KEYS){
  test(key+' | free wrist, four knuckles, fingertips and thumb animate across the stride loop',()=>{
   const scene=new T.Scene(),rig=kit.bladeView(scene);
@@ -98,7 +119,47 @@ for(const key of Object.keys(WEAPONS)){
   assert.ok(Math.abs(step[1]-step[2])>.045);
   assert.ok(step.every((v,i)=>v!==rest[i]));
   transforms(.91);assert.deepEqual(transforms(.075),step);
+  const joints=['Near finger 0','Near finger 1','Near finger 2','Near knuckle','Near fingertip','Near thumb']
+   .map(name=>model.g.getObjectByName(name));
+  placeGun(model,{time:1,focus:.602,look:1});
+  const atFocus=joints.map(o=>o.quaternion.clone());
+  placeGun(model,{time:1});
+  assert.ok(joints.every((o,i)=>o.quaternion.angleTo(atFocus[i])>.004));
   placeGun(model,{...previewStride(1.4),time:1.4});
   model.g.updateMatrixWorld();assert.ok(model.g.matrixWorld.elements.every(Number.isFinite));
  });
 }
+
+test('16:9 view holds moving wrists and free fingertips below the centre with no teleport on landing',()=>{
+ const cam=new T.PerspectiveCamera(58,16/9,.015,5);
+ const point=new T.Vector3();
+ for(const key of [...BLADE_KEYS,...Object.keys(WEAPONS)]){
+  const scene=new T.Scene();
+  const gun=WEAPONS[key]?kit.equip(key):null,rig=gun?null:kit.bladeView(scene);
+  if(gun)scene.add(gun.g);
+  const match={time:0,player:{alive:true,melee:true,blade:key,swungAt:-2}};
+  const parts=gun?[gun.g.getObjectByName('Support')]:
+   [rig.left,...Array.from({length:4},(_,j)=>rig.left.getObjectByName('Left fingertip '+j)),rig.left.getObjectByName('Left thumb tip')];
+  const previous=parts.map(()=>new T.Vector3());
+  for(const clip of ['walk','inspect']){
+   let visible=0,count=0;
+   const length=poseDuration(key,clip),steps=Math.ceil(length*120);
+   for(let i=0;i<=steps;i++){
+    const t=match.time=length*i/steps;
+    const opts={time:t,look:clip==='inspect'?1:0,focus:i/steps,...(clip==='walk'?previewStride(t):{})};
+    if(gun)placeGun(gun,opts);
+    else rig.update(match,t,0,opts.look,opts.bob||0,0,0,opts);
+    scene.updateMatrixWorld(true);
+    for(const [j,part] of parts.entries()){
+     part.getWorldPosition(point);
+     if(i)assert.ok(previous[j].distanceTo(point)<.026,key+' discontinuity '+i);
+     previous[j].copy(point);
+     point.project(cam);count++;
+     if(Math.abs(point.x)<1&&Math.abs(point.y)<1)visible++;
+     assert.ok(Math.hypot(point.x*640,point.y*360)>106,key+' '+clip+' crossing centre');
+    }
+   }
+   assert.ok(visible/count>.94,key+' '+clip+' out of view');
+  }
+ }
+});

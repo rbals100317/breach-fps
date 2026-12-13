@@ -1,6 +1,7 @@
 // Optional GitHub Actions smoke test. Render fixed camera positions for art review.
 import {Match} from '../dist/core.js';
 import {summarizeMatch} from '../dist/record.js';
+import {captureReel} from './reel.mjs';
 import {reviewMotion} from './preview.mjs';
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -98,9 +99,9 @@ try{
    if(fn.name!=='animate')return request(fn);
    next=fn;return 1;
   };
-  window.stepGame=(count=1)=>{
+  window.stepGame=(count=1,ms=100)=>{
    t??=performance.now();
-   for(let i=0;i<count;i++)next(t+=100);
+   for(let i=0;i<count;i++)next(t+=ms);
   };
  });
  await page.goto(base);
@@ -173,7 +174,7 @@ try{
  await page.keyboard.press('Escape');
  assert.equal(await page.$eval('#sidearm',el=>el.value),'crown');
  await page.select('#sidearm','pistol');
- await page.setViewport({width:1152,height:648,deviceScaleFactor:.67});
+ await page.setViewport({width:1152,height:648,deviceScaleFactor:.635});
  await page.click('[data-mode="tactical"]');
  await page.click('#deploy');
  await page.waitForFunction(()=>window.breachDiagnostics().phase==='buy');
@@ -356,6 +357,7 @@ try{
  await page.keyboard.press('h');await page.click('#armInspect');
  await page.$eval('#armSeek',el=>{el.value=519;el.dispatchEvent(new Event('input'));});
  await snap('hands-display');
+ await captureReel(page);
  await page.keyboard.press('ArrowLeft');await snap('hands-arc');
  assert.equal(await page.$eval('#armTitle',el=>el.textContent),'TIDAL');
  await page.keyboard.press('z');await snap('hands-regular');

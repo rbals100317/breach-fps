@@ -406,3 +406,5 @@ select:hover{border-color:#ffffff92}option{color:white;background:#151b23}
 #armLegend small{color:#d5e3eacc;font-size:12px}
 @media(max-width:640px){#armLegend small{display:none}#armExpand{padding:5px}#armClips button,#armReset{padding:5px}}
 
+
+body:has(#armory:not(.hidden),#lab:not(.hidden),#results:not(.hidden)) #fps{display:none}
