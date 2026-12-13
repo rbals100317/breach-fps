@@ -98,6 +98,7 @@ try{
 
  await page.setViewport({width:1024,height:600});
  await snap('compact');
+ assert.ok(await page.evaluate(()=>window.breachDiagnostics().drawCalls>5));
  await page.setViewport({width:1152,height:648});
  await page.click('#openArmory');
  for(const key of ['ar','smg','swift','nival','forge','sniper','pistol','crown']){
@@ -173,6 +174,16 @@ try{
  await snap('ultra');
  await page.click('[data-mode="tactical"]');await page.click('#deploy');
  await snap('ultra-match');
+ // Exercise the public deep links with a fresh document each time.
+ await page.goto(base+'?qa=cpu#cpu');
+ await page.waitForFunction(()=>window.breachDiagnostics?.().observation?.running);
+ await page.evaluate(()=>window.stepGame(2));
+ await page.keyboard.press('Escape');
+ assert.equal(await observe(),null);
+ await page.goto(base+'?qa=studio#armory');
+ await page.waitForFunction(()=>window.breachDiagnostics?.().armory);
+ await page.evaluate(()=>window.stepGame(2));
+ await page.click('#armBack');await snap('studio-back');
  assert.equal(errors.length,0);
 
 }finally{

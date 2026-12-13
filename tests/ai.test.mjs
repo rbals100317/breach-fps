@@ -157,3 +157,31 @@ for(const mode of ['dm','tactical'])test(mode+' | spectator match runs the full 
  else assert.ok(m.actors[m.result].kills>0);
 });
 
+
+test('an actor can navigate the occupied Akari corner on all difficulty levels',()=>{
+ for(const difficulty of ['easy','normal','hard']){
+  const m=new Match({mode:'tactical',map:'akari',difficulty,rng:seeded(11)});
+  m.phase='live';m.actors.slice(2).forEach(a=>a.alive=false);
+  const c=m.bots,bot=m.actors[1],user=m.player;
+  Object.assign(user,point(-16.84,-5));Object.assign(bot,point(-16.54,-4.24));
+  c.think=()=>{};
+  c.setDestination(bot,{point:point(-17.74,-13.2),key:'occupied-corner'});
+  for(let i=0;i<6*60;i++){
+   m.time+=1/60;c.frame(1/60);
+   assert.ok(dist(bot,user)>.70);
+   assert.ok(!pointBlocked(bot.x,bot.z,.35,m.level));
+  }
+  assert.ok(dist(bot,bot.goal)<.43);
+  assert.deepEqual([user.x,user.z],[-16.84,-5]);
+ }
+});
+test('when actors meet, movement corrections stop at walls and leave the player in place',()=>{
+ const m=new Match({mode:'tactical',map:'port',rng:seeded(1)});
+ const p=m.player,b=m.actors[1],other=m.actors[2];
+ m.actors.slice(3).forEach(a=>a.alive=false);
+ Object.assign(p,point(0,27));Object.assign(b,point(.15,27));Object.assign(other,point(.42,27));
+ for(let i=0;i<35;i++)m.bots.separate(1/60);
+ assert.deepEqual(point(p.x,p.z),point(0,27));
+ assert.ok(dist(p,b)>.715&&dist(b,other)>.715);
+});
+

@@ -90,7 +90,7 @@ export class BotDirector {
  constructor(match,{lineBlocked,moveActor,weapons}){
   this.match=match;this.blocked=lineBlocked;this.moveActor=moveActor;this.weapons=weapons;
   this.boards=new Map();this.tree=makeTree();
-  this.stats={decisions:0,avoidance:0,stalls:0,recovered:0,reroutes:0};
+  this.stats={decisions:0,avoidance:0,stalls:0,recovered:0,reroutes:0,maxRecovery:0};
   const {level,nav}=match;
   this.points=[...level.spawns,...level.sites,
    ...level.galleries.map(g=>g.open),
@@ -105,7 +105,7 @@ export class BotDirector {
   Object.assign(bot,{
    board,priority:false,intent:'idle',corridor:[],velocityX:0,velocityZ:0,
    wishX:0,wishZ:0,lockedGoal:false,plannedAt:-1,decisionUntil:0,interest:null,
-   history:new Map(),unseen:new Map(),escapeUntil:0,stalls:0,probe:null,nextCheck:0,
+   history:new Map(),unseen:new Map(),escapeUntil:0,stalls:0,probe:null,nextCheck:0,recoveryOrigin:null,
    behaviorVersion:'',thinkAt:m.time+.018*bot.id,seenFor:0,replan:false,
    focusAt:-Infinity,lastGoal:null
   });
@@ -252,7 +252,7 @@ export class BotDirector {
  // an objective, and the current reservation holder get more space.
  avoid(bot,dt){
   const m=this.match;
-  let vx=bot.wishX,vz=bot.wishZ;
+  let vx=bot.wishX,vz=bot.wishZ,crowded=false;
   for(const other of m.actors){
    if(other===bot||!other.alive)continue;
    let dx=other.x-bot.x,dz=other.z-bot.z;
@@ -269,6 +269,7 @@ export class BotDirector {
     vx-=dx/d*push;vz-=dz/d*push;this.stats.avoidance++;
    }
    if(t>.01&&closest<1.08){
+    crowded=true;
     const offset=(1.08-closest)*weight*(1-t)*3.77;
     const side=dx*rz-dz*rx;
     const dir=Math.abs(side)<.18?1:Math.sign(side);
@@ -277,6 +278,36 @@ export class BotDirector {
     this.stats.avoidance++;
    }
   }
+  // Near a wall, yielding to one peer can send the original steering vector
+  // into a corner. Compare legal headings in the same time horizon and keep
+  // clear of both the obstacle and the predicted positions of nearby peers.
+  if(crowded&&bot.path.length&&m.time>=bot.escapeUntil){
+   const speed=Math.hypot(bot.wishX,bot.wishZ);
+   const clips=(x,z)=>{
+    const end={x:bot.x+x*.39,z:bot.z+z*.39};
+    return Math.abs(end.x)>27.64||Math.abs(end.z)>33.64||!m.nav.clear(bot,end,.358);
+   };
+   if(speed>.3&&(clips(vx,vz)||Math.hypot(vx,vz)<speed*.42)){
+    const desired=Math.atan2(bot.wishZ,bot.wishX),s=Math.max(speed,m.cfg.speed*.78);
+    let top=-Infinity,bestX=0,bestZ=0;
+    for(const bias of [0,.52,-.52,1.05,-1.05,1.56,-1.56,2.1,-2.1]){
+     const x=Math.cos(desired+bias)*s,z=Math.sin(desired+bias)*s;
+     if(clips(x,z))continue;
+     let score=1.32*Math.cos(bias)+.1*(x*bot.velocityX+z*bot.velocityZ);
+     for(const other of m.actors){
+      if(!other.alive||other===bot)continue;
+      const dx=other.x-bot.x,dz=other.z-bot.z;
+      if(dx*dx+dz*dz>11.56)continue;
+      const rx=x-(other.wishX||0),rz=z-(other.wishZ||0);
+      const t=bounded((dx*rx+dz*rz)/(rx*rx+rz*rz+.001),.065,.46);
+      score-=9.5*Math.max(0,.97-Math.hypot(dx-rx*t,dz-rz*t));
+     }
+     if(score>top){top=score;bestX=x;bestZ=z;}
+    }
+    if(top>-Infinity){vx=bestX;vz=bestZ;}
+   }
+  }
+
   const scale=Math.min(1,m.cfg.speed/(Math.hypot(vx,vz)||1));
   const blend=1-Math.exp(-dt*19);
   bot.velocityX+=(vx*scale-bot.velocityX)*blend;
@@ -286,8 +317,13 @@ export class BotDirector {
  // stops and interactions are excluded. Recovery always goes through collision.
  checkProgress(bot){
   const m=this.match,p=bot.path[0];
+  const previous=bot.recoveryOrigin;
+  if(previous&&(flatDistance(bot,previous)>.85||bot.acting||!p&&bot.goal&&flatDistance(bot,bot.goal)<.36)){
+   this.stats.recovered++;
+   this.stats.maxRecovery=Math.max(this.stats.maxRecovery,m.time-previous.when);
+   bot.recoveryOrigin=null;
+  }
   if(!p||bot.acting||bot.escapeUntil>m.time||bot.engaged&&!bot.priority){
-   if(!p&&bot.stalls&&bot.goal&&flatDistance(bot,bot.goal)<.7){bot.stalls=0;this.stats.recovered++;}
    bot.probe=null;return;
   }
   const d=flatDistance(bot,p);
@@ -298,10 +334,10 @@ export class BotDirector {
   if(m.time-probe.time<.84)return;
   bot.probe=null;
   if(probe.d-d>.245&&flatDistance(bot,probe)>.266){
-   if(bot.stalls){bot.stalls=0;this.stats.recovered++;}
+   bot.stalls=0;
    return;
   }
-  this.stats.stalls++;bot.stalls++;
+  this.stats.stalls++;bot.stalls++;bot.recoveryOrigin={...vec2(bot),when:m.time};
   const angle=Math.atan2(p.z-bot.z,p.x-bot.x);
   const dir=(bot.id+bot.stalls)%2?1:-1;
   let bestScore=-Infinity,chosen=angle+Math.PI;
@@ -317,6 +353,32 @@ export class BotDirector {
    bot.interest=null;bot.decisionUntil=0;bot.routeKey=null;
   }
  }
+ // Project remaining small overlaps out of the movement step. This is a
+ // bounded correction, not a position reset. A wall or a stationary user can
+ // take one share of a correction away, so the other agent must yield more.
+ separate(dt){
+  const m=this.match,actors=m.actors,spacing=.72;
+  for(let pass=0;pass<3;pass++){
+   let any=false;
+   for(let i=0;i<actors.length;i++){
+    const a=actors[i];if(!a.alive)continue;
+    for(let j=i+1;j<actors.length;j++){
+     const b=actors[j];if(!b.alive)continue;
+     const dx=b.x-a.x,dz=b.z-a.z,sq=dx*dx+dz*dz;
+     if(sq>=spacing*spacing-.0001)continue;
+     const d=Math.sqrt(sq),movA=a.cpu&&!a.acting,movB=b.cpu&&!b.acting;
+     if(!movA&&!movB)continue;
+     any=true;
+     const factor=Math.min(spacing-d,dt*2.25)/(movA+movB);
+     const x=d?dx*factor/d:factor,z=d?dz*factor/d:0;
+     if(movA)this.moveActor(a,-x,-z,m.level);
+     if(movB)this.moveActor(b,x,z,m.level);
+    }
+   }
+   if(!any)break;
+  }
+ }
+
  frame(dt){
   const m=this.match;
   for(const board of this.boards.values())board.refresh(m);
@@ -351,8 +413,13 @@ export class BotDirector {
   }
   for(const bot of m.actors){
    if(!bot.cpu||!bot.alive||m.phase!=='live')continue;
-   const x=bot.x,z=bot.z;
+   bot.prevX=bot.x;bot.prevZ=bot.z;
    this.moveActor(bot,bot.velocityX*dt,bot.velocityZ*dt,m.level);
+  }
+  this.separate(dt);
+  for(const bot of m.actors){
+   if(!bot.cpu||!bot.alive||m.phase!=='live')continue;
+   const x=bot.prevX,z=bot.prevZ;
    bot.move=Math.hypot(bot.x-x,bot.z-z)/Math.max(dt,.0001);
    if(!bot.engaged&&bot.move>.09){
     const turn=Math.atan2(x-bot.x,z-bot.z)-bot.yaw;

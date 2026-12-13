@@ -419,12 +419,15 @@ function updateHUD(){teamDisplay();const p=match.player,w=WEAPONS[p.slot],ammo=p
  if(!p.alive&&match.mode==='dm')$('death').innerHTML=`재출격 ${Math.max(0,Math.ceil(p.respawnAt-match.time))}<small>다음 교전에서 역전하세요</small>`;
  if(match.time>=noticeUntil)show('notification',false);if(shopOpen){$('shopTimer').textContent='구매 종료까지 '+Math.ceil(match.phaseTime)+'초';}drawRadar();if(!$('scoreboard').classList.contains('hidden'))drawScoreboard();
 }
+let layoutDirty=false,studioFrame=false;
 function animate(now){
  requestAnimationFrame(animate);
- if(document.hidden||(!started||paused||settingsOpen||match?.phase==='ended')&&now-lastFrame<1000/30)return;
+ if(document.hidden||!layoutDirty&&(!started||paused||settingsOpen||match?.phase==='ended')&&now-lastFrame<1000/30)return;
+ if(layoutDirty)syncLayout();
  const dt=Math.min(Math.max(0,now-lastFrame)/1000,.1);lastFrame=now;if(!started||!paused)renderTime+=dt;renderer.info.reset();monitor(now);
  if(observer.active){observer.render(dt);return;}
- if(armory.active){armory.render(renderTime);return;}
+ if(armory.active){studioFrame=true;armory.render(renderTime);return;}
+ if(studioFrame){studioFrame=false;renderer.shadowMap.needsUpdate=renderer.shadowMap.enabled;}
  if(started&&match){if(!paused&&!settingsOpen&&match.phase!=='ended'){
   stepAccumulator+=dt;let count=0;while(stepAccumulator>=1/60&&count++<6){if(!shopOpen)updatePlayer(1/60);match.update(1/60,{interact:keys.has('KeyE')&&!shopOpen&&match.player.move<.8});handleEvents();stepAccumulator-=1/60;}
   updateModels(dt);updateParticles(dt);hitTime=Math.max(0,hitTime-dt);hurtTime=Math.max(0,hurtTime-dt);
@@ -442,7 +445,15 @@ function animate(now){
  }
  for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.life-=dt;e.m.material.opacity=Math.max(0,e.life/e.ttl);if(e.life<=0){scene.remove(e.m);e.m.geometry.dispose();e.m.material.dispose();effects.splice(i,1);}}
 }
-addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);applyQuality();camera.aspect=innerWidth/innerHeight;viewCamera.aspect=camera.aspect;camera.updateProjectionMatrix();viewCamera.updateProjectionMatrix();});
-show('loading',false);show('menu');requestAnimationFrame(animate);
+addEventListener('resize',()=>{layoutDirty=true;});
+function syncLayout(){
+ renderer.setSize(innerWidth,innerHeight);applyQuality();
+ camera.aspect=innerWidth/innerHeight;viewCamera.aspect=camera.aspect;
+ camera.updateProjectionMatrix();viewCamera.updateProjectionMatrix();layoutDirty=false;
+}
+show('loading',false);show('menu');
+if(location.hash==='#cpu')$('openLab').click();
+if(location.hash==='#armory')$('openArmory').click();
+requestAnimationFrame(animate);
 // Read-only diagnostics for local QA; no gameplay controls are exposed.
 window.breachDiagnostics=()=>({ready:true,gear:match?.player.slot,armory:armory.active,observation:observer.snapshot(),map:currentLevel.id,resources:{...renderer.info.memory},mode:match?.mode||'lobby',phase:match?.phase,round:match?.round,bomb:match?.bomb?{state:match.bomb.state,timer:match.bomb.timer}:null,actors:match?.actors.map(a=>({id:a.id,alive:a.alive,x:a.x,z:a.z,kills:a.kills,health:a.health})),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles});

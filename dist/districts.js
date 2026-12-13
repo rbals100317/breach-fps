@@ -1,6 +1,6 @@
 // District-specific architectural kits. All static pieces go through the shared
 // instance batches. Covered routes use exactly the openings and heights in maps.js.
-export function districts({T,root,level,put,block,beam,badge,glow,faces,random,pick,cable,plant,texture}){
+export function districts({T,root,level,geo,styles,put,block,beam,badge,glow,faces,random,pick,cable,plant,texture}){
  const alpine=level.id==='alpine',port=level.id==='port',market=level.id==='akari',coast=level.id==='solara';
  const {sin,cos,PI:pi}=Math,winter=0xe7eff9,dark=0x242e35,black=0x172328,steel=0x677982,
      ice=0xb9d4df,glass=0x2b454c,concrete=0x92999b,red=0xbf4129,wood=0x885536,brass=0xc68640;
@@ -385,19 +385,58 @@ export function districts({T,root,level,put,block,beam,badge,glow,faces,random,p
     for(let k=-3;k<=3;k++)put('rod',x+k*.46,17,z+s*2.61,.41,.298,.41,dark,'far',[pi/2,0,0]);
    }
   }
-  const y=x=>17.21-3.28*(1-((x+2.65)/35.35)**2);
+  const y=x=>x<-38?17.21+(-38-x)*19.79/67:x>32.7?17.21+(x-32.7)*18.79/72.3:
+   17.21-3.28*(1-((x+2.65)/35.35)**2);
+  // Each cabin is two shared instance batches, for the outer frame and glass.
   const carKit=()=>{
-   const g=new T.Group();
-   function panel(x,y,z,w,h,d,c){
-    const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color:c}));m.position.set(x,y,z);g.add(m);
+   const g=new T.Group(),parts={metal:[],glass:[]},obj=new T.Object3D();
+   function panel(x,y,z,w,h,d,c,roll=0,type='metal'){
+    obj.position.set(x,y,z);obj.scale.set(w,h,d);obj.rotation.set(0,0,roll);obj.updateMatrix();
+    parts[type].push([obj.matrix.clone(),c]);
    }
-   panel(0,-.78,0,.132,1.64,.161,steel);panel(0,-.045,0,.858,.205,.324,dark);
-   panel(0,-1.69,0,2.75,.28,1.79,winter);panel(0,-2.34,0,2.68,1.31,1.79,glass);
-   panel(0,-3.28,0,2.676,.768,1.777,0xd23822);panel(0,-3.744,0,2.36,.194,1.44,dark);
-   panel(0,-3,0,2.701,.095,1.817,winter);
-   for(let t of [-1,-.4,.4,1])panel(1.25*t,-2.37,0,.102,1.35,1.82,black);
+   panel(0,-.03,0,.855,.226,.29,dark);
+   panel(0,.15,0,.21,.412,.15,steel);
+   panel(0,.267,0,.736,.128,.267,black);
+   panel(.134,-.882,0,.165,1.62,.181,black,.17);
+   panel(.039,-.839,.018,.085,1.524,.196,steel,.17);
+   panel(.065,-1.54,0,.955,.256,.67,steel);
+   for(const s of [-1,1]){
+    panel(s*.486,-1.413,0,.118,.77,.117,dark,s*.89);
+    panel(s*.72,-1.572,0,.34,.16,.308,black);
+    panel(s*.269,-.009,.166,.125,.12,.045,0xe7a340);
+    panel(s*.269,-.009,-.166,.125,.12,.045,0xe7a340);
+   }
+   panel(0,-1.718,0,2.757,.245,1.864,winter);
+   panel(0,-1.836,0,2.735,.091,1.887,steel);
+   panel(0,-2.414,0,2.666,1.147,1.805,0x1d333e,0,'glass');
+   panel(0,-2.022,0,2.683,.31,1.826,0x4b6671,0,'glass');
+   panel(0,-3.286,0,2.68,.78,1.832,0xc33925);
+   panel(0,-3.682,0,2.493,.132,1.65,dark);
+   panel(0,-3.742,0,2.161,.117,1.446,black);
+   panel(0,-2.97,0,2.738,.093,1.858,winter);
+   for(const s of [-1,1]){
+    panel(s*1.318,-2.415,0,.094,1.163,.067,black);
+    for(const q of [-1,1]){
+     panel(q*1.289,-2.414,s*.855,.123,1.206,.139,dark);
+     panel(q*.462,-2.744,s*.91,.079,1.852,.076,black);
+     panel(q*.585,-3.319,s*.946,.089,.329,.047,winter,-.31);
+     panel(q*1.08,-3.533,s*.918,.195,.066,.032,0xe3bb81);
+     panel(s*1.337,-3.324,q*.512,.054,.183,.076,winter);
+    }
+    panel(0,-2.769,s*.922,.037,1.788,.077,black);
+    panel(0,-2.896,s*.85,2.663,.095,.181,black);
+    panel(0,-3.602,s*.956,.901,.075,.067,steel);
+    panel(.12,-3.177,s*.966,.146,.053,.053,dark);
+    for(let i=-2;i<=2;i++)panel(s*1.349,-3.323+i*.046,0,.027,.022,.578,dark);
+   }
+   for(const [key,list] of Object.entries(parts)){
+    const mesh=new T.InstancedMesh(geo.bevel,styles[key],list.length);
+    list.forEach(([mtx,col],i)=>{mesh.setMatrixAt(i,mtx);mesh.setColorAt(i,new T.Color(col));});
+    mesh.computeBoundingSphere();g.add(mesh);
+   }
    return g;
   };
+
   const car=carKit();
   for(const s of [-1,1]){
    for(let l=0;l<2;l++){
@@ -406,10 +445,10 @@ export function districts({T,root,level,put,block,beam,badge,glow,faces,random,p
     beam(at(-38),[-105,37,1.61+s*2.61],.05,dark,'far');
     beam(at(32.7),[105,36,1.61+s*2.61],.05,dark,'far');
    }
-   for(let j=0;j<2;j++){
+   for(let j=0;j<6;j++){
     const g=car.clone();root.add(g);
     anim.push(t=>{
-     const x=((35.35*j+20+s*7+t*1.84)%70.7-35.35)*s-2.65;
+     const x=((35.35*j+90.7+s*7+t*1.84)%212.1-106.05)*s-2.65;
      g.position.set(x,y(x),1.61+s*2.61);g.rotation.z=sin(t*1.82+j)*.019;
     });
    }

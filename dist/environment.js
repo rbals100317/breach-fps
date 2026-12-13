@@ -1126,7 +1126,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   m.updateMatrixWorld();solidsMeshes.push(m);
  }
  furnish({level,block,put,faces,beam,glow,badge});
- const tickDistrict=districts({T,root,level,put,block,beam,badge,glow,faces,random,pick,cable,plant,texture});
+ const tickDistrict=districts({T,root,level,geo,styles,put,block,beam,badge,glow,faces,random,pick,cable,plant,texture});
  // Map-specific wayfinding stencils, mounted on real façades.
  for(let i=0;i<level.sites.length;i++){
   const {x,z,name}=level.sites[i],a=x<0?pi/2:-pi/2;
