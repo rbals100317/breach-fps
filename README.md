@@ -6,7 +6,9 @@
 
 ## 1인칭 모션
 
-[IRIS의 자세히 보기 모션을 바로 재생](https://rbals100317.github.io/breach-fps/#motion)할 수 있습니다.
+[![IRIS가 손 위에서 회전하는 1인칭 화면](docs/iris-motion.webp)](https://rbals100317.github.io/breach-fps/#motion)
+
+[IRIS의 자세히 보기 모션을 바로 재생](https://rbals100317.github.io/breach-fps/#motion)할 수 있습니다. 이 링크는 장착한 칼을 바꾸지 않습니다.
 
 [무기고](https://rbals100317.github.io/breach-fps/#armory)에서 총기나 칼을 고르고 **꺼내기**, **자세히 보기**, **재장전** 또는 **공격**을 누르면 경기와 같은 동작을 반복 재생합니다. **Space**로 멈추고 시간 막대를 드래그해 원하는 순간을 볼 수 있습니다. **3D 모델**을 누르면 회전과 확대가 가능한 원래 화면으로 돌아갑니다. 모션 미리보기는 장착 상태와 경기 기록에 영향을 주지 않습니다.
 
