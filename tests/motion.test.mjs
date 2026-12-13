@@ -76,10 +76,16 @@ for(const key of BLADE_KEYS){
    // The default view should contain the entire inspection, including the
    // rotating ends at the highest point. Sample every surface, not a pivot.
    for(const part of kit.blade(key).children){
+    if(key==='veil'){
+     const [s,c]=part.morphTargetInfluences;
+     assert.ok(Math.abs(s*s+(1-c)**2-1)<.00001);
+     if(k>.55&&k<.56)assert.ok(s>.78);
+     if(k<.392||k>.668)assert.equal(s,0);
+    }
     const pos=part.geometry.attributes.position;
     for(let j=0;j<pos.count;j+=17){
      for(const cam of [camera,monitor]){
-      point.fromBufferAttribute(pos,j).applyMatrix4(part.matrixWorld).project(cam);
+      part.getVertexPosition(j,point).applyMatrix4(part.matrixWorld).project(cam);
       if(!(Math.abs(point.x)<1&&Math.abs(point.y)<1&&Math.abs(point.z)<1))assert.fail('clipped at '+k);
      }
     }
@@ -103,3 +109,19 @@ for(const key of BLADE_KEYS){
   assert.equal(kit.blade(key).parent,rig.art);
  });
 }
+
+for(const key of BLADE_KEYS)test(key+' | silhouette stays in the default arena and studio frames for both action clips',()=>{
+ const scene=new T.Scene(),rig=kit.bladeView(scene),p={alive:true,blade:key,melee:true,swungAt:0},m={player:p,time:0};
+ const point=new T.Vector3(),studio=camera.clone();
+ frameMonitor(studio,key,'swing',2.66);
+ for(const alternate of [true,false])for(let i=0;i<=120;i++){
+  m.time=SWING_TIME*i/120;
+  rig.update(m,m.time,0,0,0,0,0,{alternate});scene.updateMatrixWorld();
+  for(const part of kit.blade(key).children){
+   for(let j=0;j<part.geometry.attributes.position.count;j+=31)for(const lens of [camera,studio]){
+    part.getVertexPosition(j,point).applyMatrix4(part.matrixWorld).project(lens);
+    if(Math.max(Math.abs(point.x),Math.abs(point.y),Math.abs(point.z))>=1)assert.fail('outside frame at '+i);
+   }
+  }
+ }
+});

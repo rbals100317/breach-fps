@@ -1,8 +1,18 @@
-# BREACH 4.2
+# BREACH 4.3
 
-**[게임 시작](https://rbals100317.github.io/breach-fps/)　·　[모션 보기](https://rbals100317.github.io/breach-fps/#motion)　·　[CPU 관찰](https://rbals100317.github.io/breach-fps/#cpu)　·　[3D 무기고](https://rbals100317.github.io/breach-fps/#armory)　·　[근접 무기](https://rbals100317.github.io/breach-fps/#blades)　·　[단일 HTML 실행판](https://rbals100317.github.io/breach-fps/BREACH.html)**
+**[게임 시작](https://rbals100317.github.io/breach-fps/)　·　[모션 보기](https://rbals100317.github.io/breach-fps/#motion)　·　[효과 미리보기](https://rbals100317.github.io/breach-fps/#effects)　·　[CPU 관찰](https://rbals100317.github.io/breach-fps/#cpu)　·　[3D 무기고](https://rbals100317.github.io/breach-fps/#armory)　·　[근접 무기](https://rbals100317.github.io/breach-fps/#blades)　·　[단일 HTML 실행판](https://rbals100317.github.io/breach-fps/BREACH.html)**
 
 네 개의 전장에서 CPU와 겨루는 브라우저용 3D FPS입니다. 데스크톱 Chrome 또는 Edge에서 마우스와 키보드로 플레이하세요. WebGL 2와 하드웨어 가속이 필요합니다. 단일 HTML 실행판을 파일로 저장하면 오프라인에서도 열 수 있습니다.
+
+## 4.3에서 달라진 점
+
+[효과 미리보기](https://rbals100317.github.io/breach-fps/#effects)를 열면 폭발 장면에서 잠시 멈춥니다. **다시 재생**으로 처음부터 보고 시간 막대를 움직여 원하는 장면을 확인하세요. 왼쪽에서 장비를 바꾸고 **효과 미리보기** 또는 **F**를 누르면 선택한 맵에서 효과가 한 번 재생됩니다. **Space**로 재생과 일시정지를 전환하고, **3D 모델**로 돌아갈 수 있습니다.
+
+- **PULSE**의 주황색 불빛이 사라지면 불티와 먼지가 퍼지고 어두운 연기가 위로 올라갑니다.
+- **FLARE**는 빛이 번지는 지점과 바닥의 푸른 반사를 보여 줍니다. 경기에서는 화면의 초점과 색이 서서히 돌아옵니다. 기본 설정은 ‘어둡게’입니다. 미리보기에서는 화면 전체에 섬광 효과를 적용하지 않습니다.
+- **MIST**는 처음에 작은 연기가 피어오른 뒤 여러 겹으로 퍼집니다. 시간 막대를 끝까지 옮기면 연기가 걷히는 모습도 볼 수 있습니다.
+
+각 팀에는 복장과 색이 다른 대원 세 종류가 있습니다. 몸을 돌릴 때는 고개와 어깨가 서로 다른 속도로 움직이고, 걸을 때는 무릎과 발목이 함께 움직입니다. 대원의 외형과 투척 장비의 시각 효과는 점수와 피해 판정에 영향을 주지 않습니다.
 
 ## 1인칭 모션
 
@@ -22,9 +32,9 @@
 | --- | --- | --- |
 | ![CINDER와 앰버색 선](docs/cinder.webp) | ![TIDAL의 초승달 모양과 청록색 링](docs/tidal.webp) | ![IRIS의 보라색과 파란색 패널](docs/iris.webp) |
 
-- **CINDER**는 직선으로 들어 올린 뒤 반사광이 옆면을 지나도록 천천히 기울입니다.
-- **TIDAL**은 청록색 링이 보이도록 곡선을 따라 움직입니다.
-- **IRIS**는 공중에서 두 바퀴 회전하며 보랏빛 잔상을 남깁니다. 손가락이 펴지고 다시 모이면서 동작이 끝납니다.
+- **CINDER**는 옆면을 잠시 보여 주고 주황색 반사광이 지나갈 때 기울기를 바꿉니다.
+- **TIDAL**은 한 바퀴 돌며 청록색 호를 그린 뒤 잠시 멈춥니다.
+- **IRIS**는 공중에서 두 바퀴 회전합니다. 양쪽 장식 패널이 다른 폭으로 두 번 펼쳐지며 보랏빛 잔상을 남깁니다. 손가락이 펴지고 다시 모이면서 동작이 끝납니다.
 
 각 모델에는 번갈아 재생되는 두 가지 공격 모션이 있습니다. 세 모델의 게임 내 성능은 같습니다. 데스매치와 폭파전에서 모두 사용할 수 있고, 부활과 라운드 전환 시 선택한 모델이 유지됩니다.
 
@@ -150,6 +160,7 @@ npm start
 - `dist/maps.js`에서 맵의 구조, 계단, 구역, 시작 위치를 관리합니다.
 - `dist/core.js`가 충돌과 라운드 규칙을 처리합니다.
 - `dist/utility.js`가 투척 장비의 지급, 충돌, 효과 수명과 시야 판정을 처리합니다.
+- `dist/effects.js`는 재사용 가능한 두 묶음의 입자로 불빛, 먼지, 불티, 섬광을 그립니다. 연막의 깊이와 명암은 `dist/environment.js`에서 처리합니다.
 - `dist/navigation.js`가 NavMesh와 A*, Funnel을 처리합니다. `dist/ai.js`는 봇의 판단과 이동을, `dist/observer.js`는 관찰 화면을 담당합니다.
 - `dist/environment.js`가 날씨, 재질, 광원과 후처리를 담당합니다. `dist/districts.js`와 `dist/props.js`는 통로와 지역별 소품을 만듭니다.
 - `dist/actors.js`가 캐릭터와 1인칭 모델을 생성합니다. `dist/blades.js`는 근접 무기의 형상과 재질을 만듭니다. `dist/armory.js`는 같은 모델을 무기고에 표시합니다.

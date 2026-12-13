@@ -23,7 +23,7 @@ export function iconFor(key){
  return '<svg class="weapon-icon" viewBox="0 0 100 35" aria-hidden="true"><path fill-rule="evenodd" d="'+paths[key]+'"/></svg>';
 }
 
-export function createArmory(T,renderer,kit,$,show){
+export function createArmory(T,renderer,kit,$,show,stageEffect){
  const guns=[...PRIMARY,...SIDEARMS];
  const info={
   frag:{finish:'적갈색 · 오렌지',tag:'범위 안에서 체력이 줄어듭니다. 벽에 가려진 캐릭터는 영향을 받지 않아요.'},
@@ -81,25 +81,30 @@ export function createArmory(T,renderer,kit,$,show){
   if(preview.model)scene.remove(preview.model.g);
   closeRig?.reset();preview=null;pivot.visible=true;
   for(const id of ['armDraw','armInspect','armAction'])$(id).setAttribute('aria-pressed','false');
+  $('armFx').textContent='효과 미리보기';
   $('armReset').textContent='시점 초기화';$('studioHint').hidden=false;$('timeline').hidden=true;
  }
  function pause(on){
   if(!preview)return;
+  if(!on&&preview.action==='effect'&&preview.elapsed>=preview.duration)preview.elapsed=0;
   preview.paused=on;
   $('armPause').textContent=on?'▶':'Ⅱ';
   $('armPause').setAttribute('aria-label',on?'재생':'일시정지');
  }
  function play(action){
-  if(UTILITIES[selected])return;
+  const item=UTILITIES[selected];
+  if(item)action='effect';
   stop();
   const knife=!!BLADES[selected];
-  const model=knife?null:kit.equip(selected);
+  const model=knife||item?null:kit.equip(selected);
   if(model){model.g.visible=true;model.flash.visible=false;scene.add(model.g);}
-  else {closeRig??=kit.bladeView(scene);mock.player.blade=selected;}
+  else if(knife){closeRig??=kit.bladeView(scene);mock.player.blade=selected;}
   if(action==='swing')lastSwing=!lastSwing;
-  preview={action,elapsed:0,last:null,model,duration:poseDuration(selected,action)};
+  const duration=item?{frag:2.18,flash:1.38,smoke:11}[selected]:poseDuration(selected,action);
+  preview={action,elapsed:0,last:null,model,duration};
   pivot.visible=false;
-  $(action==='inspect'?'armInspect':action==='draw'?'armDraw':'armAction').setAttribute('aria-pressed','true');
+  if(item)$('armFx').textContent='다시 재생';
+  else $(action==='inspect'?'armInspect':action==='draw'?'armDraw':'armAction').setAttribute('aria-pressed','true');
   $('armReset').textContent='3D 모델';
   $('studioHint').hidden=true;$('timeline').hidden=false;
   $('armSeek').value=0;pause(false);
@@ -108,6 +113,9 @@ export function createArmory(T,renderer,kit,$,show){
   const p=preview,dt=p.last===null?0:Math.max(0,t-p.last);
   p.last=t;
   if(!p.paused)p.elapsed+=dt;
+  if(p.action==='effect'&&p.elapsed>=p.duration&&!p.paused){
+   p.elapsed=p.duration;pause(true);
+  }
   if(p.elapsed>p.duration+.55){
    p.elapsed=0;
    if(p.action==='swing')lastSwing=!lastSwing;
@@ -117,6 +125,10 @@ export function createArmory(T,renderer,kit,$,show){
   const draw=p.action==='draw'?1-ratio:0,inspect=p.action==='inspect'?1:0;
   $('armSeek').value=Math.round(1000*ratio);
   $('armSeconds').textContent=Math.min(p.elapsed,p.duration).toFixed(2)+'s';
+  if(p.action==='effect'){
+   stageEffect(selected,p.elapsed,cam.aspect);
+   return null;
+  }
   if(p.model){
    placeGun(p.model,{time:p.elapsed,look:inspect,focus:ratio,draw,refill:p.action==='reload'?ratio:0});
   }else{
@@ -128,6 +140,7 @@ export function createArmory(T,renderer,kit,$,show){
  }
  $('armDraw').onclick=()=>play('draw');
  $('armInspect').onclick=()=>play('inspect');
+ $('armFx').onclick=()=>play('effect');
  $('armAction').onclick=()=>play(BLADES[selected]?'swing':'reload');
  $('armPause').onclick=()=>pause(!preview?.paused);
  $('armSeek').oninput=e=>{
@@ -149,6 +162,7 @@ export function createArmory(T,renderer,kit,$,show){
   $('armItems').setAttribute('aria-pressed',String(!!item));
   $('armBlades').setAttribute('aria-pressed',String(!!knife));
   $('armClips').hidden=!!item;
+  $('armFx').hidden=!item;
   $('armAction').textContent=knife?'공격':'재장전';
   $('armAction').title=knife?'공격 모션':'재장전 모션 (R)';
   list.classList.toggle('blades',!!knife);
@@ -246,10 +260,14 @@ export function createArmory(T,renderer,kit,$,show){
   wrap.rotation.y=yaw+(rotateIdle?.08*Math.sin(t*.83):0);
   renderer.setClearColor(base);renderer.clear();
   renderer.setViewport(rect.left,innerHeight-rect.bottom,w,h);
-  renderer.render(scene,preview?stage(t):cam);renderer.setViewport(0,0,innerWidth,innerHeight);
+  try{
+   const lens=preview?stage(t):cam;
+   if(lens)renderer.render(scene,lens);
+  }finally{renderer.setViewport(0,0,innerWidth,innerHeight);}
  }
- function showcase(){
-  open();pick('veil');play('inspect');
+ function showcase(effects=false){
+  open();pick(effects?'frag':'veil');play(effects?'effect':'inspect');
+  if(effects){preview.elapsed=.684;pause(true);}
  }
  return {showcase,get active(){return active},get preview(){return preview?.action||null},get blade(){return blade},keyboard,render};
 }

@@ -29,6 +29,7 @@ try{
   r.setSize(innerWidth,innerHeight);document.body.replaceChildren(r.domElement);
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,innerWidth/innerHeight,.05,270);
   cam.rotation.order='YXZ';let env,last;const bursts=createBursts(T,scene);
+  window.previewSize=(w,h)=>r.setSize(w,h);
   window.preview=(name,view)=>{let map=LEVELS[name];
    if(name!==last){env?.dispose();env=createEnvironment(T,scene,map,r);env.configure('high');last=name;}
    let [x,y,z,a,b,c,f]=view||map.preview;
@@ -69,6 +70,10 @@ try{
   const result=await page.evaluate(v=>window.preview('port',v),view);
   fs.writeFileSync('frames/'+label+'.jpg',Buffer.from(result[3],'base64'));
  }
+ // Keep the full-size hero frames, then review wider map coverage
+ // with a smaller drawing buffer on the software renderer.
+ await page.setViewport({width:960,height:540});
+ await page.evaluate(()=>window.previewSize(960,540));
  for(const id of ['alpine','solara','akari','port']){
   for(const [label,view] of [...(id==='solara'?[['orchard',[26,1.64,-44,23,1.64,-20,75]]]:[]),...(id==='port'?[['smoke-test',[6,1.6,24,4,1.11,12,76,1]],['smoke-inside',[4,1.6,14,4,1.11,12,76,1]]]:[]),['vista',null],['start',[-4.4,1.64,46,-4.4,1.64,0,75]],['street',id==='alpine'?[2.62,1.66,5.12,-2.5,2,-19,72]:[3.8,1.64,12,-4,1.64,-12,75]],
      ['gallery',id==='alpine'?[-1.75,1.66,.89,3,1.8,-9,75]:id==='port'?[-5,1.63,-4.65,-17,2,-5.9,72]:id==='solara'?[-4.25,1.64,-1.63,-13.6,1.84,-.22,71]:[-3,1.65,3.76,-14,1.87,2.6,72]],
@@ -81,6 +86,7 @@ try{
    assert.ok(calls<100&&triangles>2000);
   }
  }
+ await page.setViewport({width:1280,height:720});
  // Validate the menu, eight models and map changes through normal UI events.
  // Drive fixed frames in CI so screenshots also work on a CPU-only runner.
  await page.evaluateOnNewDocument(()=>{
@@ -156,6 +162,7 @@ try{
  await page.keyboard.press('Escape');
  assert.equal(await page.$eval('#sidearm',el=>el.value),'crown');
  await page.select('#sidearm','pistol');
+ await page.setViewport({width:1152,height:648,deviceScaleFactor:.67});
  await page.click('[data-mode="tactical"]');
  await page.click('#deploy');
  await page.waitForFunction(()=>window.breachDiagnostics().phase==='buy');
@@ -298,6 +305,12 @@ try{
  assert.equal(await page.$eval('#armPause',el=>el.getAttribute('aria-label')),'재생');
  await page.click('#armBack');
  assert.equal(await page.evaluate(()=>window.breachDiagnostics().motion.preview),null);
+ await page.goto(base+'?showcase=43#effects');
+ await page.waitForFunction(()=>window.breachDiagnostics?.().motion.preview==='effect');
+ await snap('direct-effects');
+ assert.equal(await page.$eval('#armPause',e=>e.getAttribute('aria-label')),'재생');
+ await page.keyboard.press('Escape');
+ assert.equal(await page.evaluate(()=>window.breachDiagnostics().armory),false);
  assert.equal(errors.length,0);
 
 }finally{

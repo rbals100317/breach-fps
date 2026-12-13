@@ -18,7 +18,7 @@ function burstField(T){
  }
  const tex=new T.DataTexture(data,n,n);
  tex.wrapS=tex.wrapT=T.RepeatWrapping;
- tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipMapLinearFilter;
+ tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;
  tex.generateMipmaps=true;tex.needsUpdate=true;
  return tex;
 }
@@ -36,6 +36,10 @@ const burstVert=`
   style=params;
   life=particle.x;
   float a=particle.w;
+  if(params.x==2.){
+   vec3 drift=mat3(viewMatrix)*vec3(sin(params.z),params.w,cos(params.z));
+   a=atan(drift.y,drift.x+.00001);
+  }
   mat2 turn=mat2(cos(a),sin(a),-sin(a),cos(a));
   vec2 delta=turn*(position.xy*particle.yz);
   if(params.x==4. || params.x==5.){
@@ -63,10 +67,10 @@ const burstFrag=`
    a*=smoothstep(.01,.26,1.-r);
    if(id==0.){
     // Hot core breaks into dark, rising lobes, each on its own clock.
-    float fire=clamp(.69*f+.72*billow+.87-life*2.06,0.,1.);
+    float fire=clamp(.67*f+.9*billow+.634-life*1.77,0.,1.);
     c=mix(vec3(.045,.035,.032),vec3(.37,.044,.007),smoothstep(.01,.39,fire));
     c=mix(c,vec3(1.9,.27,.015),smoothstep(.28,.65,fire));
-    c=mix(c,vec3(2.1,1.55,.51),smoothstep(.57,.94,fire));
+    c=mix(c,vec3(1.9,1.35,.43),smoothstep(.57,.94,fire));
     c+=vec3(.11,.095,.08)*max(0.,p.y*.52+billow+.19)*life;
     a*=smoothstep(.067,.44,f-.2*life);
    }else if(id==4.){
@@ -85,9 +89,9 @@ const burstFrag=`
    a*=hot*hot;
   }else if(id==3.){
    float star=exp(-abs(p.y)*114.)+.54*exp(-abs(p.x)*116.);
-   float ghost=exp(-abs(r-.64)*48.);
+   float ghost=exp(-abs(r-.64)*59.)+.48*exp(-abs(r-.61)*25.);
    c=mix(vec3(.33,.6,.79),vec3(1.05,.95,.72),style.w);
-   a*=(.54*star+exp(-r*5.3)+.13*ghost)*smoothstep(0.,.72,1.-r);
+   a*=(.85*star+exp(-r*5.3)+.29*ghost)*smoothstep(0.,.42,1.-r);
   }else{
    c=mix(vec3(1.,.34,.042),vec3(.41,.68,.93),style.w);
    a*=(1.-r)*(1.-r);
@@ -141,14 +145,14 @@ export function createBursts(T,scene){
   const flash=kind==='flash',smoke=kind==='smoke',frag=kind==='frag';
   const base=ground+.029;
   if(flash){
-   const size=1.13+2.1*(1-(1-u)**4),k=(1-u)**2*(dim?.48:.93);
-   glow.write(3,x,y+.16,z,u,size,size,.06,k,0,dim?0:1);
-   glow.write(6,x,y+.16,z,u,2.1*size,.18*size,-.04,.75*k,0,1);
+   const size=1.47+2.36*(1-(1-u)**4),k=(1-u)**2*(dim?.63:1.05);
+   glow.write(3,x,y+.42,z,u,size,size,.06,k,0,dim?0:1);
+   glow.write(6,x,y+.42,z,u,2.1*size,.18*size,-.04,.75*k,0,1);
    glow.write(5,x,base,z,u,5,5,0,.64*k,0,1);
   }
   if(frag){
    const blast=a/.48,heat=Math.max(0,1-blast)**2;
-   glow.write(6,x,y+.38,z,blast,5.7,5.7,0,.95*heat);
+   glow.write(6,x,y+.38,z,blast,5.7,5.7,0,.74*heat);
    glow.write(5,x,base,z,blast,8.2,8.2,0,1.06*heat);
    const w=a/.67,r=1+6.5*(1-(1-w)**3);
    if(y-ground<1.6)haze.write(4,x,base,z,w,r,r,seed,.66*(1-w));
@@ -177,9 +181,9 @@ export function createBursts(T,scene){
    const j=seed+i,b=rand(j+7),c=rand(j+39),ang=j*2.4,t=a/(.41+b*.58);
    if(t>=1)continue;
    const d=(.9+3.1*c)*(1-(1-t)**2),vx=Math.sin(ang),vy=1.8*b-1.32*t;
-   const size=.074+c*.122;
+   const size=.087+c*.158;
    glow.write(2,x+vx*d,y+.135+vy*d,z+Math.cos(ang)*d,t,
-    size+(1-t)**3*.68,size*.41,Math.atan2(vy,vx),1.4*(1-t)**.61);
+    size+(1-t)**3*.68,size*.41,0,1.4*(1-t)**.61,ang,vy);
   }
  }
  function update(dt){

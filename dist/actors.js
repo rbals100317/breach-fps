@@ -935,6 +935,23 @@ export function modelFactory(T,audit){
   outlines.set(key,geo);return geo;
  }
 
+ // Share the fabric shader across outfit variants. Fade the weave with
+ // distance to prevent tiny checks from sparkling on moving characters.
+ const uniformFabric=crowd.clone();
+ uniformFabric.customProgramCacheKey=()=>'operator-fabric';
+ uniformFabric.onBeforeCompile=s=>{
+  s.vertexShader='varying vec3 localCloth;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalCloth=position;');
+  s.fragmentShader='varying vec3 localCloth;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+   vec2 clothUV=vec2(localCloth.x+.79*localCloth.z,localCloth.y+.27*localCloth.z);
+   float closeness=1.-smoothstep(.001,.008,length(fwidth(clothUV)));
+   float dye=sin(133.*clothUV.x+sin(79.*clothUV.y)*2.)+.76*cos(141.*clothUV.y)+sin(283.*clothUV.x-106.*clothUV.y);
+   float speck=fract(sin(dot(floor(clothUV*730.),vec2(14.37,37.72)))*9513.73);
+   outgoingLight*=1.+closeness*((speck-.5)*.19-.19*smoothstep(.44,.53,dye)+.13*smoothstep(.95,1.04,-dye));
+   outgoingLight+=vec3(.038,.055,.075)*pow(max(0.,1.-abs(normal.z)),3.);
+   #include <opaque_fragment>
+  `);
+ };
+
  const templates=new Map();
  function operator(ally,variant){
   const g=new T.Group(),body=group(g,0,.94,0),legs=[];
@@ -971,7 +988,10 @@ export function modelFactory(T,audit){
    box(i*.118,.201,-.283,.094,.054,.011,vest);
    box(i*.118,.152,-.289,.021,.121,.008,vest);
   }
-  box(0,.397,-.247,.21,.072,.011,band);
+  shell(0,.397,-.247,.21,.068,.013,.008,band);
+  for(let j=-1;j<=1;j++){
+   link([.03*j-.02,.415,-.257],[.03*j,.379,-.257],.009,.006,carbon);
+  }
   box(0,.385,.239,.31,.071,.014,band);
   shell(0,.196,.245,.296,.23,.14,.029,vest);
   for(let j=0;j<4;j++)box(0,.126+j*.042,.321,.275,.023,.014,trim);
@@ -1006,8 +1026,13 @@ export function modelFactory(T,audit){
    h.shell(k*.064,.155,-.167,.119,.087,.072,.022,0x11171e,angle);
    h.shell(k*.064,.156,-.183,.101,.062,.053,.017,lens,angle);
    h.shell(k*.064,.145,-.189,.096,.033,.045,.009,ally?0x193d50:0x4c291c,angle);
-   h.link([k*.029,.173,-.22],[k*.093,.167,-.201],.006,.005,shine);
-   h.link([k*.038,.163,-.219],[k*.06,.16,-.212],.003,.004,shine);
+   h.link([k*.027,.174,-.23],[k*.093,.168,-.211],.006,.006,shine);
+   h.link([k*.031,.168,-.229],[k*.05,.166,-.224],.004,.005,shine);
+   h.link([k*.084,.10,-.19],[k*.102,.06,-.16],.009,.011,carbon);
+   h.link([k*.065,.116,-.201],[k*.092,.077,-.173],.007,.011,steel);
+   h.link([k*.047,.202,-.213],[k*.11,.201,-.212],.007,.015,trim);
+   h.link([k*.038,.163,-.226],[k*.06,.16,-.22],.003,.004,shine);
+   for(let j=0;j<3;j++)h.link([k*(.054+j*.009),.229,-.179],[k*(.058+j*.009),.248,-.177],.004,.009,steel);
    h.link([k*.111,.158,-.143],[k*.154,.161,.094],.035,.026,black);
    h.oval(k*.139,.126,.014,.08,.146,.121,black);
    h.oval(k*.16,.127,.013,.055,.114,.094,steel);
@@ -1033,16 +1058,16 @@ export function modelFactory(T,audit){
    oval(...shoulder,.194,.19,.19,suit);
    link(shoulder,elbow,.188,.193,suit);
    link(shoulder,along(shoulder,elbow,.71),.211,.21,suit,true);
-   bandAt(shoulder,elbow,.24,.413,.203,band);
-   for(const i of [.224,.414])bandAt(shoulder,elbow,i,i+.016,.206,trim);
-   for(let i=0;i<3;i++)bandAt(shoulder,elbow,.57+i*.124,.623+i*.124,.199-.004*i,trim);
+   bandAt(shoulder,elbow,.24,.413,.229,band);
+   for(const i of [.224,.414])bandAt(shoulder,elbow,i,i+.016,.232,carbon);
+   for(let i=0;i<3;i++)bandAt(shoulder,elbow,.57+i*.124,.623+i*.124,.208-.004*i,trim);
    oval(...elbow,.187,.17,.176,suit);
    oval(elbow[0]+k*.046,elbow[1]-.037,elbow[2]+.034,.14,.135,.13,carbon);
    link(elbow,wrist,.143,.147,trim);
    link(elbow,along(elbow,wrist,.815),.175,.17,suit,true);
-   for(let j=0;j<3;j++)bandAt(elbow,wrist,.33+j*.131,.383+j*.135,.169-j*.006,trim);
-   bandAt(elbow,wrist,.71,.89,.149,carbon);
-   bandAt(elbow,wrist,.76,.805,.153,steel);
+   for(let j=0;j<3;j++)bandAt(elbow,wrist,.33+j*.131,.383+j*.135,.191-j*.006,trim);
+   bandAt(elbow,wrist,.71,.89,.163,carbon);
+   bandAt(elbow,wrist,.76,.805,.167,steel);
    oval(...wrist,.134,.14,.142,carbon);
    for(let j=0;j<4;j++)oval(wrist[0]+.026*k,wrist[1]+.023,wrist[2]-.069+.026*j,.093,.095,.033,0x353938);
   }
@@ -1087,6 +1112,7 @@ export function modelFactory(T,audit){
   const contact=new T.Mesh(new T.PlaneGeometry(1.26,.93),shadow);
   contact.rotation.x=-pi/2;contact.position.y=.014;g.add(contact);
   const marker=new T.Mesh(new T.OctahedronGeometry(.084),friendMark);marker.position.y=2.114;g.add(marker);
+  g.traverse(m=>{if(m.material===crowd)m.material=uniformFabric;});
   return g;
  }
  function bot(id,ally,hitMeshes){

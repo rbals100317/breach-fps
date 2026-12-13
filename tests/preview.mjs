@@ -38,5 +38,14 @@ export async function reviewMotion(page,snap){
   await page.click('#armReset');
  }
  await page.click('#armItems');assert.ok(await page.$eval('#armClips',el=>el.hidden));
+ for(const [key,ratio] of [['frag',232],['flash',315],['smoke',198]]){
+  await page.click('[data-gear="'+key+'"]');await page.click('#armFx');assert.equal(await clip(),'effect');
+  await seek(ratio,'demo-'+key);
+  assert.ok(await page.$eval('#armEquip',b=>b.disabled));
+  await page.keyboard.press('Space');
+  await page.evaluate(()=>window.stepGame(2));
+  assert.ok(await page.$eval('#armSeek',(e,t)=>Number(e.value)>t,ratio));
+  await page.click('#armReset');assert.equal(await clip(),null);
+ }
  await page.click('#armWeapons');
 }

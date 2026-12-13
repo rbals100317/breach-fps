@@ -330,3 +330,7 @@ select:hover{border-color:#ffffff92}option{color:white;background:#151b23}
  .arm-controls{gap:4px;flex-wrap:wrap}
  #timeline{flex-basis:100%}
 }
+
+#armFx{margin-left:auto;color:var(--finish);border:1px solid var(--finish);background:#132430;padding:7px 12px;font:bold 12px Arial,sans-serif;white-space:nowrap}
+#armFx[hidden]{display:none}
+#armFx:hover{color:#15202b;background:var(--finish)}

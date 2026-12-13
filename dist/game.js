@@ -1,7 +1,7 @@
 import {placeGun,poseDuration} from './motion.js';
 import {createBursts} from './effects.js';
 import {BLADES} from './blades.js';
-import {UTILITIES,GEAR_KEYS,throughMist} from './utility.js';
+import {UTILITIES,GEAR_KEYS,throughMist,smokeCloud} from './utility.js';
 import {createObserver} from './observer.js';
 import {createArmory,iconFor} from './armory.js';
 import * as THREE from './vendor/three.module.js';
@@ -30,11 +30,49 @@ viewScene.add(viewAmbient,viewLight,rimLight);
 const modelKit=modelFactory(THREE);
 const closeView=modelKit.bladeView(viewScene);
 const tokens3D=modelKit.utilityArt(scene,viewScene);
-const armory=createArmory(THREE,renderer,modelKit,$,show);
+const armory=createArmory(THREE,renderer,modelKit,$,show,stageEffect);
 const observer=createObserver($,show,()=>({map:currentLevel.id,mode,difficulty:$('difficulty').value}));
 const mapList=['alpine','solara','akari','port'];
 let currentLevel=LEVELS.alpine,world,solidsMeshes=[],menuTime=0,viewAim=0,drawProgress=0,swayX=0,swayY=0;
 try{currentLevel=LEVELS[localStorage.getItem('breach-map')]||LEVELS.alpine;}catch{}
+// The collection borrows the loaded map, light rig and particle pool.
+// Nothing is spawned in Match. Seeking reconstructs a single instant.
+const sampleCamera=new THREE.PerspectiveCamera(36,1,.055,265);
+const exhibition=[];
+function stageEffect(kind,time,aspect){
+ const [x,z]={alpine:[-4,7],port:[-6,9],akari:[0,7],solara:[0,7]}[currentLevel.id];
+ const ground=groundY(currentLevel,x,z);
+ const age=time-.32,smoke=kind==='smoke';
+ const distance=smoke?8.35:6.2;
+ const cam=sampleCamera;
+ cam.aspect=aspect;
+ cam.fov=Math.max(smoke?46:34,2*Math.atan(.62/aspect)*180/Math.PI);
+ cam.position.set(x,ground+(smoke?1.76:1.08),z+distance);
+ cam.lookAt(x,ground+(smoke?1.74:1.24),z);
+ cam.updateProjectionMatrix();
+ const event={kind,x,y:ground+.24,z};
+ if(!exhibition.length){
+  for(const id of [1,2]){
+   const g=modelKit.bot(id,id===2,[]);
+   g.g.traverse(part=>{part.castShadow=false;});exhibition.push(g);
+  }
+ }
+ for(const [i,bot] of exhibition.entries()){
+  const side=i?1:-1,bx=x+side*2.32,bz=z-.6;
+  bot.g.rotation.y=Math.PI+.47*side;
+  bot.tick({alive:true,x:bx,y:groundY(currentLevel,bx,bz),z:bz,yaw:Math.PI+.47*side,move:0},1,time);
+  scene.add(bot.g);
+ }
+ bursts.clear();
+ if(age>=0){bursts.emit(event,ground,settings.flare==='dim');bursts.update(age);}
+ try{
+  world.render(cam,time,smoke&&age>=0&&age<10.5?[smokeCloud(event,age)]:[]);
+ }finally{
+  for(const bot of exhibition)scene.remove(bot.g);
+  bursts.clear();
+ }
+}
+
 function selectMap(id){
  if(started||!mapList.includes(id))return;
  if(!world||id!==currentLevel.id){
@@ -122,7 +160,7 @@ function shotSound(key,distance=0){
 }
 
 let match=null,mode='dm',paused=false,shopOpen=false,settingsOpen=false,settingsBack='menu',started=false,locked=false,dragLook=false,ads=false,yaw=0,pitch=0,velocity={x:0,z:0},crouch=0,matchConfig=null;
-let inspectUntil=0,inspection=0,stairEase=0,inspectStarted=-10,inspectBeat=0,otherSwing=false;
+let inspectUntil=0,inspection=0,stairEase=0,inspectStarted=-10,inspectBeat=0,otherSwing=false,inspectPhase=0;
 const stepMotion={phase:0,walk:0,run:0,inAir:false,land:-1,reload:0};
 let keys=new Set(),shooting=false,mousePressed=false,stepAccumulator=0,lastFrame=performance.now(),renderTime=0,hudAt=0;
 let settings={sensitivity:1,volume:.6,quality:'high',fov:75,modelSize:100,stats:'off',flare:'dim'};
@@ -472,7 +510,10 @@ function updateModels(dt){
  drawProgress=Math.max(0,drawProgress-dt/poseDuration(key,'draw'));
  swayX=damp(swayX,0,9,dt);swayY=damp(swayY,0,9,dt);
  if(refill||ads||!active||shooting)inspectUntil=0;
- const focus=clamp((t-inspectStarted)/poseDuration(key,'inspect'),0,1);
+ // Fade from the interrupted pose. Advancing an orbit while blending back
+ // to neutral can switch the shortest quaternion arc midway through a turn.
+ if(inspectUntil>0)inspectPhase=clamp((t-inspectStarted)/poseDuration(key,'inspect'),0,1);
+ const focus=inspectPhase;
  inspection=damp(inspection,t<inspectUntil?1:0,t<inspectUntil?17:19,dt);
  if(active){
   if(refill>0){
@@ -629,7 +670,7 @@ function syncLayout(){
  camera.updateProjectionMatrix();viewCamera.updateProjectionMatrix();layoutDirty=false;
 }
 show('loading',false);show('menu');
-if(location.hash==='#motion')armory.showcase();
+if(location.hash==='#motion'||location.hash==='#effects')armory.showcase(location.hash==='#effects');
 if(location.hash==='#cpu')$('openLab').click();
 if(location.hash==='#armory'||location.hash==='#blades')$('openArmory').click();
 if(location.hash==='#blades')$('armBlades').click();
