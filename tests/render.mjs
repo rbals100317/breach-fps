@@ -24,14 +24,26 @@ try{
   const {LEVELS}=await import(base+'maps.js');
   const {modelFactory}=await import(base+'actors.js');
   const kit=modelFactory(T);
+  const {createBursts}=await import(base+'effects.js');
   const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.autoClear=false;r.info.autoReset=false;
   r.setSize(innerWidth,innerHeight);document.body.replaceChildren(r.domElement);
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,innerWidth/innerHeight,.05,270);
-  cam.rotation.order='YXZ';let env,last;
+  cam.rotation.order='YXZ';let env,last;const bursts=createBursts(T,scene);
   window.preview=(name,view)=>{let map=LEVELS[name];
    if(name!==last){env?.dispose();env=createEnvironment(T,scene,map,r);env.configure('high');last=name;}
    let [x,y,z,a,b,c,f]=view||map.preview;
    const cast=[];
+   bursts.clear();
+   if(view?.[8]){
+    const [kind,time,dim]=view[8];
+    bursts.emit({kind,x:a,y:.18,z:c},0,dim);bursts.update(time);
+   }
+   if(view?.[9]){
+    for(const [i,off,yaw,move] of [[1,-1.13,2.55,1.6],[2,0,3.26,0],[3,1.16,3.92,3]]){
+     const bot=kit.bot(i,i===2,[]);bot.tick({alive:true,x:a+off,z:c,yaw,move},1,0);
+     scene.add(bot.g);cast.push(bot.g);
+    }
+   }
    if(z===12&&x===3.8&&name==='solara'){
     for(const [i,x,z,yaw] of [[1,1,6,2.74],[2,3,7,.14],[3,5.2,6,3.41]]){
      const bot=kit.bot(i,i===2,[]);bot.tick({alive:true,x,z,yaw,move:0},1,0);
@@ -43,6 +55,20 @@ try{
    return [r.info.render.calls,r.info.render.triangles,r.info.memory,r.domElement.toDataURL('image/jpeg',.9).split(',')[1]];
   };
  },base);
+ // Fixed-time in-world comparisons of the operators and all three VFX.
+ for(const [label,view] of [
+  ['crew',[3.6,1.03,9.35,3.6,1.01,6,39,0,null,true]],
+  ['portrait',[3.6,1.56,7.65,3.6,1.47,6,30,0,null,true]]
+ ]){
+  const result=await page.evaluate(v=>window.preview('solara',v),view);
+  fs.writeFileSync('frames/'+label+'.jpg',Buffer.from(result[3],'base64'));
+ }
+ for(const [label,kind,time,dim] of [['pulse','frag',.19],['coal','frag',.46],['dust','frag',.87],
+   ['flare','flash',.1,false],['dim','flash',.1,true],['mist','smoke',.22]]){
+  const view=[4,1.39,18.5,4,1.14,12,61,0,[kind,time,dim]];
+  const result=await page.evaluate(v=>window.preview('port',v),view);
+  fs.writeFileSync('frames/'+label+'.jpg',Buffer.from(result[3],'base64'));
+ }
  for(const id of ['alpine','solara','akari','port']){
   for(const [label,view] of [...(id==='solara'?[['orchard',[26,1.64,-44,23,1.64,-20,75]]]:[]),...(id==='port'?[['smoke-test',[6,1.6,24,4,1.11,12,76,1]],['smoke-inside',[4,1.6,14,4,1.11,12,76,1]]]:[]),['vista',null],['start',[-4.4,1.64,46,-4.4,1.64,0,75]],['street',id==='alpine'?[2.62,1.66,5.12,-2.5,2,-19,72]:[3.8,1.64,12,-4,1.64,-12,75]],
      ['gallery',id==='alpine'?[-1.75,1.66,.89,3,1.8,-9,75]:id==='port'?[-5,1.63,-4.65,-17,2,-5.9,72]:id==='solara'?[-4.25,1.64,-1.63,-13.6,1.84,-.22,71]:[-3,1.65,3.76,-14,1.87,2.6,72]],

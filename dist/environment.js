@@ -1292,26 +1292,44 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
     float h2=r*r-dot(rel,rel)+along*along;
     if(h2<=0.)continue;
     float t=mistTime;
-    // Vary the silhouette in world space, keeping a dense, continuous core.
-    vec3 tangent=dir*max(0.,along)-rel;
-    vec2 edgeUV=vec2(tangent.x*.142+tangent.z*.094,tangent.y*.118-tangent.z*.113);
-    vec2 noise=texture2D(mistNoise,edgeUV+vec2(.017,-.031)*t).rg-.5;
-    float edge=noise.x+.55*noise.y+.24*sin(tangent.x*3.+t)*cos(tangent.z*2.75+t*.39);
     float h=sqrt(h2),front=max(0.,along-h),back=min(range,along+h);
     if(back<=front)continue;
-    float rim=smoothstep(.018,.675,h/r+.45*edge);
-    vec3 q=(front+.19*(back-front))*dir-rel;
-    vec2 uv=vec2(q.x*.147+q.z*.081,q.y*.143-q.z*.115);
-    vec2 coarse=texture2D(mistNoise,uv+vec2(.021,-.046)*t).rg-.5;
-    vec2 detail=texture2D(mistNoise,uv*2.15+.14*coarse+vec2(.73,.21-.072*t)).rb-.5;
-    float rolling=.73*coarse.x+.5*coarse.y+.47*detail.x+.29*detail.y;
-    float inside=1.-smoothstep(.4,1.08,length(rel)/r);
-    float dense=(back-front)*weights[i]*rim*clamp(1.+1.55*rolling,.5,1.4);
+    // Roll the outer wisps at a different rate from the darker interior.
+    // All noise is anchored to the world. A camera turn does not drag it.
+    vec3 tangent=dir*max(0.,along)-rel;
+    vec2 drift=clouds[i].xz*.137+vec2(.013,-.042)*t;
+    vec2 edgeUV=vec2(tangent.x*.122+tangent.z*.088,tangent.y*.156-tangent.z*.105);
+    vec2 wind=texture2D(mistNoise,edgeUV+drift).rg-.5;
+    vec2 eddies=texture2D(mistNoise,edgeUV*2.13-.25*wind+drift*1.32).bg-.5;
+    float edge=wind.x+.72*wind.y+.34*eddies.x+.25*eddies.y;
+    float rim=smoothstep(.025,.685,h/r+.52*edge);
+    float inside=1.-smoothstep(.47,1.05,length(rel)/r);
+    float accum=0.,lit=0.;
+    int slices=radius>0.?4:2;
+    for(int k=0;k<4;k++){
+     if(k>=slices)break;
+     float u=(float(k)+.46)/float(slices);
+     vec3 q=(front+(back-front)*u*u)*dir-rel;
+     vec2 uv=vec2(q.x*.176+q.z*.085,q.y*.178-q.z*.125)+drift;
+     vec2 coarse=texture2D(mistNoise,uv+.23*wind).rg-.5;
+     vec2 fine=texture2D(mistNoise,uv*2.34+coarse*.29+vec2(.82,.031*t)).br-.5;
+     float folding=.64*coarse.x+.45*coarse.y+.31*fine.x+.25*fine.y;
+     float fill=clamp((1.-length(q)/r)*3.26+.33+.94*folding,.13,1.);
+     float density=fill*clamp(.92+1.16*folding,.48,1.45);
+     float lightSide=dot(q/r,vec3(-.24,.52,.11));
+     float curl=folding*.68+smoothstep(-.26,.32,coarse.y-fine.y*.46)*.31;
+     float illumination=clamp(.55+lightSide+.21*edge+curl+.21*(1.-fill),.22,1.69);
+     float sampleWeight=density*(1.-.85*accum);
+     lit+=sampleWeight*mix(illumination,.74+.43*folding+.11*dir.y,inside);
+     accum+=sampleWeight;
+    }
+    float dense=(back-front)*weights[i]*rim*clamp(accum,.55,1.25);
     mass+=dense;
-    float skyLight=.85+.113*q.y+.98*rolling+.091*edge;
-    light+=dense*mix(clamp(skyLight,.31,1.57),.84+.22*rolling,inside);
+    light+=dense*lit/max(.001,accum);
    }
-   return mix(base,mistColor*(light/max(mass,.0001)),1.-exp(-1.83*mass));
+   float brightness=light/max(mass,.0001);
+   vec3 tint=mix(vec3(.83,.905,1.02),vec3(1.04,1.01,.96),smoothstep(.28,1.29,brightness));
+   return mix(base,mistColor*brightness*tint,1.-exp(-1.83*mass));
   }
 
   vec3 positionAt(vec2 uv){

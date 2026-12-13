@@ -127,6 +127,7 @@ export class UtilitySystem{
     if(throughMist(this.clouds,p,dst))continue;
     const view=-(Math.sin(a.yaw)*dx+Math.cos(a.yaw)*dz)/Math.max(.001,Math.hypot(dx,dz));
     const strength=(.36+.64*ease(.5+view*.62))*ease(1-d/range);
+    if(a===m.player&&2.45*strength>a.dazzle)m.emit('exposure',{x:p.x,y:p.y,z:p.z});
     a.dazzle=Math.max(a.dazzle,2.45*strength);
    }else{
     const points=Math.round(174*ease(1-d/range));

@@ -222,8 +222,16 @@ select:hover{border-color:#ffffff92}option{color:white;background:#151b23}
 #packBar .empty svg{stroke:#93a3ac;opacity:.64}
 #packBar .empty kbd{text-decoration:line-through}
 #crosshair.ready:after{content:"";position:absolute;left:-16px;top:-16px;width:30px;height:30px;border:1px solid #fff5d5b5;border-radius:50%}
-#dazzle{position:absolute;inset:0;opacity:0;background:radial-gradient(#e5e2d5,#b8c0c2);transition:opacity 100ms linear;z-index:0}
-#dazzle.dim{background:radial-gradient(#4a5963,#222f39)}
+#dazzle{position:absolute;inset:0;opacity:0;overflow:hidden;pointer-events:none;z-index:0;
+ --flare-x:50%;--flare-y:50%;--glow:240,228,191;--mid:#c2ced1;--rim:#8299ac;
+ background:radial-gradient(ellipse farthest-corner at var(--flare-x) var(--flare-y),rgb(var(--glow)),var(--mid) 55%,var(--rim));
+ backdrop-filter:blur(var(--veil-blur,0px)) saturate(25%);transition:opacity .115s linear,backdrop-filter .13s linear}
+#dazzle.dim{--glow:85,109,122;--mid:#283946;--rim:#111d26}
+#dazzle:after{content:"";position:absolute;left:var(--flare-x);top:var(--flare-y);width:118vmax;height:118vmax;
+ transform:translate(-50%,-50%) scale(var(--veil-scale,1));transition:transform .16s linear;
+ background:radial-gradient(circle,transparent 12%,#deeef612 14%,transparent 14.8%,transparent 24%,#aeddff16 25.1%,transparent 28%),
+ radial-gradient(ellipse 36% 1.7% at center,#f5fcff2b,transparent),radial-gradient(ellipse 6% 6% at center,#ffeab933,transparent)}
+#dazzleText:after{content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:#e5eefd;transform-origin:0 50%;transform:scaleX(var(--remaining,0));transition:transform .09s linear}
 #dazzleText{position:absolute;top:36%;left:50%;transform:translateX(-50%);letter-spacing:2px;font-weight:700;color:white;background:#253444be;padding:6px 12px;font-size:12px}
 #hint{bottom:max(18%,120px)}
 .settings-panel{width:min(680px,96vw)}

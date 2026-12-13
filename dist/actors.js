@@ -189,6 +189,30 @@ export function modelFactory(T,audit){
    geo.translate(0,0,-w/2);geo.rotateY(pi/2);
    insert(geo,x,0,0,1,1,1,color);geo.dispose();
   }
+ // Cross sections give the fabric a fitted silhouette. The centre of
+ // each row can shift independently, with irregular folds at the joints.
+ function contour(rows,color,n=14,power=.82){
+  const start=pos.length/3,tint=new T.Color(color);
+  const powerOf=a=>Math.sign(a)*Math.pow(Math.abs(a),power);
+  const pt=(i,j)=>{
+   const [y,x,z,w,d,,crease=0]=rows[i],a=j*2*pi/n;
+   const bump=1+crease*(.69*sin(a*3+i*2.5)+.31*cos(5*a+i*1.14));
+   return v(x+w*.5*powerOf(cos(a))*bump,y,z+d*.5*powerOf(sin(a))*bump);
+  };
+  for(let i=0;i<rows.length;i++)for(let j=0;j<n;j++){
+   const p=pt(i,j),vertical=pt(Math.min(rows.length-1,i+1),j).sub(pt(Math.max(0,i-1),j));
+   const normal=vertical.cross(pt(i,j+1).sub(pt(i,j-1))).normalize();
+   const light=(rows[i][5]??1)*(.95+.05*cos(j*7.4+i));
+   pos.push(p.x,p.y,p.z);norm.push(normal.x,normal.y,normal.z);rgb.push(tint.r*light,tint.g*light,tint.b*light);
+   if(i){
+    const a=start+(i-1)*n+j,b=start+(i-1)*n+(j+1)%n;
+    idx.push(a,a+n,b,b,a+n,b+n);
+   }
+  }
+  const end=start+(rows.length-1)*n;
+  for(let j=1;j<n-1;j++)idx.push(start,start+j,start+j+1,end,end+j+1,end+j);
+ }
+
   function done(){
    const g=new T.BufferGeometry();
    for(const [name,array] of [['position',pos],['normal',norm],['color',rgb]])g.setAttribute(name,new T.Float32BufferAttribute(array,3));
@@ -218,7 +242,7 @@ export function modelFactory(T,audit){
    if(inset.length)parent.children.reverse();
    return mesh;
   }
-  return {box,oval,shell,link,profile,fit,done,accentLayer};
+  return {box,oval,shell,link,profile,contour,fit,done,accentLayer};
  }
  function hands(g,short,front,grip,key){
   const main=batch(g,fabric),gZ=grip;
@@ -912,15 +936,28 @@ export function modelFactory(T,audit){
  }
 
  const templates=new Map();
- function operator(ally){
+ function operator(ally,variant){
   const g=new T.Group(),body=group(g,0,.94,0),legs=[];
-  const suit=ally?0x3e5366:0xb79265,trim=ally?0x607287:0x856c4e,pants=ally?0x344657:0x645943,vest=ally?0x293845:0x594d37,band=ally?0x5997bf:0x993b29;
-  const {link,oval,box,done}=batch(body);
-  oval(0,.162,0,.56,.717,.372,suit);
-  oval(0,-.056,.018,.49,.329,.35,pants);
-  link([0,.012,0],[0,.476,-.032],.511,.392,vest);
-  box(0,.26,-.181,.41,.407,.116,vest);
-  box(0,.265,.176,.392,.412,.12,vest);
+  const suit=(ally?[0x435d73,0x546774,0x35495c]:[0xb09269,0xc4a57c,0x99815e])[variant];
+  const trim=ally?0x687e8f:0x937855,pants=ally?0x344657:0x655842,vest=ally?0x293845:0x554a38;
+  const band=ally?0x53c8ed:0xbf4a30;
+  const {link,oval,box,contour,shell,done}=batch(body);
+  contour([[-.17,0,.017,.337,.228,.76],[-.106,0,.014,.441,.323],[-.02,0,.004,.428,.325],
+   [.076,0,0,.412,.287,.89],[.159,0,-.009,.435,.314,1,.042],
+   [.292,0,-.021,.499,.33],[.405,0,-.037,.531,.342],[.464,0,-.051,.472,.299],
+   [.499,0,-.053,.312,.247]],suit);
+  contour([[.052,0,-.007,.433,.363,.73],[.164,0,-.011,.461,.392],[.34,0,-.019,.491,.393],
+   [.398,0,-.029,.458,.377],[.463,0,-.041,.373,.311]],vest,14,.62);
+  shell(0,.26,-.183,.378,.386,.092,.04,vest,[-.092,0,0]);
+  shell(0,.26,.157,.36,.391,.089,.041,vest,[-.08,0,0]);
+  for(const k of [-1,1]){
+   link([k*.185,.13,-.232],[k*.154,.41,-.246],.018,.017,trim);
+   shell(k*.199,.019,-.121,.081,.114,.137,.013,vest);
+   box(k*.199,.038,-.194,.081,.037,.022,trim);
+   for(let j=0;j<3;j++)box(k*.082,.294+.027*j,-.245,.146,.013,.014,trim);
+  }
+  if(variant===1)shell(-.118,.347,-.255,.063,.148,.044,.009,carbon,[0,0,-.2]);
+  if(variant===2)shell(.107,.298,-.268,.105,.062,.026,.012,band);
   for(const k of [-1,1]){
    link([k*.164,.469,-.163],[k*.15,.448,.138],.108,.124,carbon);
    link([k*.169,.475,-.179],[k*.172,.487,.165],.093,.102,trim);
@@ -936,63 +973,126 @@ export function modelFactory(T,audit){
   }
   box(0,.397,-.247,.21,.072,.011,band);
   box(0,.385,.239,.31,.071,.014,band);
-  box(0,.196,.257,.296,.207,.118,vest);
+  shell(0,.196,.245,.296,.23,.14,.029,vest);
   for(let j=0;j<4;j++)box(0,.126+j*.042,.321,.275,.023,.014,trim);
-  link([0,-.014,0],[0,.084,0],.539,.43,carbon);
+  link([0,-.014,0],[0,.084,0],.475,.374,carbon);
+  shell(0,.04,-.199,.088,.055,.031,.009,steel);
   for(let i=-2;i<=2;i++)box(.096*i,.033,.207,.081,.095,.047,vest);
-  // Balaclava, eye protection, communications headset and helmet.
-  link([0,.421,-.046],[0,.651,-.097],.219,.216,black);
-  oval(0,.695,-.086,.298,.403,.335,0x323739);
-  oval(0,.641,-.174,.229,.203,.229,0x282828);
-  oval(0,.793,-.073,.355,.256,.388,ally?0x384451:0x827054);
-  link([0,.744,-.078],[0,.781,-.078],.36,.399,carbon);
-  box(0,.794,-.265,.087,.075,.039,steel);
+  // Head and collar are separate so a turn can lead the shoulders.
+  link([0,.419,-.046],[0,.631,-.076],.198,.199,black);
+  contour([[.422,0,-.052,.282,.261,.66],[.469,0,-.049,.34,.29,1,.06],
+   [.501,0,-.061,.287,.257,.78,.06],[.53,0,-.073,.298,.245,1,.07],
+   [.565,0,-.078,.233,.207,.93,.06]],trim);
+  const head=group(body,0,.548,-.077);head.name='Head';
+  const h=batch(head),lid=ally?0x425a71:0x897352;
+  const lens=ally?0x2a7d9f:0xab581b,shine=ally?0xbaf7ff:0xffda84;
+  h.contour([[-.027,0,.009,.182,.184,.67],[.012,0,-.026,.206,.252],
+   [.037,0,-.041,.193,.297,1,.03],[.086,0,-.017,.238,.305,1,.02],
+   [.145,0,0,.256,.303],[.229,0,.005,.267,.276],[.286,0,.014,.158,.238]],0x282c35,16);
+  h.contour([[.008,0,-.135,.094,.098],[.046,0,-.124,.186,.158,1,.035],
+   [.081,0,-.118,.205,.158,1,.03],[.116,0,-.146,.171,.136],[.151,0,-.159,.075,.092]],0x343e46,10);
+  for(let i=0;i<4;i++)h.link([-.039,.052+i*.013,-.203],[.039,.052+i*.013,-.203],.006,.008,black);
+  h.contour([[.181,0,.012,.306,.352,.64],[.213,0,.012,.337,.39],
+   [.265,0,.011,.329,.37],[.32,0,.009,.267,.309],[.352,0,.012,.17,.214],
+   [.361,0,.013,.075,.122]],lid,16);
+  h.contour([[.188,0,.012,.325,.382],[.207,0,.012,.351,.401],
+   [.22,0,.012,.343,.392]],carbon,16);
+  h.shell(0,.211,-.171,.246,.018,.098,.007,carbon,[-.12,0,0]);
+  h.shell(0,.249,-.18,.077,.052,.026,.009,steel);
+  h.box(0,.247,-.195,.052,.018,.006,band);
+  h.shell(0,.16,-.159,.226,.074,.082,.02,black);
   for(const k of [-1,1]){
-   oval(k*.147,.668,-.075,.072,.165,.124,carbon);
-   link([k*.151,.674,-.096],[k*.154,.826,-.091],.037,.047,steel);
-   oval(k*.069,.705,-.236,.151,.089,.084,0x10161b,[0,-k*.251,0]);
-   link([k*.029,.725,-.273],[k*.092,.725,-.261],.009,.009,0x829293);
+   const angle=[-.13,-k*.28,-k*.095];
+   h.shell(k*.064,.155,-.167,.119,.087,.072,.022,0x11171e,angle);
+   h.shell(k*.064,.156,-.183,.101,.062,.053,.017,lens,angle);
+   h.shell(k*.064,.145,-.189,.096,.033,.045,.009,ally?0x193d50:0x4c291c,angle);
+   h.link([k*.029,.173,-.22],[k*.093,.167,-.201],.006,.005,shine);
+   h.link([k*.038,.163,-.219],[k*.06,.16,-.212],.003,.004,shine);
+   h.link([k*.111,.158,-.143],[k*.154,.161,.094],.035,.026,black);
+   h.oval(k*.139,.126,.014,.08,.146,.121,black);
+   h.oval(k*.16,.127,.013,.055,.114,.094,steel);
+   h.box(k*.183,.131,.012,.009,.044,.053,trim);
+   h.link([k*.166,.159,.026],[k*.16,.245,-.012],.023,.027,carbon);
+   h.link([k*.137,.262,-.119],[k*.155,.262,.068],.021,.019,steel);
+   h.link([k*.083,.311,-.12],[k*.089,.347,-.004],.009,.013,trim);
+   h.link([k*.089,.347,-.004],[k*.082,.311,.135],.009,.013,trim);
+   h.link([k*.106,.034,-.077],[k*.142,.104,-.025],.021,.019,black);
+   h.link([k*.101,.22,.165],[k*.045,.22,.2],.017,.011,band);
+   if(variant===1)h.shell(k*.121,.287,-.036,.046,.042,.105,.01,trim,[0,0,k*.58]);
   }
-  link([.149,.613,-.106],[.084,.603,-.302],.012,.014,black);
-  oval(.07,.606,-.299,.062,.026,.022,black);
-  for(let k of [-1,1]){
-   const shoulder=[k*.246,.416,-.02],elbow=k>0?[.362,.163,-.187]:[-.252,.121,-.305],wrist=k>0?[.111,.303,-.321]:[.041,.292,-.53];
-   link(shoulder,elbow,.209,.201,suit,true);oval(...shoulder,.186,.164,.174,suit);
-   oval(...elbow,.155,.16,.162,vest);link(elbow,wrist,.141,.146,trim);
-   const mark=shoulder.map((s,i)=>s*.56+elbow[i]*.44);
-   link(mark,mark.map((s,i)=>s+(elbow[i]-shoulder[i])*.16),.213,.203,band);
-   oval(...wrist,.138,.144,.158,carbon);
+  if(variant===2)h.shell(0,.278,.18,.129,.071,.058,.015,carbon,[.24,0,0]);
+  h.link([.158,.082,-.02],[.133,.043,-.168],.009,.013,steel);
+  h.link([.135,.043,-.164],[.071,.051,-.217],.01,.01,steel);
+  h.oval(.061,.052,-.216,.047,.027,.027,black);
+  h.done();
+  // Fitted sleeves, panel seams and padded joints.
+  for(const k of [-1,1]){
+   const shoulder=[k*.242,.416,-.02],elbow=k>0?[.352,.166,-.169]:[-.256,.137,-.259],wrist=k>0?[.111,.306,-.343]:[.043,.315,-.546];
+   const along=(a,b,t)=>a.map((x,i)=>x+(b[i]-x)*t);
+   const bandAt=(a,b,t,u,w,c)=>link(along(a,b,t),along(a,b,u),w,w*.99,c);
+   oval(...shoulder,.194,.19,.19,suit);
+   link(shoulder,elbow,.188,.193,suit);
+   link(shoulder,along(shoulder,elbow,.71),.211,.21,suit,true);
+   bandAt(shoulder,elbow,.24,.413,.203,band);
+   for(const i of [.224,.414])bandAt(shoulder,elbow,i,i+.016,.206,trim);
+   for(let i=0;i<3;i++)bandAt(shoulder,elbow,.57+i*.124,.623+i*.124,.199-.004*i,trim);
+   oval(...elbow,.187,.17,.176,suit);
+   oval(elbow[0]+k*.046,elbow[1]-.037,elbow[2]+.034,.14,.135,.13,carbon);
+   link(elbow,wrist,.143,.147,trim);
+   link(elbow,along(elbow,wrist,.815),.175,.17,suit,true);
+   for(let j=0;j<3;j++)bandAt(elbow,wrist,.33+j*.131,.383+j*.135,.169-j*.006,trim);
+   bandAt(elbow,wrist,.71,.89,.149,carbon);
+   bandAt(elbow,wrist,.76,.805,.153,steel);
+   oval(...wrist,.134,.14,.142,carbon);
+   for(let j=0;j<4;j++)oval(wrist[0]+.026*k,wrist[1]+.023,wrist[2]-.069+.026*j,.093,.095,.033,0x353938);
   }
 
   done();
-  for(let k of [-1,1]){
-   const hip=group(g,.131*k,.877,0),knee=group(hip,0,-.427,-.021);
+  for(const k of [-1,1]){
+   const hip=group(g,.114*k,.877,0),knee=group(hip,.037*k,-.423,-.031);
    const a=batch(hip);
-   a.link([0,.04,0],[k*.036,-.395,-.03],.203,.218,pants);
-   a.oval(k*.011,-.16,-.013,.242,.506,.259,pants);
-   a.box(k*.112,-.208,-.008,.094,.185,.154,vest);
-   a.box(k*.121,-.171,-.008,.093,.061,.164,trim);
-   a.link([k*.034,-.337,-.021],[k*.035,-.39,-.025],.204,.225,carbon);
+   a.contour([[-.427,.037*k,-.033,.158,.184,.78],[-.36,.032*k,-.024,.189,.218,.86,.058],
+    [-.324,.034*k,-.035,.203,.234,1,.07],[-.27,.027*k,-.018,.191,.223,.81,.078],
+    [-.228,.026*k,-.02,.218,.24,1,.07],[-.172,.02*k,-.012,.221,.239,.97,.043],
+    [-.1,.011*k,-.014,.239,.271,1,.032],[-.016,0,.003,.237,.29,.91],[.06,0,.01,.205,.261,.75]],pants);
+   a.link([k*.033,-.339,-.03],[k*.034,-.377,-.027],.212,.229,carbon);
+   a.shell(k*.121,-.19,-.012,.081,.155,.153,.017,vest,[.09,0,k*.075]);
+   a.shell(k*.143,-.148,-.012,.067,.063,.16,.012,trim,[.09,0,k*.075]);
+   a.box(k*.179,-.17,-.011,.007,.067,.031,carbon);
+   a.link([.081*k,-.055,-.13],[.095*k,-.303,-.11],.009,.011,trim);
    a.done();
    const b=batch(knee);
-   b.oval(k*.034,.009,-.011,.201,.235,.234,pants);
-   b.oval(k*.034,.016,-.095,.153,.211,.095,carbon);
-   b.link([k*.036,0,0],[k*.041,-.32,.035],.179,.175,pants);
-   for(let i=0;i<3;i++)b.oval(k*.038,-.134-i*.052,.023,.186,.088,.191,pants);
-   b.link([k*.043,-.213,.033],[k*.046,-.392,.024],.157,.164,carbon);
-   b.oval(k*.046,-.373,-.024,.179,.159,.301,0x303033);
-   b.box(k*.045,-.424,-.023,.164,.042,.279,black);
-   for(let j=0;j<4;j++)b.box(k*.045,-.281-j*.019,-.061,.092,.008,.016,steel);
-   b.done();legs.push({hip,knee});
+   b.contour([[-.311,.018*k,.042,.136,.15,.75],[-.248,.019*k,.046,.147,.168,1,.04],
+    [-.218,.018*k,.03,.182,.17,1,.09],[-.188,.016*k,.045,.148,.17,.75,.06],
+    [-.148,.014*k,.041,.174,.195,.98,.055],[-.101,.008*k,.035,.18,.19,1,.047],
+    [-.03,0,.007,.19,.19],[.04,0,0,.183,.198],[.085,0,0,.168,.159]],pants);
+   b.link([0,-.049,.007],[0,-.086,.022],.188,.211,carbon);
+   b.shell(0,.001,-.09,.154,.191,.077,.036,carbon);
+   b.shell(0,.001,-.123,.134,.151,.033,.03,steel);
+   for(let j=-1;j<=1;j++)b.box(0,.03*j,-.142,.084,.009,.009,carbon);
+   const shoe=group(knee,.018*k,-.355,.043);shoe.name='Boot';
+   b.done();
+   const boot=batch(shoe);
+   boot.contour([[-.067,0,-.047,.154,.278],[0,0,-.029,.155,.226],[.052,0,.002,.146,.168],[.128,0,.004,.156,.171]],carbon,12,.65);
+   boot.shell(0,-.074,-.062,.164,.041,.286,.014,black);
+   boot.oval(0,-.035,-.116,.163,.105,.21,0x333234);
+   for(let j=0;j<5;j++){
+    boot.box(0,.091-.023*j,-.084-.008*j,.082,.007,.014,steel,[.33,0,.15*(j%2?1:-1)]);
+    boot.box(0,-.091,-.177+j*.056,.163,.015,.027,carbon);
+   }
+   boot.link([0,.107,.004],[0,.135,.004],.161,.177,trim);
+   boot.done();legs.push({hip,knee});
   }
+
   const contact=new T.Mesh(new T.PlaneGeometry(1.26,.93),shadow);
   contact.rotation.x=-pi/2;contact.position.y=.014;g.add(contact);
   const marker=new T.Mesh(new T.OctahedronGeometry(.084),friendMark);marker.position.y=2.114;g.add(marker);
   return g;
  }
  function bot(id,ally,hitMeshes){
-  if(!templates.has(ally))templates.set(ally,operator(ally));
-  const g=templates.get(ally).clone(),[body,left,right,contact,marker]=g.children;marker.visible=ally;
+  const variant=id%3,style=Number(ally)*3+variant;
+  if(!templates.has(style))templates.set(style,operator(ally,variant));
+  const g=templates.get(style).clone(),[body,left,right,contact,marker]=g.children;marker.visible=ally;
   const proxy=(parent,geo,x,y,z,w,h,d,head=false)=>{
    const m=new T.Mesh(geo,dummy);m.scale.set(w,h,d);m.position.set(x,y,z);
    m.userData={actor:id,head};parent.add(m);hitMeshes.push(m);
@@ -1006,6 +1106,7 @@ export function modelFactory(T,audit){
   }
   const prop=new T.Mesh(silhouette('ar'),crowd);body.add(prop);
   prop.receiveShadow=true;
+  const head=body.getObjectByName('Head'),feet=[left,right].map(l=>l.getObjectByName('Boot'));
   let phase=id*.76,speed=0,outfit;
   function tick(a,dt,t){
    g.visible=a.alive;if(!a.alive)return;
@@ -1017,13 +1118,23 @@ export function modelFactory(T,audit){
    g.position.set(a.x,a.y||0,a.z);
    const gap=a.yaw-g.rotation.y;
    g.rotation.y+=Math.atan2(Math.sin(gap),Math.cos(gap))*(1-Math.exp(-dt*21));
-   body.position.y=.935+.024*Math.abs(Math.sin(phase))*speed+Math.sin(t*2.3+id)*.004;
-   body.rotation.x=-.075*speed+(a.cast?.released?.19:a.cast?-.14:0);
-   body.rotation.z=.038*speed*Math.sin(phase);
+   const gait=sin(phase),breathe=sin(t*2.3+id);
+   const lead=T.MathUtils.clamp(Math.atan2(sin(gap),cos(gap)),-.39,.39);
+   body.position.y=.929+(.036*Math.abs(gait)-.014)*speed+.005*breathe;
+   body.position.x=.014*speed*cos(phase);
+   body.rotation.x=-.047-.114*speed+(a.cast?.released?.19:a.cast?-.14:0);
+   body.rotation.z=.049*speed*cos(phase);
+   body.rotation.y=.104*gait*speed+.24*lead;
+   head.rotation.set(.058+.095*speed+.013*breathe,.67*lead-.081*gait*speed+.038*sin(t*1.7+id),-.62*body.rotation.z);
    for(let j=0;j<2;j++){
-    const leg=j?right:left,p=phase+j*pi;
-    leg.rotation.x=.052+speed*Math.sin(p)*.451;
-    leg.children[0].rotation.x=-.1-speed*Math.max(0,Math.cos(p))*.51;
+    const leg=j?right:left,p=phase+j*pi,shin=leg.children[0],swing=Math.max(0,cos(p));
+    leg.rotation.x=.115+(j?-.099:.099)*(1-speed)+speed*(.47*sin(p)+.19*swing);
+    leg.rotation.z=(j?1:-1)*(.059-.039*speed);
+    shin.rotation.x=-.218-speed*swing*.69;
+    feet[j].rotation.x=-.85*(leg.rotation.x+shin.rotation.x)-.32*speed*swing;
+    // Anchor the sole of the weight-bearing leg to the ground.
+    const reach=.423*cos(leg.rotation.x)+.355*cos(leg.rotation.x+shin.rotation.x);
+    leg.position.y=.097+reach+.104*speed*swing;
    }
    marker.rotation.y=t*2.4;
   }
@@ -1247,6 +1358,10 @@ export function modelFactory(T,audit){
    }
    draw=Math.max(draw,lowering);
    const state=animate(root,art,key,t,draw,inspect,bob,swayX,swayY,match.time-p.swungAt,opts);
+   if(key==='veil')for(const part of art.children[0].children){
+    part.morphTargetInfluences[0]=sin(state.wing);
+    part.morphTargetInfluences[1]=1-cos(state.wing);
+   }
    // Stagger the finger pads, letting them settle a little after the wrist.
    const open=state.flex,press=state.turn+.62*draw,look=state.accent;
    const lift=sin(t*3.42)*.009;
@@ -1259,7 +1374,7 @@ export function modelFactory(T,audit){
     tip.rotation.x=relax*(1.52-.041*j)-.05*press+.065*look*sin(t*4-j*.75);
    }
    thumb.rotation.set(-.42*open,.22*open+.057*look,.51*open+.05*press+lift);
-   hand.rotation.set(.34*open,-.038*look,.03*look);
+   hand.rotation.set(.34*open,-.038*look-.27*state.orbit,.03*look+.23*state.orbit);
    sleeve(.32-.09*open,-.47,-.055);
    ribbon.update(key,root,art,t,state.trail);
    return true;

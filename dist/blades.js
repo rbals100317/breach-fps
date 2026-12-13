@@ -18,7 +18,8 @@ export function bladeArt(T,key,audit){
   bounds.g=g;bounds.mat=new T.Matrix4();
   shapes.push(bounds);
  }
- const buffers=Array.from({length:3},()=>({positions:[],normals:[],colors:[]}));
+ let wingSign=0;
+ const buffers=Array.from({length:3},()=>({positions:[],normals:[],colors:[],wings:[]}));
  const v=new T.Vector3(),normal=new T.Vector3();
  const black=0x101820,dark=0x25303d,iron=0x536173,satin=0xb1c2d4,snow=0xe4f2ff;
  function add(geo,col,layer=0){
@@ -28,6 +29,7 @@ export function bladeArt(T,key,audit){
    const idx=geo.index?geo.index.getX(j):j;
    v.fromBufferAttribute(position,idx);
    normal.fromBufferAttribute(n,idx);
+   if(wingSign)buf.wings.push([buf.positions.length,wingSign]);
    buf.positions.push(v.x*.001,v.y*.001,v.z*.001);
    buf.normals.push(normal.x,normal.y,normal.z);
    buf.colors.push(color.r,color.g,color.b);
@@ -160,6 +162,7 @@ export function bladeArt(T,key,audit){
    [[0,0],[.057,.29],[.38,1],[.50,1],[.62,1],[.943,.3],[1,0]]);
   pair([92,0,109,-2.8,186,0,109,2.8],6.07,accent,.12,2);
   for(const s of [1,-1]){
+   wingSign=s;
    const mirror=xy=>xy.map((p,i)=>i%2?p*s:p);
    plate(mirror([-98,6,49,3,63,1,84,1,94,9,89,25,74,31,55,23,-67,27,-95,25,-103,17]),18,s>0?0x7045a4:0x325099,1.55);
    plate(mirror([-95,9,51,6,60,13,53,20,-87,22,-99,16]),20,black,1.15);
@@ -176,9 +179,23 @@ export function bladeArt(T,key,audit){
    pair(mirror([82,24,97,14,109,12,99,19]),8.3,accent,.2,2);
   }
  }else throw Error('Unknown gallery model');
- for(const [index,{positions,normals,colors}] of buffers.entries()){
+ for(const [index,{positions,normals,colors,wings}] of buffers.entries()){
   const g=new T.BufferGeometry();
   for(const [name,values] of [['position',positions],['normal',normals],['color',colors]])g.setAttribute(name,new T.Float32BufferAttribute(values,3));
+  // Two relative blend shapes form a rigid 2D rotation: sin(a) and
+  // 1-cos(a). Only the decorative IRIS panels participate in this effect.
+  if(wings.length){
+   g.morphTargetsRelative=true;
+   for(const [attr,values] of [['position',positions],['normal',normals]]){
+    const tangent=new Float32Array(values.length),radial=new Float32Array(values.length);
+    for(const [i,sign] of wings){
+     const x=values[i]-(attr==='position'?.075:0),y=values[i+1]-(attr==='position'?sign*.013:0);
+     tangent[i]=sign*y;tangent[i+1]=-sign*x;
+     radial[i]=-x;radial[i+1]=-y;
+    }
+    g.morphAttributes[attr]=[tangent,radial].map(a=>new T.BufferAttribute(a,3));
+   }
+  }
   g.computeBoundingSphere();
   const mat=index===2?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshStandardMaterial({
    vertexColors:true,roughness:index?.29:.58,metalness:index?.45:.25

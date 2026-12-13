@@ -17,7 +17,7 @@ export async function reviewMotion(page,snap){
   await page.click('#armDraw');assert.equal(await clip(),'draw');
   await seek(570,'arrive-'+key);
   await page.keyboard.press('f');assert.equal(await clip(),'inspect');
-  for(const t of key==='veil'?[164,394,436,472,518,552,611,660,798]:[225,443,609,751]){
+  for(const t of key==='veil'?[164,394,436,472,480,518,552,561,611,660,798]:key==='arc'?[225,412,443,506,566,609,751]:[225,443,609,751]){
    await seek(t,'focus-'+key+'-'+t);
   }
   await page.click('#armAction');assert.equal(await clip(),'swing');
