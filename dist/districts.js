@@ -8,8 +8,8 @@ export function districts({T,root,level,put,block,beam,badge,glow,faces,random,p
  function shopWindow(face,u,v,w,h,tint,lit=false,trim=dark){
   const {part}=face;
   part(u,v,.048,w+.13,h+.13,.12,trim);
-  part(u,v,.115,w,h,.034,tint,lit?'unlit':'metal');
-  part(u,v+h*.24,.138,w-.021,h*.45,.021,lit?0xf4bd7e:0x526c7a,lit?'unlit':'metal');
+  part(u,v,.115,w,h,.034,tint,lit?'window':'glass');
+  part(u,v+h*.24,.138,w-.021,h*.45,.021,lit?0xf4bd7e:0x526c7a,lit?'window':'glass');
   part(u,v+.04,.161,w,.054,.047,trim,'fine');
   const n=Math.ceil(w/1.18);
   for(let i=1;i<n;i++)part(u+w*(i/n-.5),v,.16,.061,h,.055,trim,'fine');
@@ -177,7 +177,7 @@ export function districts({T,root,level,put,block,beam,badge,glow,faces,random,p
    for(const i of [-1,1]){
     const t=i*len*.249,u=s*(gap*.5-.086);
     item(u,2.024,t,.109,1.44,2.01,coast?0x684931:dark);
-    badge(...pos(u-s*.075,2.024,t),1.893,1.31,a-s*pi/2,alpine?(i>0?'2480':'SLOPES'):market?(i>0?'茶房':'夜市'):coast?'SOLARA':i>0?'ATLAS':'PIER 04',i>0?'#295165':'#9d4735','#fff0cc','poster');
+    badge(...pos(u-s*.075,2.024,t),1.893,1.31,a-s*pi/2,alpine?(i>0?'2480':'SLOPES'):market?(i>0?'茶房':'夜市'):coast?'SOLARA':i>0?'ATLAS':'PIER 04',i>0?'#295165':'#9d4735','#fff0cc','travel');
    }
   }
   for(let k=0;k<5;k++){
@@ -205,7 +205,7 @@ export function districts({T,root,level,put,block,beam,badge,glow,faces,random,p
  function lodge(b,id){
   const {x,z,w,h,d}=b,W=Math.min(w,d);
   const plank=pick([0x71402a,0x94593b,0x695043,0xa06642]),accent=id%3?red:0x2b5758;
-  block(x,h/2,z,w,h,d,plank);
+  block(x,h/2,z,w,h,d,plank,'timber');
   block(x,1.51,z,w+.055,3.02,d+.055,0xb4aca1,'plaster');
   block(x,.392,z,w+.129,.82,d+.129,0x575d5e,'stone');
   block(x,3.04,z,w+.23,.128,d+.23,accent);
@@ -237,7 +237,7 @@ export function districts({T,root,level,put,block,beam,badge,glow,faces,random,p
     if(u===0&&j%2===0){
      part(t,1.335,.091,1.77,2.67,.161,black);
      part(t,1.277,.185,1.55,2.554,.071,accent);
-     part(t,1.827,.233,1.253,.964,.05,0x273742);
+     part(t,1.827,.233,1.253,.964,.05,0x273742,'glass');
      part(t,1.844,.265,.06,1,.034,steel);
      part(t-.45,1.019,.26,.31,.086,.107,0xc5c5ad);
      part(t,2.99,.406,2.373,.147,1.22,dark,'metal',.18);
@@ -265,7 +265,11 @@ export function districts({T,root,level,put,block,beam,badge,glow,faces,random,p
  }
  function cabin(b,n){
   const {x,z,w,d,h}=b,paint=n===1?0xd8a344:0xc33923;
-  block(x,h/2,z,w-.185,h-.15,d-.185,paint);
+  put('bevel',x,h/2,z,w-.129,h-.08,d-.129,paint,'paint');
+  block(x,.085,z,w-.15,.17,d-.154,black);
+  for(const s of [-1,1])for(const k of [-1,1]){
+   put('rod',x+s*(w/2-.26),.113,z+k*(d/2-.26),.27,.226,.27,steel);
+  }
   block(x,h*.62,z,w,h*.497,d,black);
   block(x,.242,z,w-.014,.24,d-.015,black);
   block(x,h-.212,z,w+.044,.21,d+.048,paint);
@@ -276,12 +280,25 @@ export function districts({T,root,level,put,block,beam,badge,glow,faces,random,p
    const N=L>3.8?4:3;
    for(let i=0;i<N;i++){
     const u=((i+.5)/N-.5)*L;
-    part(u,h*.62,.013,L/N-.142,.924,.043,0x263d48);
-    part(u,h*.712,.045,L/N-.143,.432,.037,0x466170);
+    part(u,h*.62,.013,L/N-.142,.924,.043,0x263d48,'glass');
+    part(u,h*.712,.045,L/N-.143,.432,.037,0x466170,'glass');
     part(u,h*.61,.077,L/N-.141,.041,.021,0x617782);
    }
    for(let d of [-1,1])part(d*(L/2-.109),h/2,.066,.134,h-.065,.138,dark);
-   text(0,.567,-.025,1.37,.326,'NORD    '+(n+7),'transparent','#f7eae1','paint');
+   part(0,.779,-.029,L-.08,.019,.096,steel);
+   if(f.j%2){
+    for(const s of [-1,1]){
+     part(s*.645,1.277,.105,.041,2.004,.071,steel);
+     part(s*.609,1.034,.15,.078,.265,.059,dark);
+    }
+    part(0,1.47,.101,.035,1.487,.065,dark);
+    part(0,.234,.092,1.476,.068,.124,steel);
+   }
+   for(const s of [-1,1]){
+    part(s*(L/2-.28),.531,-.016,.107,.157,.113,black);
+    part(s*(L/2-.28),.531,.054,.087,.134,.015,0xe0b356);
+   }
+   text(0,.567,-.062,1.37,.326,'NORD    '+(n+7),'transparent','#f7eae1','paint');
   });
   block(x,h+.137,z,1.25,.246,1.45,steel);
   block(x,h+.31,z,1.38,.112,1.508,winter);
@@ -296,10 +313,15 @@ export function districts({T,root,level,put,block,beam,badge,glow,faces,random,p
    const n=Math.max(2,Math.round(L/1.33));
    for(let l=0;l<n;l++){
     const u=((l+.5)/n-.5)*L;
-    part(u,h*.48,.049,L/n-.05,h-.21,.094,accent);
+    part(u,h*.48,.049,L/n-.05,h-.21,.094,accent,'paint');
     part(u,h*.48,.106,L/n-.18,h-.405,.031,0x6e797d);
     for(let k=-3;k<=3;k++)part(u,h*.48+k*.119,.13,L/n-.283,.033,.029,0x323b40,'fine');
-    if(l===0)text(u,h*.53,.17,.669,.364,'NORD','#ddd8ca','#2b3b42','poster');
+    for(const s of [-1,1]){
+     part(u+s*(L/n*.5-.143),h-.302,.129,.037,.037,.027,0xb4b7ab,'fine');
+     part(u+s*(L/n*.5-.143),.241,.129,.039,.039,.029,dark,'fine');
+    }
+    if(l===0)part(u,h*.53,.144,.701,.391,.034,0x34383b);
+    if(l===0)text(u,h*.53,.163,.669,.364,'NORD','#ddd8ca','#2b3b42','poster');
    }
    for(let s of [-1,1])part(s*(L/2-.08),h*.5,.02,.137,h-.2,.187,dark);
   });
