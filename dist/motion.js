@@ -71,7 +71,7 @@ const closeClips={
   inspect:poseLoop([.124,-.107,.064,.055,-.36,-.69,.58],[.229,-.105,.074,.021,.52,-.93,.38],
    [.31,-.117,.027,-.032,.09,-.65,.71],[.392,-.119,.068,-.022,-.13,-.74,.71],
    [.532,-.093,-.05,-.002,-.66,-.7,.85],[.668,-.119,.068,-.022,-.13,-.74,.71],
-   [.724,-.1,.032,.008,-.36,-.61,.87],[.837,-.117,.077,.044,.16,-.86,.59],[.95,.012,-.01,-.005,-.105,.09,-.125]),
+   [.724,-.1,.032,.008,-.36,-.61,.87],[.837,-.117,.077,.044,.16,-.86,.59],[.95,.009,.002,-.016,-.089,.063,-.09]),
   hits:[
    poseLoop([.086,-.008,-.035,.013,.15,.18,.24],[.252,-.212,-.05,-.074,.5,-.51,1.04],
     [.445,-.146,.081,-.081,-.25,-.45,.58],[.615,.014,.049,-.053,-.3,.11,-.21],[.835,-.014,-.013,.014,.12,-.075,.149]),
@@ -115,7 +115,7 @@ export function createCloseMotion(T){
    const fade=motionRamp(u,0,.125)*(1-motionRamp(u,.875,1))*f;
    const lift=4*u*(1-u);
    center.set(.074,0,0).applyQuaternion(root.quaternion).add(root.position);
-   goal.set(-.01+.023*sin(2*PI*u),-.051+.109*lift,-.46-.067*lift);
+   goal.set(-.01+.023*sin(2*PI*u),-.051+.107*lift,-.46-.092*lift);
    center.lerp(goal,fade);
    spinQ.setFromEuler(euler.set(.38*sin(u*PI*2),.37*sin(u*PI),PI-.03+4*PI*motionRamp(u),'ZXY'));
    spinQ.slerp(root.quaternion,1-fade);
@@ -248,4 +248,18 @@ export function placeGun(model,frame){
  const turn=hump(refill,.025,.205,.42)-hump(refill,.445,.675,.91);
  poseHands(weightShift,offscreen,loosen,turn,f*i[4],settle+walk*.27+f*.27);
 
+}
+
+// The gallery has a much wider aspect ratio than the match. Frame the arc
+// of each whole clip, not just the first pose. Keep the camera steady.
+export function frameMonitor(camera,key,action,aspect){
+ const close=!!BLADES[key],focus=action==='inspect',crescent=key==='arc';
+ const elevated=key==='veil'&&focus;
+ const fov=!close?55:elevated?56:focus?42:crescent?50:46;
+ const y=!close?-.049:elevated?-.01:focus?(crescent?-.045:-.074):crescent?-.083:-.102;
+ camera.aspect=aspect;
+ camera.fov=Math.max(fov,2*Math.atan((close?.76:.86)/aspect)*180/Math.PI);
+ camera.position.set(close?.043:.034,y,.029);
+ camera.updateProjectionMatrix();
+ camera.updateMatrixWorld();
 }

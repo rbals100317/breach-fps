@@ -275,12 +275,19 @@ export function modelFactory(T,audit){
    center.x=key==='forge'?-.101:-.059;
    center.y-=.014;
   }else center.set(-.075,-.145,grip-.01);
+  const travel=v(0,0,0),cameraSpace=new T.Quaternion();
   function pose(weight,slide,relax,turn,check,energy){
    right();palm.position.lerpVectors(home,center,weight);
-   palm.position.x-=.092*slide+relax*.041;
-   palm.position.y-=.398*slide+relax*.045;
-   palm.position.z+=.096*slide;
-   if(channel)channel.position.set(-.092*slide,-.398*slide,.096*slide);
+   travel.set(-.092*slide,-.398*slide,.096*slide);
+   if(key==='crown'){
+    // The pronounced roll on this clip would otherwise cross the near plane.
+    travel.set(-.145*slide,-.192*slide-.018*turn,-.038*slide)
+     .applyQuaternion(cameraSpace.copy(g.quaternion).invert());
+   }
+   palm.position.add(travel);
+   palm.position.x-=relax*.041;
+   palm.position.y-=relax*.045;
+   if(channel)channel.position.copy(travel);
    palm.rotation.set(.17*turn-.24*slide+.045*check,.31*turn+.27*slide-.14*check,
     (short?.21:0)+.17*weight+.26*relax-.15*check);
    fingers.rotation.z=-.46*relax+.035*energy;
@@ -1247,12 +1254,12 @@ export function modelFactory(T,audit){
     const {finger,tip}=fingers[j];
     const relax=motionRamp(open,.018*j,.72+.08*j);
     const rest=key==='arc'?-.022*j:key==='edge'?.01*j:-.014*j;
-    finger.rotation.set(rest+relax*(.71+.08*j)-.056*press+lift+.06*look*sin(t*5-j),0,
-      (.035+.157*relax)*(j-1.5));
-    tip.rotation.x=relax*(1.28-.045*j)-.05*press+.065*look*sin(t*4-j*.75);
+    finger.rotation.set(rest+relax*(.825+.036*j)-.056*press+lift+.06*look*sin(t*5-j),0,
+      (.166*relax-.035)*(1.5-j));
+    tip.rotation.x=relax*(1.52-.041*j)-.05*press+.065*look*sin(t*4-j*.75);
    }
-   thumb.rotation.set(-.27*open,.28*open+.057*look,-.71*open+.05*press+lift);
-   hand.rotation.set(.061*open,-.038*look,.03*look);
+   thumb.rotation.set(-.42*open,.22*open+.057*look,.51*open+.05*press+lift);
+   hand.rotation.set(.34*open,-.038*look,.03*look);
    sleeve(.32-.09*open,-.47,-.055);
    ribbon.update(key,root,art,t,state.trail);
    return true;

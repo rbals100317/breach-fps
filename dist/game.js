@@ -165,7 +165,11 @@ function monitor(now){
 }
 
 function notice(title,sub='',duration=3,labelText='FIELD REPORT',priority=1){if(match&&match.time<noticeUntil&&priority<noticePriority)return;$('noticeTitle').textContent=title;$('noticeSub').textContent=sub;$('noticeLabel').textContent=labelText;show('notification');noticeUntil=(match?.time||0)+duration;noticePriority=priority;}
-function resetInputs(){keys.clear();inspectUntil=0;inspection=0;shooting=false;mousePressed=false;ads=false;velocity.x=velocity.z=0;}
+function resetInputs(){
+ keys.clear();
+ if(!paused||!started){inspectUntil=0;inspection=0;}
+ shooting=false;mousePressed=false;ads=false;velocity.x=velocity.z=0;
+}
 function capture(){audioStart();try{const p=$('game').requestPointerLock();p?.catch(()=>{if(!match||!started)return;dragLook=true;notice('마우스를 움직여 시점을 조작하세요','이 브라우저에서는 마우스 고정이 제한됩니다.',5);});}catch{dragLook=true;}}
 function release(){if(document.pointerLockElement)document.exitPointerLock();resetInputs();}
 function startGame(){document.activeElement?.blur();matchConfig={mode,map:currentLevel.id,difficulty:$('difficulty').value,weapon:$('loadout').value,sidearm:$('sidearm').value,blade:armory.blade};match=new Match(matchConfig);showBladeSlot(match.player.blade);started=true;paused=false;stepAccumulator=0;noticeUntil=0;noticePriority=0;footstepAt=0;hitTime=0;hurtTime=0;ads=false;dragLook=false;camera.fov=settings.fov;hudAt=0;shopOpen=false;settingsOpen=false;clearBots();for(const a of match.actors)if(a.id)makeBot(a);yaw=match.player.yaw;pitch=0;stairEase=0;recoil=0;crouch=0;makeWeapon(match.player.slot);for(const id of ['menu','results','pause','shop','settings','death','scoreboard'])show(id,false);show('hud');$('feed').innerHTML='';resetInputs();capture();handleEvents();if(mode==='dm')notice(currentLevel.ko+'  ·  개인전','먼저 20킬을 달성하세요',2,'DEATHMATCH');}
@@ -611,6 +615,7 @@ function syncLayout(){
  camera.updateProjectionMatrix();viewCamera.updateProjectionMatrix();layoutDirty=false;
 }
 show('loading',false);show('menu');
+if(location.hash==='#motion')armory.showcase();
 if(location.hash==='#cpu')$('openLab').click();
 if(location.hash==='#armory'||location.hash==='#blades')$('openArmory').click();
 if(location.hash==='#blades')$('armBlades').click();

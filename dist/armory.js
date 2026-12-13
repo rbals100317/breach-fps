@@ -1,4 +1,4 @@
-import {poseDuration,placeGun} from './motion.js';
+import {poseDuration,placeGun,frameMonitor} from './motion.js';
 import {BLADES,BLADE_KEYS} from './blades.js';
 import {UTILITIES,GEAR_KEYS} from './utility.js';
 import {PRIMARY,SIDEARMS,WEAPONS,clamp} from './core.js';
@@ -123,10 +123,7 @@ export function createArmory(T,renderer,kit,$,show){
    mock.time=p.elapsed;mock.player.swungAt=p.action==='swing'?0:-5;
    closeRig.update(mock,p.elapsed,draw,inspect,0,0,0,{focus:ratio,alternate:lastSwing});
   }
-  monitor.aspect=cam.aspect;
-  monitor.fov=Math.max(55,2*Math.atan(.86/cam.aspect)*180/Math.PI);
-  monitor.position.set(.034,-.049,.029);
-  monitor.updateProjectionMatrix();
+  frameMonitor(monitor,selected,p.action,cam.aspect);
   return monitor;
  }
  $('armDraw').onclick=()=>play('draw');
@@ -251,5 +248,8 @@ export function createArmory(T,renderer,kit,$,show){
   renderer.setViewport(rect.left,innerHeight-rect.bottom,w,h);
   renderer.render(scene,preview?stage(t):cam);renderer.setViewport(0,0,innerWidth,innerHeight);
  }
- return {get active(){return active},get preview(){return preview?.action||null},get blade(){return blade},keyboard,render};
+ function showcase(){
+  open();pick('veil');play('inspect');
+ }
+ return {showcase,get active(){return active},get preview(){return preview?.action||null},get blade(){return blade},keyboard,render};
 }

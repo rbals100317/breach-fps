@@ -265,6 +265,13 @@ try{
  assert.equal(await page.evaluate(()=>window.breachDiagnostics().blade),'veil');
  assert.equal(await page.$eval('#armTitle',el=>el.textContent),'IRIS');
  await page.setViewport({width:1024,height:600});await snap('compact-blades');
+ await page.goto(base+'?qa=motion#motion');
+ await page.waitForFunction(()=>window.breachDiagnostics?.().motion.preview==='inspect');
+ await page.evaluate(()=>window.stepGame(1));await snap('motion-link');
+ await page.keyboard.press('Space');await page.evaluate(()=>window.stepGame(2));
+ assert.equal(await page.$eval('#armPause',el=>el.getAttribute('aria-label')),'재생');
+ await page.click('#armBack');
+ assert.equal(await page.evaluate(()=>window.breachDiagnostics().motion.preview),null);
  assert.equal(errors.length,0);
 
 }finally{
