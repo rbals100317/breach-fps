@@ -139,7 +139,10 @@ export function modelFactory(T,audit){
     const b=g.boundingBox,half=b.getSize(v()).multiply(obj.scale).multiplyScalar(.5),center=b.getCenter(v());
     const special=color===0x754530||color===0x552d25||color===0x905339?1:
      (color===0x98aabc||color===0xae582d||color===0x7c795a||color===0xb97a4a?2:0);
-    shells?.push(b.clone().applyMatrix4(obj.matrix));
+    if(shells){
+     // Test-only access to each transformed surface before batching.
+     shells.push(Object.assign(b.clone().applyMatrix4(obj.matrix),{g,mat:obj.matrix.clone()}));
+    }
     if(half.x*half.y*half.z>1.55e-6)parts.push(b.clone().applyMatrix4(obj.matrix));
     for(let j=0;j<a.position.count;j++){
      q.fromBufferAttribute(a.position,j).sub(center).multiply(obj.scale);
@@ -635,7 +638,7 @@ export function modelFactory(T,audit){
     shell(d*.045,-.018,-.44,.009,.018,.152,.002,carbon);
     shell(d*.05,-.044,-.214,.009,.012,.218,.002,l?0x8a9269:0x8a7650);
     box(d*.051,.044,-.27,.005,.012,.038,black);
-    for(let i=0;i<3;i++)box(d*.055,.041,-.259-i*.011,.003,.007,.005,finish);
+    for(let i=0;i<3;i++)box(d*.054,.041,-.259-i*.011,.003,.007,.005,finish);
    }
    gripTrim(-.084,-.107,.034,steel);
    if(l){
@@ -684,7 +687,7 @@ export function modelFactory(T,audit){
    }
    for(let k=0;k<8;k++){
     const angle=pi*k/4;
-    pipe(-.008+.046*sin(angle),-.185,.007,.009,copper,.046*cos(angle));
+    pipe(-.008+.046*sin(angle),-.188,.015,.009,copper,.046*cos(angle));
    }
   }else if(key==='swift'||key==='forge'){
    const swift=key==='swift',z=swift?-.117:-.096,y=swift?.067:.101;
@@ -753,7 +756,7 @@ export function modelFactory(T,audit){
     shell(d*.021,.095,-.129,.016,.012,.029,.003,gun);
     oval(d*.023,.107,-.073,.006,.006,.003,0xe8d399);
    }
-   shell(0,.112,-.089,.033,.007,.011,.002,black);
+   shell(0,.111,-.089,.047,.008,.014,.002,black);
    });
   }
 
@@ -1127,6 +1130,6 @@ export function modelFactory(T,audit){
 
  const models=new Map();
  function equip(key){if(!models.has(key))models.set(key,view(key));return models.get(key);}
- return {bot,equip,utilityArt};
+ return {bot,equip,utilityArt,token};
 }
 

@@ -115,7 +115,7 @@ export class BotDirector {
   // Actual contacts, objective assignment and the planted state take priority.
   if(m.mode==='tactical'&&bot.id%5===1+m.round%4){
    const halls=m.level.galleries.slice(2);
-   const index=(m.round+bot.team)%halls.length,door=halls[index]?.open;
+   const index=(m.round+bot.team+1)%halls.length,door=halls[index]?.open;
    const site=m.level.sites[bot.team===m.attackTeam?m.roundSite:bot.id%2];
    if(door&&flatDistance(bot,door)+flatDistance(door,site)<flatDistance(bot,site)+45){
     bot.transit={point:m.nav.project(door),key:'passage'+index,limit:m.time+m.phaseTime+flatDistance(bot,door)/m.cfg.speed+6};
@@ -165,7 +165,7 @@ export class BotDirector {
    if(cost<best){visible=other;best=cost;}
   }
   if(bot.target!==(visible?.id??null)){bot.target=visible?.id??null;bot.seenFor=0;}
-  if(visible||b?.state!=='carried')bot.transit=null;
+  if(b?.state!=='carried'||visible&&flatDistance(bot,visible)<10)bot.transit=null;
   const carrier=b?.state==='carried'&&b.carrier===bot.id;
   const assigned=board.assigned===bot.id;
   const acting=bot.action>0||b?.defuser===bot.id;
@@ -397,7 +397,10 @@ export class BotDirector {
  // take one share of a correction away, so the other agent must yield more.
  separate(dt){
   const m=this.match,actors=m.actors,spacing=.72;
-  for(let pass=0;pass<3;pass++){
+  // Two opposing runners can close the gap by twice the top speed. Allow
+  // enough bounded projection steps for this, plus two for crowded corners.
+  const rate=2.25,budget=Math.ceil(2*m.cfg.speed/rate)+2;
+  for(let pass=0;pass<budget;pass++){
    let any=false;
    for(let i=0;i<actors.length;i++){
     const a=actors[i];if(!a.alive)continue;
@@ -408,7 +411,7 @@ export class BotDirector {
      const d=Math.sqrt(sq),movA=a.cpu&&!a.acting,movB=b.cpu&&!b.acting;
      if(!movA&&!movB)continue;
      any=true;
-     const factor=Math.min(spacing-d,dt*2.25)/(movA+movB);
+     const factor=Math.min(spacing-d,dt*rate)/(movA+movB);
      const x=d?dx*factor/d:factor,z=d?dz*factor/d:0;
      if(movA)this.moveActor(a,-x,-z,m.level);
      if(movB)this.moveActor(b,x,z,m.level);

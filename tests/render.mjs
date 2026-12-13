@@ -43,7 +43,7 @@ try{
   };
  },base);
  for(const id of ['alpine','solara','akari','port']){
-  for(const [label,view] of [...(id==='port'?[['smoke-test',[6,1.6,24,4,1.11,12,76,1]],['smoke-inside',[4,1.6,14,4,1.11,12,76,1]]]:[]),['vista',null],['start',[-4.4,1.64,46,-4.4,1.64,0,75]],['street',id==='alpine'?[2.62,1.66,5.12,-2.5,2,-19,72]:[3.8,1.64,12,-4,1.64,-12,75]],
+  for(const [label,view] of [...(id==='solara'?[['orchard',[26,1.64,-44,23,1.64,-20,75]]]:[]),...(id==='port'?[['smoke-test',[6,1.6,24,4,1.11,12,76,1]],['smoke-inside',[4,1.6,14,4,1.11,12,76,1]]]:[]),['vista',null],['start',[-4.4,1.64,46,-4.4,1.64,0,75]],['street',id==='alpine'?[2.62,1.66,5.12,-2.5,2,-19,72]:[3.8,1.64,12,-4,1.64,-12,75]],
      ['gallery',id==='alpine'?[-1.75,1.66,.89,3,1.8,-9,75]:id==='port'?[-5,1.63,-4.65,-17,2,-5.9,72]:id==='solara'?[-4.25,1.64,-1.63,-13.6,1.84,-.22,71]:[-3,1.65,3.76,-14,1.87,2.6,72]],
      ['landmark',id==='alpine'?[-8.42,1.62,7.91,-13,1.223,4.2,62]:id==='port'?[14.9,1.54,28.3,10,1.21,24,60]:id==='akari'?[-.62,1.59,-3.12,2.8,1.23,-7.13,62]:[-.5,1.69,24.5,3,1.14,20,68]],
      ['outer',id==='alpine'?[-19,1.71,-35,-10,3.5,-43,76]:id==='akari'?[40,1.72,5,30,4,-3,74]:id==='port'?[40,1.62,1,32,3.6,10,75]:[-22,1.7,46,-33,4,39,70]],
@@ -106,6 +106,13 @@ try{
   await page.click('[data-gear="'+key+'"]');
   await snap('studio-'+key);
  }
+ await page.click('#armItems');
+ for(const key of ['frag','flash','smoke']){
+  await page.click('[data-gear="'+key+'"]');
+  assert.ok(await page.$eval('#armEquip',el=>el.disabled));
+  await snap('studio-'+key);
+ }
+ await page.click('#armWeapons');
  await page.click('#armEquip');
  await page.mouse.move(626,300);
  await page.mouse.down();await page.mouse.move(550,350);await page.mouse.up();
@@ -150,7 +157,7 @@ try{
  const pack=()=>page.evaluate(()=>window.breachDiagnostics().utility);
  await page.keyboard.press('3');await snap('gear-frag');
  assert.equal((await pack()).held,'frag');
- await page.mouse.click(600,300,{button:'right'});
+ await page.mouse.down({button:'right'});await page.mouse.up({button:'right'});
  assert.equal((await pack()).held,null);
  await page.keyboard.press('4');await snap('gear-flash');
  assert.equal((await pack()).held,'flash');

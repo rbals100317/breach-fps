@@ -244,3 +244,35 @@ select:hover{border-color:#ffffff92}option{color:white;background:#151b23}
 @media(min-width:1001px) and (min-height:651px){
  #hint{bottom:max(18%,116px)}
 }
+/* Shared turntable for primary, sidearm and utility models. */
+#armTabs{display:flex;align-items:center;gap:6px}
+#armTabs button{background:transparent;color:#aebac5;display:flex;align-items:center;gap:8px;font-weight:700;padding:10px 17px;border:1px solid transparent}
+#armTabs button small{font:700 11px monospace;opacity:.8}
+#armTabs button[aria-pressed=true]{background:#e9b85418;border-color:#e9b85493;color:var(--gold)}
+#armTabs button:hover{color:white}
+#collection button[hidden]{display:none}
+#collection.items{grid-template-rows:repeat(3,minmax(65px,1fr));align-self:start;height:clamp(215px,42vh,398px)}
+#collection.items button{gap:9%;padding:0 8%}
+#collection.items svg,#collection.items button[aria-pressed=true] svg{width:20%;max-width:44px;fill:none;stroke:var(--item);stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round}
+#collection.items kbd{margin-left:auto}
+#armEquip:disabled{background:#1b2b35;color:var(--finish);cursor:default;border:1px solid var(--finish)}
+@media(max-width:800px){
+ #armTabs button{padding:7px 9px;font-size:12px}
+ #armTabs small,#armory .brand em,#armory .brand b{display:none}
+}
+@media(max-width:620px){
+ #armTabs button{padding:6px 4px}
+ #armory .brand{font-size:14px}
+ #armBack{font-size:10px;padding:7px}
+ #armBack kbd{display:none}
+ #collection.items{height:auto;grid-template-columns:repeat(3,1fr);grid-template-rows:50px}
+ #collection.items button{padding:0 5%;gap:4px}
+ #collection.items button kbd{display:none}
+}
+@media(max-height:765px) and (min-width:700px){
+ #settings .settings-panel{padding:15px 28px;max-height:96vh}
+ #settings .setting{padding:5px 0}
+ #settings .controls-grid{margin-top:6px;padding-top:9px;row-gap:5px}
+ #settings .controls-grid kbd{padding:3px 5px}
+ #settings .settings-note{padding-top:7px;margin:7px 0 0;line-height:1.5}
+}

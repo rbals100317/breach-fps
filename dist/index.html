@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="네 가지 전장과 여덟 가지 무기로 CPU와 즐기는 3D FPS. 데스매치와 5대5 폭탄 설치·해체."><title>BREACH — Tactical FPS</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="확장된 전장 4개, 무기 8종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치와 5대5 폭탄 설치·해체."><title>BREACH — Tactical FPS</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
@@ -23,7 +23,7 @@
    </button>
   </div>
   <div class="setup-row"><label>CPU 난이도<select id="difficulty"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label><label>주무기<select id="loadout"></select></label><label>보조무기<select id="sidearm"></select></label></div>
-  <button id="openArmory"><svg viewBox="0 0 24 24"><path d="M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5V14"/></svg> 무기고 <small>3D 모델 살펴보기</small><b>›</b></button>
+  <button id="openArmory"><svg viewBox="0 0 24 24"><path d="M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5V14"/></svg> 무기고 <small>무기 8종 · 투척 장비 3종</small><b>›</b></button>
   <button id="deploy" class="primary"><span class="play-triangle"></span> 경기 시작 <small>ENTER ↵</small></button>
  </section>
  <aside class="map-caption">
@@ -39,7 +39,9 @@
  </aside>
 </main>
 <section id="armory" class="hidden" aria-label="무기고">
- <header><div class="brand">BREACH <em>/</em> <b>무기고</b></div><button id="armBack">로비로 돌아가기　<kbd>ESC</kbd></button></header>
+ <header><div class="brand">BREACH <em>/</em> <b>무기고</b></div>
+  <nav id="armTabs" aria-label="장비 분류"><button id="armWeapons" aria-pressed="true">무기 <small>08</small></button><button id="armItems" aria-pressed="false">투척 장비 <small>03</small></button></nav>
+  <button id="armBack">로비로 돌아가기　<kbd>ESC</kbd></button></header>
  <div class="arm-layout">
   <nav id="collection" aria-label="무기 목록"></nav>
   <div class="studio">
@@ -48,8 +50,8 @@
     <h2 id="armTitle"></h2><span id="armFinish"></span>
    </div>
    <div id="turntable" aria-label="드래그로 모델 회전, 휠로 확대 및 축소"></div>
-   <div class="indices"><span id="armCount"></span><span> / 08</span></div>
-   <div class="arm-controls"><span>드래그로 회전　·　휠로 확대　·　← → 무기 변경</span><button id="armReset">시점 초기화</button></div>
+   <div class="indices"><span id="armCount"></span><span id="armTotal"> / 08</span></div>
+   <div class="arm-controls"><span>드래그로 회전　·　휠로 확대　·　← → 장비 변경</span><button id="armReset">시점 초기화</button></div>
    <footer>
     <div class="arm-meta"><span id="armTag"></span><div id="armData"></div></div>
     <button id="armEquip" class="primary"></button>

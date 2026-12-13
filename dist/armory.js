@@ -1,3 +1,4 @@
+import {UTILITIES,GEAR_KEYS} from './utility.js';
 import {PRIMARY,SIDEARMS,WEAPONS,clamp} from './core.js';
 
 // Hand-drawn, small-format interface silhouettes. The turntable shares the full
@@ -18,7 +19,13 @@ export function iconFor(key){
 }
 
 export function createArmory(T,renderer,kit,$,show){
- const keys=[...PRIMARY,...SIDEARMS];
+ const guns=[...PRIMARY,...SIDEARMS];
+ const info={
+  frag:{finish:'적갈색 · 오렌지',tag:'범위 안에서 체력이 줄어듭니다. 벽에 가려진 캐릭터는 영향을 받지 않아요.'},
+  flash:{finish:'아이보리 · 라이트 골드',tag:'잠시 시야를 가립니다. 설정에서 섬광 화면의 밝기를 바꿀 수 있어요.'},
+  smoke:{finish:'청록색 · 민트',tag:'연기 구름이 퍼집니다. CPU도 연막 너머의 캐릭터를 볼 수 없어요.'}
+ };
+ let keys=guns,lastGun,lastItem='frag';
  const node=$('turntable'),list=$('collection'),ui=$('armory');
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(27,1,.01,48),pivot=new T.Group();
  const lamp=(hex,l,x,y,z)=>{const light=new T.DirectionalLight(hex,l);light.position.set(x,y,z);scene.add(light);};
@@ -59,33 +66,47 @@ export function createArmory(T,renderer,kit,$,show){
   sel.addEventListener('change',save);
  }
  function reset(){
-  yaw=Math.PI/2-.32;tilt=.205;zoom=1;drag=null;rotateIdle=true;
+  yaw=UTILITIES[selected]?-.34:Math.PI/2-.32;tilt=UTILITIES[selected]?.28:.205;zoom=1;drag=null;rotateIdle=true;
  }
  function pick(key){
+  const item=UTILITIES[key];
+  keys=item?GEAR_KEYS:guns;
+  if(item)lastItem=key;else lastGun=key;
+  $('armWeapons').setAttribute('aria-pressed',String(!item));$('armItems').setAttribute('aria-pressed',String(!!item));
+  list.classList.toggle('items',!!item);
   if(!cards.has(key)){
-   const clone=kit.equip(key).display.clone();
+   const clone=(item?kit.token(key):kit.equip(key).display).clone();
    const bounds=new T.Box3().setFromObject(clone);
    bounds.getCenter(center);clone.position.copy(center).negate();
    cards.set(key,{clone,size:bounds.getSize(new T.Vector3())});
   }
   wrap.clear();selected=key;model=cards.get(key);wrap.add(model.clone);reset();
-  const w=WEAPONS[key],slot=w.side?'보조무기':'주무기';
+  const w=item||WEAPONS[key],slot=item?'투척 장비':w.side?'보조무기':'주무기';
   ui.style.setProperty('--finish',w.color);
-  $('armClass').textContent=slot+'　/　'+w.label;
-  $('armTitle').textContent=w.name;
-  $('armTag').textContent=w.tag;
-  $('armFinish').textContent=w.finish;
+  $('armClass').textContent=slot+'　/　'+(item?w.name:w.label);
+  $('armTitle').textContent=item?w.code:w.name;
+  $('armTag').textContent=item?info[key].tag:w.tag;
+  $('armFinish').textContent=item?info[key].finish:w.finish;
+  $('armTotal').textContent=' / 0'+keys.length;
   $('armCount').textContent='0'+(keys.indexOf(key)+1);
-  $('armData').innerHTML=[['탄창',w.mag+'발'],['예비탄',w.reserve+'발'],['재장전',w.reload.toFixed(2)+'초'],['구매가',w.price?'$'+w.price.toLocaleString():'기본']].map(([label,value])=>'<div><small>'+label+'</small><strong>'+value+'</strong></div>').join('');
-  $('armEquip').textContent=$(w.side?'sidearm':'loadout').value===key?'장착 중　✓':slot+' 장착';
+  const rows=item?[['선택',w.key+' 키'],['보유량','1개'],['던지기','좌클릭'],['취소','우클릭']]:[['탄창',w.mag+'발'],['예비탄',w.reserve+'발'],['재장전',w.reload.toFixed(2)+'초'],['구매가',w.price?'$'+w.price.toLocaleString():'기본']];
+  $('armData').innerHTML=rows.map(([label,value])=>'<div><small>'+label+'</small><strong>'+value+'</strong></div>').join('');
+  $('armEquip').disabled=!!item;
+  $('armEquip').textContent=item?'기본 지급　✓':$(w.side?'sidearm':'loadout').value===key?'장착 중　✓':slot+' 장착';
   for(const b of list.children){
+   b.hidden=!keys.includes(b.dataset.gear);
    b.setAttribute('aria-pressed',String(b.dataset.gear===key));
    b.classList.toggle('equipped',[$('loadout').value,$('sidearm').value].includes(b.dataset.gear));
   }
  }
- for(const key of keys){
-  const b=document.createElement('button'),w=WEAPONS[key];
-  b.dataset.gear=key;b.innerHTML=iconFor(key)+'<span><b>'+w.name+'</b><small>'+w.label+'</small></span><i>✓</i>';
+ for(const key of [...guns,...GEAR_KEYS]){
+  const b=document.createElement('button'),item=UTILITIES[key],w=item||WEAPONS[key];
+  b.dataset.gear=key;
+  if(item){
+   const logo=$('pack-'+key).querySelector('svg').cloneNode(true);
+   b.innerHTML='<span><b>'+w.code+'</b><small>'+w.name+'</small></span><kbd>'+w.key+'</kbd>';
+   b.prepend(logo);b.style.setProperty('--item',w.color);
+  }else b.innerHTML=iconFor(key)+'<span><b>'+w.name+'</b><small>'+w.label+'</small></span><i>✓</i>';
   b.onclick=()=>pick(key);list.appendChild(b);
  }
  function open(){
@@ -97,7 +118,10 @@ export function createArmory(T,renderer,kit,$,show){
  }
  $('openArmory').onclick=open;$('armBack').onclick=close;
  $('armReset').onclick=reset;
+ $('armWeapons').onclick=()=>pick(lastGun||$('loadout').value);
+ $('armItems').onclick=()=>pick(lastItem);
  $('armEquip').onclick=()=>{
+  if(UTILITIES[selected])return;
   const sel=$(WEAPONS[selected].side?'sidearm':'loadout');sel.value=selected;save();pick(selected);
  };
  node.onpointerdown=e=>{
@@ -115,6 +139,7 @@ export function createArmory(T,renderer,kit,$,show){
  node.ondblclick=reset;
  function keyboard(e){
   if(e.code==='Escape')close();
+  if(['Digit3','Digit4','Digit5'].includes(e.code))pick(GEAR_KEYS[Number(e.code.at(-1))-3]);
   if(e.code==='ArrowLeft'||e.code==='ArrowRight'){
    e.preventDefault();pick(keys[(keys.indexOf(selected)+(e.code==='ArrowLeft'?-1:1)+keys.length)%keys.length]);
    list.querySelector('[aria-pressed="true"]').scrollIntoView({block:'nearest',inline:'nearest'});

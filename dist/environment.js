@@ -440,7 +440,7 @@ export function createEnvironment(T,scene,level,renderer){
    c.font='900 3.8px Arial';c.textAlign='center';c.fillText(name,0,1.31);c.restore();
   }
   const mat=weather(new T.MeshLambertMaterial({map:texture(c)}),'ground');
-  const m=new T.Mesh(new T.PlaneGeometry(108,108),mat);m.rotation.x=-pi/2;m.receiveShadow=true;
+  const m=new T.Mesh(new T.PlaneGeometry(108,108,18,18),mat);m.rotation.x=-pi/2;m.receiveShadow=true;
   root.add(m);m.updateMatrixWorld();solidsMeshes.push(m);return m;
  }
  const floor=terrain();
@@ -1227,11 +1227,37 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
  }
  // Contact shading from the resolved depth buffer. The view model is rendered afterwards
  // so foreground hands never cause a dark halo on distant walls.
+ // Independent periodic noise for the haze. Surface grain deliberately has
+ // sharp transitions, which would cause streaks inside a volume.
+ function makeCloudNoise(){
+  const n=256,c=canvas(n),image=c.createImageData(n,n);
+  const field=new Float32Array(n*n),fade=f=>f*f*(3-2*f);
+  for(let count=4;count<=64;count*=2){
+   const a=Float32Array.from({length:count*count},()=>random()-.5);
+   const step=n/count,amplitude=166*Math.pow(4/count,.76);
+   for(let y=0;y<n;y++){
+    const l=(y/step|0)*count,u=(l+count)%(count*count),v=fade(y%step/step);
+    for(let x=0;x<n;x++){
+     const i=x/step|0,j=(i+1)%count,t=fade(x%step/step);
+     field[x+y*n]+=amplitude*((a[l+i]*(1-t)+a[l+j]*t)*(1-v)+(a[u+i]*(1-t)+a[u+j]*t)*v);
+    }
+   }
+  }
+  for(let i=0;i<n*n;i++){
+   image.data[4*i]=128+field[i];
+   image.data[4*i+1]=128+field[(i+30117)%field.length];
+   image.data[4*i+2]=128+field[(i+12781)%field.length];
+   image.data[4*i+3]=255;
+  }
+  c.putImageData(image,0,0);
+  const map=texture(c,false);map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=1;return map;
+ }
+
  const cameraPass=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
  const shadeTarget=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),samples:4});
  const post=new T.ShaderMaterial({
   depthTest:false,depthWrite:false,uniforms:{
-   eye:{value:V()},eyeRotation:{value:new T.Matrix3()},mistTime:{value:0},mistNoise:{value:grain},
+   eye:{value:V()},eyeRotation:{value:new T.Matrix3()},mistTime:{value:0},mistNoise:{value:makeCloudNoise()},
    mistColor:{value:col(night?0x8995a9:old?0xc3b49f:alpine?0xc0cad3:0xacb4b5)},
    clouds:{value:Array.from({length:32},()=>new T.Vector4())},
    weights:{value:new Float32Array(32)},cloudCount:{value:0},
@@ -1265,18 +1291,25 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
     if(r<.001||along < -r||along>range+r)continue;
     float h2=r*r-dot(rel,rel)+along*along;
     if(h2<=0.)continue;
+    float t=mistTime;
+    // Vary the silhouette in world space, keeping a dense, continuous core.
+    vec3 tangent=dir*max(0.,along)-rel;
+    vec2 edgeUV=vec2(tangent.x*.142+tangent.z*.094,tangent.y*.118-tangent.z*.113);
+    vec2 noise=texture2D(mistNoise,edgeUV+vec2(.017,-.031)*t).rg-.5;
+    float edge=noise.x+.55*noise.y+.24*sin(tangent.x*3.+t)*cos(tangent.z*2.75+t*.39);
     float h=sqrt(h2),front=max(0.,along-h),back=min(range,along+h);
     if(back<=front)continue;
-    float rim=smoothstep(0.,.68*r,h);
-    vec3 q=(front+.18*(back-front))*dir-rel;
-    float t=mistTime;
-    vec2 uv=vec2(q.x*.208+q.z*.085,q.y*.163-q.z*.125);
-    float rolling=texture2D(mistNoise,uv+vec2(.029,-.052)*t).r-.5;
-    float grain=texture2D(mistNoise,uv*2.47+vec2(.73+rolling,.21-.084*t)).r-.5;
-    float lobe=sin(q.x*2.4+t)*cos(q.z*2.2+t*.71)*sin(q.y*1.9-t);
-    float dense=(back-front)*weights[i]*rim*clamp(.94+1.52*rolling+.86*grain+.24*lobe,.41,1.48);
+    float rim=smoothstep(.018,.675,h/r+.45*edge);
+    vec3 q=(front+.19*(back-front))*dir-rel;
+    vec2 uv=vec2(q.x*.147+q.z*.081,q.y*.143-q.z*.115);
+    vec2 coarse=texture2D(mistNoise,uv+vec2(.021,-.046)*t).rg-.5;
+    vec2 detail=texture2D(mistNoise,uv*2.15+.14*coarse+vec2(.73,.21-.072*t)).rb-.5;
+    float rolling=.73*coarse.x+.5*coarse.y+.47*detail.x+.29*detail.y;
+    float inside=1.-smoothstep(.4,1.08,length(rel)/r);
+    float dense=(back-front)*weights[i]*rim*clamp(1.+1.55*rolling,.5,1.4);
     mass+=dense;
-    light+=dense*clamp(.81+.087*q.y+.92*rolling+.41*grain+.11*lobe,.38,1.45);
+    float skyLight=.85+.113*q.y+.98*rolling+.091*edge;
+    light+=dense*mix(clamp(skyLight,.31,1.57),.84+.22*rolling,inside);
    }
    return mix(base,mistColor*(light/max(mass,.0001)),1.-exp(-1.83*mass));
   }
