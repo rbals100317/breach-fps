@@ -29,7 +29,7 @@ export async function reviewMotion(page,snap){
   await page.click('#armReset');assert.equal(await clip(),null);
  }
  await page.click('#armWeapons');
- for(const key of ['ar','smg','swift','sniper','nival','forge','pistol','crown']){
+ for(const key of ['ar','swift','sniper','nival','forge','pistol','crown']){
   await page.click('[data-gear="'+key+'"]');
   if(key==='ar'||key==='pistol'){
    await page.keyboard.press('w');assert.equal(await clip(),'walk');

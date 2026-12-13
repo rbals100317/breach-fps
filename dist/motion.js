@@ -7,7 +7,7 @@ import {BLADES,SWING_TIME} from './blades.js';
 // in the world simulation. A clip's phase is a function of the match clock.
 export const poseLength={
  edge:[.34,2.65],arc:[.43,3.08],veil:[.5,3.56],
- ar:[.34,2.7],smg:[.29,2.48],swift:[.3,2.6],sniper:[.45,3.12],nival:[.415,3],
+ ar:[.34,2.7],swift:[.3,2.6],sniper:[.45,3.12],nival:[.415,3],
  forge:[.51,3.34],pistol:[.26,2.4],crown:[.33,2.94]
 };
 export function poseDuration(key,clip){
@@ -248,7 +248,7 @@ const reloadTracks={
   [.88,.003,.049,-.057,.287,.184,.082],[.962,.004,-.009,.012,-.04,-.018,-.031])
 };
 const gunProfiles={
- ar:['standard',1,.98],smg:['compact',.98,1.02],swift:['compact',1.18,.89],
+ ar:['standard',1,.98],swift:['compact',1.18,.89],
  sniper:['long',1,1],nival:['long',1.07,.88],forge:['heavy',1,1],
  pistol:['small',1,1],crown:['wheel',1,1]
 };

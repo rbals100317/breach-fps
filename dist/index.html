@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="확장된 전장 4개, 총기 8종, 근접 무기 3종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전과 거점전. 대원 6명과 1인칭 모션, 사격과 폭발 효과를 무기고에서 살펴보세요."><title>BREACH 5.1 — Tactical FPS</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="확장된 전장 4개, 총기 7종, 근접 무기 3종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전과 거점전. 대원 6명과 1인칭 모션, 탄피와 폭발 효과를 무기고에서 살펴보세요."><title>BREACH 5.2 — Tactical FPS</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
@@ -27,7 +27,7 @@
    </button>
   </div>
   <div class="setup-row"><label>CPU 난이도<select id="difficulty"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label><label>주무기<select id="loadout"></select></label><label>보조무기<select id="sidearm"></select></label></div>
-  <button id="openArmory"><svg viewBox="0 0 24 24"><path d="M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5V14"/></svg> 무기고 <small>총기 8 · 근접 3 · 투척 3 · 대원 6</small><b>›</b></button>
+  <button id="openArmory"><svg viewBox="0 0 24 24"><path d="M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5V14"/></svg> 무기고 <small>총기 7 · 근접 3 · 투척 3 · 대원 6</small><b>›</b></button>
   <button id="deploy" class="primary"><span class="play-triangle"></span> 경기 시작 <small>ENTER ↵</small></button>
  </section>
  <aside class="map-caption">
@@ -44,7 +44,7 @@
 </main>
 <section id="armory" class="hidden" aria-label="무기고">
  <header><div class="brand">BREACH <em>/</em> <b>무기고</b></div>
-  <nav id="armTabs" aria-label="장비 분류"><button id="armWeapons" aria-pressed="true">총기 <small>08</small></button><button id="armBlades" aria-pressed="false">근접 무기 <small>03</small></button><button id="armItems" aria-pressed="false">투척 장비 <small>03</small></button><button id="armCrew" aria-pressed="false">대원 <small>06</small></button></nav>
+  <nav id="armTabs" aria-label="장비 분류"><button id="armWeapons" aria-pressed="true">총기 <small>07</small></button><button id="armBlades" aria-pressed="false">근접 무기 <small>03</small></button><button id="armItems" aria-pressed="false">투척 장비 <small>03</small></button><button id="armCrew" aria-pressed="false">대원 <small>06</small></button></nav>
   <button id="armBack">로비로 돌아가기　<kbd>ESC</kbd></button></header>
  <div class="arm-layout">
   <nav id="collection" aria-label="장비 및 대원 목록"></nav>
@@ -60,7 +60,7 @@
      <button id="clipNext" aria-label="다음 모델" title="다음 모델 (→)">›</button>
     </div>
    </div>
-   <div class="indices"><span id="armCount"></span><span id="armTotal"> / 08</span></div>
+   <div class="indices"><span id="armCount"></span><span id="armTotal"> / 07</span></div>
    <div class="arm-controls">
     <span id="studioHint">드래그 회전 · 휠 확대<span> · ← → 장비 변경</span></span>
     <div id="timeline" hidden><button id="armPause" aria-label="일시정지">Ⅱ</button><input type="range" id="armSeek" aria-label="모션 탐색" min="0" max="1000" step="1" value="0"><output id="armSeconds">0.00s</output><select id="armSpeed" aria-label="재생 속도"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option></select><button id="armExpand" aria-pressed="false" title="확대 또는 축소 (Z)">확대</button></div>

@@ -1,4 +1,5 @@
 import {castStudio} from './crew.js';
+import {createCasings} from './casings.js';
 import {pulsePreview} from './flair.js';
 import {previewStride} from './hands.js';
 import {poseDuration,placeGun,frameMonitor} from './motion.js';
@@ -10,14 +11,13 @@ import {PRIMARY,SIDEARMS,WEAPONS,clamp} from './core.js';
 // game meshes and materials and never adds another WebGL context.
 export function iconFor(key){
  const paths={
-  ar:'M2 11H18L25 14H32V10H38V13H65V10H69V15H96V19H72V21H51L54 31H43L40 22H31L27 30H19L23 21H17L2 26Z',
-  smg:'M8 13H27V10H34V8H38V11H66V8H69V12H82V15H91V19H71V22H58L59 29H48L47 23H41L39 31H30L32 23H26V16H12V25H8Z',
-  swift:'M8 17H25V12H33V6H41V12H62L73 15H86V21H62L67 29L56 33L49 23H40L36 31H27L30 23H25V20H12V26H8ZM35 9V12H39V9Z',
-  sniper:'M1 13H31V10H25V5H32V6H40V3H45V6H51V5H59V11H50V10H41V13H66V15H96V18H68V20H46V27H36V21H28L25 29H18L21 21L1 25Z',
-  nival:'M1 14H26V10H31V6H38V4H43V6H54V10H48V13H70V15H88V13H99V19H88V18H69V20H48L49 26H40L39 21H28L25 28H19L21 21H14L1 26Z',
-  forge:'M1 13H25V10H29V6H35V11H52L55 7H60V13H72V10H76V14H96V19H74V22H58V32H39V22H31L27 30H19L22 21H16L1 26Z',
-  pistol:'M25 7H30V5H36V7H71V5H74V15H59L56 21H42L39 31H24L30 16H25ZM44 16L43 19H54L55 16Z',
-  crown:'M21 6L28 9L34 6H51V8H73V5H78V15H54L49 19H45V22H35L29 32H16L24 19L26 12ZM37 18V20H43V18Z',
+  ar:'M2 12H18L25 14H32V10H37V13H65V10H68V15H96V18H72V20H48Q48 26 51 32L44 34Q41 28 41 21H32L29 31H24L26 21H17L2 26Z',
+  swift:'M8 17H25V12H33V6H41V12H62L73 15H86V21H57Q58 27 62 32L56 34Q52 29 51 22H40L37 32H31L33 22H25V20H12V26H8ZM35 9V12H39V9Z',
+  sniper:'M1 13H31V10H25V5H32V6H40V3H45V6H51V5H59V11H50V10H41V13H66V15H96V18H68V20H45L46 28H39L38 21H28L26 30H21L23 21L1 25Z',
+  nival:'M1 14H26V10H31V6H38V4H43V6H54V10H48V13H70V15H88V13H99V19H88V18H69V20H46V27H39V21H28L26 30H21L23 21H14L1 26Z',
+  forge:'M1 13H25V10H29V6H35V11H52L55 7H60V13H72V10H76V14H96V19H74V22H54V33H42V22H31L29 31H23L25 21H16L1 26Z',
+  pistol:'M25 7H30V5H36V7H71V5H74V15H59L56 21H42L39 32H26L30 16H25ZM44 16L43 19H54L55 16Z',
+  crown:'M21 6L28 9L34 6H51V8H73V5H78V15H54L49 19H45V22H35L29 33H18L24 19L26 12ZM37 18V20H43V18Z',
   edge:'M3 13 7 11H38V8H43L45 11H54L59 13H79L98 17 81 22H45L42 26H38V23H6L3 20ZM50 15V17H80L84 15Z',
   arc:'M6 14A9 9 0 0 1 21 11L53 6 59 3Q92 1 90 34Q80 14 62 17L56 23 51 19 42 20 24 23 18 26A9 9 0 0 1 6 14ZM10 17A5 5 0 1 0 20 17A5 5 0 1 0 10 17Z',
   veil:'M2 11 6 9 47 11 53 9 59 13 82 14 99 17 82 20 59 21 53 25 47 23 6 25 2 23 2 19 46 18 46 16 2 15ZM9 11V13H39L39 12ZM9 21V23L39 22V21Z',
@@ -75,10 +75,12 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   if(options.includes(prefs?.[i]))sel.value=prefs[i];
   sel.addEventListener('change',save);
  }
+ if(Array.isArray(prefs)&&!PRIMARY.includes(prefs[0]))save();
  // Render the exact first-person rig into the existing studio viewport.
  // The preview has its own clock; seeking never touches the live match.
  let preview=null,closeRig,lastSwing=false;
  const take=new T.Group();scene.add(take);
+ const brass=createCasings(T,take,6);
  const monitor=new T.PerspectiveCamera(54,1,.015,5);
  const mock={time:0,player:{alive:true,melee:true,blade:null,swungAt:-5}};
  function enlarge(on){
@@ -90,6 +92,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  $('armExpand').onclick=()=>enlarge(!ui.classList.contains('expanded'));
  function stop(){
   if(!preview)return;
+  brass.clear();
   if(preview.model){preview.model.pulse(-1);take.remove(preview.model.g);}
   closeRig?.reset();preview=null;pivot.visible=true;
   for(const id of ['armDraw','armInspect','armAction','armWalk','armFire'])$(id).setAttribute('aria-pressed','false');
@@ -116,6 +119,8 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   if(action==='swing')lastSwing=!lastSwing;
   const duration=item?{frag:2.18,flash:1.38,smoke:11}[selected]:poseDuration(selected,action);
   preview={action,elapsed:0,last:null,model,duration};
+  if(model)brass.prepare(model,action,duration,time=>placeGun(model,action==='fire'?
+   {time,...pulsePreview(time,true)}:{time,refill:time/duration}));
   pivot.visible=false;
   ui.classList.toggle('effect-view',!!item);
   if(item)$('armFx').textContent='다시 재생';
@@ -155,6 +160,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   if(p.model){
    const glint=p.action==='fire'?pulsePreview(p.elapsed,$('flare').value==='dim'):null;
    placeGun(p.model,{...glint,...walk,time:p.elapsed,look:inspect,focus:ratio,draw,refill:p.action==='reload'?ratio:0});
+   brass.seek(p.elapsed);
   }else{
    mock.time=p.elapsed;mock.player.swungAt=p.action==='swing'?0:-5;
    closeRig.update(mock,p.elapsed,draw,inspect,walk?.bob||0,0,0,{...walk,focus:ratio,alternate:lastSwing});
@@ -352,7 +358,11 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
    renderer.setViewport(0,0,innerWidth,innerHeight);
   }
  }
- function showcase(effects=false,hands=false,fire=false){
+ function showcase(effects=false,hands=false,fire=false,casings=false){
+  if(casings){
+   open();pick('ar');play('fire');
+   preview.elapsed=.301;$('armSpeed').value='0.25';enlarge(true);pause(true);return;
+  }
   if(fire){
    open();pick('ar');play('fire');
    preview.elapsed=.212;$('armSpeed').value='0.5';enlarge(true);return;
@@ -364,5 +374,5 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  function portrait(){
   open();pick(crew.current);crew.magnify();
  }
- return {showcase,portrait,get active(){return active},get preview(){return preview?.action||null},get blade(){return blade},keyboard,render};
+ return {showcase,portrait,get active(){return active},get preview(){return preview?.action||null},get casingCount(){return brass.count},get blade(){return blade},keyboard,render};
 }

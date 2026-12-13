@@ -5,8 +5,8 @@ import * as T from '../dist/vendor/three.module.js';
 import {modelFactory} from '../dist/actors.js';
 import {Match,PRIMARY,SIDEARMS,WEAPONS} from '../dist/core.js';
 
-test('six primary and two sidearm slots support every starting combination',()=>{
- assert.equal(PRIMARY.length,6);assert.equal(SIDEARMS.length,2);
+test('five primary and two sidearm slots support every starting combination',()=>{
+ assert.equal(PRIMARY.length,5);assert.equal(SIDEARMS.length,2);
  for(const weapon of PRIMARY)for(const sidearm of SIDEARMS){
   const m=new Match({weapon,sidearm,rng:()=>.52});const a=m.player;
   assert.equal(a.slot,weapon);assert.equal(a.sidearm,sidearm);
@@ -66,7 +66,7 @@ test('all display meshes have finite geometry, valid shader attributes and a reu
    }
    unique.add(g.uuid);
   }
-  assert.equal(unique.size,8);
+  assert.equal(unique.size,7);
  }finally{if(before)globalThis.document=before;else delete globalThis.document;}
 });
 

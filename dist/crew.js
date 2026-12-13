@@ -3,7 +3,7 @@
 export function castStudio(T,kit,$,list,pick){
  const uniforms=['캡','후드','헬멧'];
  const roster=[
-  ['nova',2,'ar'],['echo',1,'smg'],['flint',3,'swift'],
+  ['nova',2,'ar'],['echo',1,'sniper'],['flint',3,'swift'],
   ['kite',8,'nival'],['onyx',7,'forge'],['ghost',6,'ar']
  ];
  const keys=roster.map(row=>row[0]),cards=new Map();

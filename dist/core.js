@@ -11,7 +11,6 @@ export const SITES=LEVELS.port.sites,SOLIDS=LEVELS.port.solids,DM_SPAWNS=LEVELS.
 // Game balance and presentation data. Times are in simulation seconds.
 export const WEAPONS={
  ar:{name:'AR-4',label:'돌격소총',damage:31,head:3.1,rate:.115,mag:30,reserve:120,reload:2.1,spread:.007,kick:.015,price:2700,auto:true,color:'#c0aa78',finish:'황동 · 흑연',tag:'안정적인 연속 사격',audio:[1,156,2800,.42]},
- smg:{name:'VECTOR-9',label:'기관단총',damage:22,head:2.8,rate:.078,mag:32,reserve:160,reload:1.65,spread:.011,kick:.010,price:1600,auto:true,color:'#89b9b1',finish:'산화 청동',tag:'가벼운 조작감',audio:[1.18,189,3800,.34]},
  swift:{name:'SWIFT-42',label:'기관단총',damage:18,head:2.75,rate:.066,mag:42,reserve:168,reload:1.92,spread:.013,kick:.012,price:1950,auto:true,color:'#e59356',finish:'앰버 · 슬레이트',tag:'빠른 연사와 넉넉한 탄창',audio:[1.48,229,4400,.305]},
  sniper:{name:'SPECTRE',label:'저격소총',damage:108,head:3,rate:1.15,mag:5,reserve:25,reload:2.8,spread:.002,kick:.055,price:4500,auto:false,color:'#a9bd86',finish:'포레스트 그린',tag:'고배율 단발',scope:24,audio:[.71,95,2260,.68]},
  nival:{name:'NIVAL-8',label:'반자동 저격총',damage:68,head:2.46,rate:.43,mag:8,reserve:48,reload:2.39,spread:.003,kick:.036,price:3750,auto:false,color:'#adc6dc',finish:'빙하 위장',tag:'넓은 조준 시야와 빠른 후속 사격',scope:35,audio:[.93,123,3160,.57]},
@@ -99,7 +98,7 @@ export class Match{
   Object.assign(a,{x:p.x,y:groundY(this.level,p.x,p.z),z:p.z,vy:0,airborne:false,yaw:p.yaw??(a.team!==this.attackTeam?Math.PI:0),health:100,alive:true,armor:this.mode==='tactical'?a.armor:100,invulnerable:this.time+(this.mode==='tactical'?0:2),reloadAt:0,fireAt:0,target:null,lastSeen:-99,seenFor:0,path:[],goal:null,action:0,routeKey:null,thinkAt:this.time+this.rng()*.3});
   if(this.mode!=='tactical'){
    if(a.cpu){
-    const cycle=['ar','swift','nival','smg','forge','sniper','crown','ar'];
+    const cycle=['ar','swift','nival','forge','sniper','crown','ar'];
     const pick=cycle[(a.id+cycle.length-1+a.deaths)%cycle.length];
     a.sidearm=pick==='crown'?'crown':'pistol';a.primary=pick;
    }
@@ -115,7 +114,8 @@ export class Match{
   this.actors.forEach(a=>{
    if(!a.alive){a.primary='pistol';a.sidearm='pistol';a.slot='pistol';a.armor=0;}
    if(a.cpu){
-    a.primary=['ar','smg','swift','forge','ar','nival','ar','sniper','smg'][(a.id+this.round+7)%9];
+    const cycle=['ar','swift','forge','ar','nival','ar','sniper','swift'];
+    a.primary=cycle[(a.id+this.round+7)%cycle.length];
     a.sidearm=a.id%3?'pistol':'crown';a.armor=100;
    }
    a.slot=a.primary;

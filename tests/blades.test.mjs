@@ -148,16 +148,15 @@ test('gallery meshes are connected, framed, reusable and distinct in first perso
    p.held='flash';assert.ok(!draw());p.held=null;p.alive=false;assert.ok(!draw());
   }
   assert.equal(heights.size,3);
-  // 4.0 display bounds in renderer coordinates. Check the complete meshes,
-  // including their decorative overlays, independently of camera zoom.
-  const old={ar:[.1243,.3201,1.0894],smg:[.1314,.3258,.8091],swift:[.1059,.3601,.7937],
-   sniper:[.1257,.3943,1.3127],nival:[.1395,.3371,1.3862],forge:[.1765,.423,1.2963],
-   pistol:[.074,.2511,.3151],crown:[.1156,.2519,.4544]};
-  for(const [key,[w,h,d]] of Object.entries(old)){
+  // Check the complete 5.2 display bounds, independently of camera zoom.
+  const expected={ar:[.087,.331,1.364],swift:[.076,.340,1.036],
+   sniper:[.091,.326,1.591],nival:[.097,.312,1.633],forge:[.108,.354,1.605],
+   pistol:[.055,.252,.407],crown:[.081,.237,.557]};
+  for(const [key,[w,h,d]] of Object.entries(expected)){
    const box=new T.Box3().setFromObject(kit.equip(key).display,true);
    const size=box.getSize(new T.Vector3());
-   assert.ok(size.x<w*.9&&size.y<h*.93&&size.z>d*1.07,key);
-   assert.ok(box.min.z>-1.34&&box.max.z<.42,key+' fits contact texture');
+   assert.ok(Math.abs(size.x-w)<.003&&Math.abs(size.y-h)<.006&&Math.abs(size.z-d)<.01,key);
+   assert.ok(box.min.z>-1.34&&box.max.z<.42&&box.min.y>-.34&&box.max.y<.34,key+' fits contact texture');
   }
  }finally{if(before)globalThis.document=before;else delete globalThis.document;}
 });

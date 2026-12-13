@@ -4,7 +4,7 @@ import {createCloseMotion,createRibbon,motionRamp} from './motion.js';
 import {bladeArt} from './blades.js';
 import {UTILITIES,GEAR_KEYS} from './utility.js';
 import {WEAPONS} from './core.js';
-// Artist-authored silhouette ratios for the eight fictional models. Pivoting
+// Artist-authored silhouette ratios for the seven fictional models. Pivoting
 // the body at the hand keeps the gloves aligned when its proportions change.
 // Top pieces have their own seat plane, so the base stays in contact with
 // the body, independent of the width, length or height of the upper detail.
@@ -12,7 +12,6 @@ import {WEAPONS} from './core.js';
 // optical overlays and remote silhouettes. Keep the existing animation clock.
 const modelFit={
  ar:     {body:[.629,.719,1.302],top:[.056,.87,.88,.95],aim:.07843},
- smg:    {body:[.627,.676,1.349],top:[.047,.83,.90,.93],aim:.04739},
  swift:  {body:[.634,.705,1.364],top:[.061,.77,.87,.82],aim:.05734},
  sniper: {body:[.655,.734,1.248],top:[.081,.74,.75,.79],aim:.08301},
  nival:  {body:[.641,.711,1.190],top:[.081,.67,.71,.72],aim:.07999},
@@ -452,12 +451,101 @@ export function modelFactory(T,audit){
   pose(0,0,0,0,0,0);
   return pose;
  }
+ // These shapes are drawn in glove space. Lengthening the upper silhouette
+ // must not stretch a hand-sized feature sideways or flatten it vertically.
+ // The distant view uses the same outlines without bevels and surface trim.
+ function lowerArt(key,art,grip,detail){
+  const {profile,box,link,accentLayer}=art;
+  const short=key==='pistol',wood=key==='crown',heavy=key==='forge',small=key==='swift';
+  const panel=wood?0x754530:short?0x35404a:heavy?0x44463e:0x33383c;
+  const height=wood?.201:short?.205:heavy?.208:small?.191:.198;
+  const half=wood?.043:short?.045:heavy?.035:.032;
+  const width=wood?.047:short?.043:heavy?.046:.041;
+  const bevel=detail?.0016:0;
+  const travel=wood?.051:short?.036:small?.031:.029;
+  const at=t=>grip-.009+travel*t+(wood?.012*t*t:0);
+  const point=(t,side)=>[at(t)+half*side,-.046-(height-.046)*t];
+  const outline=[point(0,-1.28),point(.2,-1.05),point(.31,-.89),point(.63,-.89),
+   point(.89,-1),point(1,-1.07),point(1,.91),point(.96,1.07),point(.74,.98),
+   point(.52,.89),point(.31,.85),point(.19,.98),point(.12,1.31),point(0,1.36)];
+  profile(outline,width,wood?0x241e1c:0x202328,0,bevel);
+  const guard=wood?.106:short?.091:.106,back=grip-half*.93-.006;
+  const arc=[[0,-.071],[.17,-.099],[.34,-.107],[.72,-.107],[.87,-.1],[.97,-.078],[1,-.039]]
+   .map(([r,y])=>[0,y,back-guard*r]);
+  for(let i=1;i<arc.length;i++)link(arc[i-1],arc[i],.008,.011,wood?0x374553:carbon);
+  if(detail){
+   link([0,-.049,back-.038],[0,-.077,back-.034],.012,.012,steel);
+   link([0,-.077,back-.034],[0,-.091,back-.025],.011,.011,steel);
+   for(const d of [-1,1]){
+    const x=d*(width*.5+.001);
+    profile([point(.22,-.76),point(.68,-.73),point(.921,-.84),point(.952,.76),
+     point(.88,.81),point(.51,.73),point(.32,.68),point(.234,.79)],.004,panel,x,.0009);
+    for(let j=0;j<13;j++){
+     const t=.315+j*.044;
+     const shade=wood?(j%3?0x562f23:0x955738):j%3?0x23262a:0x44484b;
+     const [z,y]=point(t,-.023);
+     box(x+d*.0029,y,z,.0016,.0026,half*(j<2?1:1.17),shade,[wood?.19:.095,0,0]);
+    }
+    for(const t of [.278,.883]){
+     const [z,y]=point(t,.02);
+     link([x,y,z],[x+d*.0044,y,z],.009,.009,wood?0xa07854:edge);
+     link([x+d*.004,y,z],[x+d*.0049,y,z],.004,.004,black);
+    }
+   }
+  }
+  if(wood)return;
+  const layer=detail?accentLayer:draw=>draw();
+  if(short){
+   layer(()=>{
+    const z=at(1);
+    profile([[z-.043,-.194],[z+.042,-.194],[z+.049,-.208],[z+.046,-.216],
+     [z-.048,-.216],[z-.052,-.21]],.049,black,0,bevel);
+    if(detail){
+     profile([[z-.03,-.196],[z+.029,-.196],[z+.005,-.078],[z-.052,-.078]],.032,steel);
+     box(0,-.21,z,.051,.003,.087,0x515961);
+    }
+   });
+   return;
+  }
+  // Side contours, inset flutes and edging all follow a common curve.
+  // Each curve is authored in display units, independent of the stat table.
+  const [offset,length,depth,thickness,rake,bow,colour]={
+   ar:[.234,.194,.086,.045,.009,.029,0x373c41],
+   swift:[.188,.207,.062,.038,.014,.032,0x30353b],
+   sniper:[.239,.142,.098,.048,.011,.002,0x363c38],
+   nival:[.227,.134,.101,.049,-.009,.002,0x384453],
+   forge:[.284,.207,.16,.098,.013,.001,0x505446]
+  }[key];
+  const edgeAt=(t,u)=>[grip-offset-rake*t-bow*t*t+depth*u,
+   -.046-length*t-(rake+2*bow*t)*depth*u/length];
+  const band=(a,b,r)=>[edgeAt(a,-r),edgeAt((a+b)*.5,-r),edgeAt(b,-r),
+   edgeAt(b,r),edgeAt((a+b)*.5,r),edgeAt(a,r)];
+  layer(()=>{
+   profile(band(-.065,.99,.5),thickness,colour,0,bevel);
+   profile(band(.937,1.014,.546),thickness+.007,small?0xad552c:0x212529,0,bevel);
+   if(!detail)return;
+   const n=heavy?5:small?2:3;
+   for(const d of [-1,1]){
+    const x=d*thickness*.5;
+    for(let i=0;i<n;i++){
+     const u=((i+.5)/n-.5)*.81;
+     const rib=(u,r)=>[edgeAt(.242,u-r),edgeAt(.493,u-r),edgeAt(.879,u-r),edgeAt(.904,u),
+       edgeAt(.879,u+r),edgeAt(.493,u+r),edgeAt(.242,u+r),edgeAt(.217,u)];
+     profile(rib(u,.24/n),.003,heavy?0x343833:0x202328,x,.0007);
+     profile(rib(u+.12/n,.05/n),.001,heavy?0x6d6b53:0x52585a,x+d*.002,.00035);
+    }
+   }
+   profile(band(.13,.197,.518),thickness+.004,heavy?0x202321:carbon,0,.0008);
+   if(heavy)profile(band(.194,.226,.506),thickness+.003,0xd19c3c,0,.0006);
+  });
+ }
+
  function view(key){
-  const g=new T.Group(),p=key==='pistol',s=key==='smg',l=key==='sniper';
-  const display=group(g),{box,link,shell,oval,profile,fit,done,accentLayer}=batch(display,coating,key),accent=l?0x79845f:0x6b5e4b;
+  const g=new T.Group(),p=key==='pistol',l=key==='sniper';
+  const display=group(g),art=batch(display,coating,key),{box,link,shell,oval,profile,fit,done}=art,accent=l?0x79845f:0x6b5e4b;
   const w=WEAPONS[key],side=w.side,orange=0xdf7c39,gun=0x35404d,silver=0x93a1a7,copper=0xb97a4a;
-  const grip={pistol:-.172,crown:-.164,smg:-.115,swift:-.132,nival:-.103,forge:-.094}[key]??-.081;
-  const frontHand={smg:-.418,swift:-.406,nival:-.507,forge:-.54,sniper:-.485}[key]??-.47;
+  const grip={pistol:-.172,crown:-.164,swift:-.132,nival:-.103,forge:-.094}[key]??-.081;
+  const frontHand={swift:-.406,nival:-.507,forge:-.54,sniper:-.485}[key]??-.47;
   const {body,top,aim}=modelFit[key],[seat,sx,sy,sz]=top;
   const bodyTransform=artPivot(T,0,-.063,grip,...body);
   const upper=z=>artPivot(T,0,seat,z,sx,sy,sz);
@@ -485,24 +573,12 @@ export function modelFactory(T,audit){
    shell(0,y,z,2*a+.009,.018,depth+.016,.005,black);
    oval(0,y+.011,z+depth/2+.01,.005,.005,.002,orange);
   }
-  function gripTrim(z,dy,x,col){
-   for(const d of [-1,1]){
-    shell(x*d,dy,z,.008,.107,.055,.003,col,[-.22,0,0]);
-    for(let j=0;j<9;j++)box((x+.005)*d,dy-.032+j*.008,z+.009-j*.002,.004,.002,.045,black,[-.26,0,0]);
-   }
-  }
-  const tip=key==="crown"?-.492:key==="swift"?-.592:key==="nival"?-1.116:key==="forge"?-.978:p?-.414:s?-.595:l?-1.04:-.813;
+  const tip=key==="crown"?-.492:key==="swift"?-.592:key==="nival"?-1.116:key==="forge"?-.978:p?-.414:l?-1.04:-.813;
   const pipe=(y,z,length,r,c,x=0)=>link([x,y,z-length/2],[x,y,z+length/2],r*2,r*2,c);
   fit(bodyTransform,()=>{
   if(key==='crown'){
-   const blue=0x334151,wood=0x754530;
+   const blue=0x334151;
    profile([[-.112,-.004],[-.156,.057],[-.319,.046],[-.332,-.042],[-.287,-.076],[-.21,-.065],[-.185,-.092],[-.14,-.078]],.064,blue);
-   profile([[-.13,-.046],[-.193,-.063],[-.179,-.128],[-.131,-.201],[-.052,-.184],[-.063,-.153]],.06,black);
-   for(const d of [-1,1]){
-    profile([[-.135,-.07],[-.18,-.08],[-.166,-.128],[-.128,-.19],[-.063,-.177],[-.078,-.149]],.01,wood,d*.033);
-    for(let j=0;j<13;j++)box(d*.039,-.167+j*.0061,-.108-j*.0041,.001,.0014,.029,j%3?0x552d25:0x905339,[.23,0,0]);
-    rivet(d*.04,-.132,-.131,.009);
-   }
    shell(0,.013,-.388,.067,.074,.207,.013,blue);
    shell(0,-.026,-.392,.052,.034,.194,.012,0x1c2632);
    shell(0,.054,-.338,.041,.017,.299,.004,copper);
@@ -529,17 +605,9 @@ export function modelFactory(T,audit){
    profile([[-.151,.023],[-.132,.049],[-.085,.04],[-.085,.031],[-.115,.022],[-.121,-.004]],.029,steel);
    for(let j=0;j<4;j++)box(0,.042+j*.001,-.091-j*.008,.032,.003,.004,copper);
    pipe(.015,-.495,.002,.018,black);
-   for(let j=0;j<9;j++){
-    const curve=i=>[0,-.067-.046*Math.sin(i*pi/9),-.21+.058*Math.cos(i*pi/9)];
-    link(curve(j),curve(j+1),.012,.017,blue);
-   }
   }else if(key==='swift'){
    const warm=0xae582d,mist=0x59636c;
    profile([[.008,.043],[-.079,.063],[-.353,.063],[-.49,.028],[-.494,-.047],[-.437,-.073],[-.268,-.067],[-.24,-.089],[-.103,-.072],[-.014,-.038]],.092,gun);
-   profile([[-.066,-.039],[-.173,-.042],[-.171,-.09],[-.113,-.185],[-.043,-.166],[-.075,-.103]],.064,black);
-   gripTrim(-.106,-.113,.033,steel);
-   accentLayer(()=>{profile([[-.22,-.027],[-.313,-.031],[-.347,-.155],[-.374,-.228],[-.301,-.253],[-.254,-.17]],.063,carbon);});
-   accentLayer(()=>{shell(0,-.242,-.338,.074,.023,.085,.004,warm,[-.29,0,0]);});
    shell(0,.026,-.251,.096,.068,.471,.02,0x46515c);
    shell(0,-.005,-.067,.105,.092,.127,.021,black);
    shell(0,.013,-.228,.106,.049,.227,.006,warm);
@@ -550,7 +618,6 @@ export function modelFactory(T,audit){
     shell(.054*d,-.027,-.206,.011,.008,.135,.002,mist);
     for(let j=0;j<4;j++)box(.054*d,.002,-.037-j*.017,.006,.058,.009,j===3?orange:mist,[.32,0,0]);
     for(let j=0;j<6;j++)box(.048*d,.004,-.363-j*.021,.006,.046,.011,0x191f25,[.25,0,0]);
-    accentLayer(()=>{for(let j=0;j<3;j++)box(.033*d,-.148,-.277-j*.021,.004,.12,.009,0x434647,[.36,0,0]);});
     for(const z of [-.14,-.317])rivet(d*.057,.012,z,.008);
     for(const y of [-.033,.019])link([d*.033,y,-.034],[d*.033,y-.016,.143],.018,.021,mist);
    }
@@ -569,14 +636,10 @@ export function modelFactory(T,audit){
   }else if(key==='nival'){
    const snow=0x98aabc,ice=0x617c93,slate=0x303f51;
    profile([[.005,.049],[-.286,.059],[-.404,.027],[-.41,-.04],[-.301,-.079],[-.101,-.076],[.005,-.043]],.094,slate);
-   profile([[-.047,-.048],[-.143,-.054],[-.117,-.189],[-.044,-.174],[-.066,-.102]],.067,carbon);
-   gripTrim(-.091,-.117,.034,gun);
    profile([[.224,.014],[-.076,.019],[-.046,-.056],[.034,-.052],[.182,-.133],[.231,-.129]],.066,ice);
    profile([[.177,-.071],[.091,-.018],[.195,-.022]],.071,black);
    pad(.233,-.068,.084,.203,carbon);
    shell(0,.037,.121,.085,.046,.186,.011,slate);
-   accentLayer(()=>{shell(0,-.117,-.289,.078,.114,.12,.009,gun,[-.11,0,0]);});
-   accentLayer(()=>{shell(0,-.164,-.295,.084,.018,.123,.004,black,[-.11,0,0]);});
    shell(0,.009,-.198,.101,.081,.389,.014,snow);
    shell(0,.049,-.214,.075,.046,.413,.008,gun);
    shell(0,.009,-.549,.089,.102,.387,.019,snow);
@@ -592,7 +655,6 @@ export function modelFactory(T,audit){
     }
     for(let j=0;j<6;j++)box(.051*d,.01,-.33-j*.01,.003,.052,.006,j%2?ice:slate,[-.34,0,0]);
     for(let j=0;j<3;j++)box(.051*d,.01,-.036-j*.015,.006,.047,.01,j===2?0xbed9e7:ice,[.3,0,0]);
-    accentLayer(()=>{for(let j=0;j<4;j++)box(.04*d,-.117,-.256-j*.021,.003,.069,.01,black,[-.11,0,0]);});
     for(const z of [-.084,-.266,-.319])rivet(.052*d,.009,z,.008);
     shell(.053*d,.042,-.179,.008,.014,.199,.003,black);
     shell(.06*d,.041,-.124,.029,.021,.037,.004,gun);
@@ -625,8 +687,6 @@ export function modelFactory(T,audit){
   }else if(key==='forge'){
    const khaki=0x7c795a,sand=0x9c9268,yellow=0xd39e40;
    profile([[.01,.042],[-.349,.061],[-.506,.034],[-.532,-.032],[-.462,-.089],[-.191,-.099],[-.138,-.057],[.004,-.063]],.119,khaki);
-   profile([[-.061,-.035],[-.146,-.041],[-.111,-.197],[-.035,-.187],[-.07,-.111]],.076,black);
-   gripTrim(-.092,-.126,.039,edge);
    profile([[-.018,.037],[.155,.013],[.242,.021],[.231,-.17],[.055,-.063],[-.02,-.049]],.089,carbon);
    pad(.239,-.071,.094,.21,black);
    shell(0,.002,.086,.105,.077,.171,.023,khaki);
@@ -634,14 +694,9 @@ export function modelFactory(T,audit){
    shell(0,.056,-.187,.134,.056,.394,.014,gun);
    shell(0,.079,-.203,.091,.019,.36,.006,carbon);
    shell(0,-.038,-.188,.126,.036,.242,.007,gun);
-   accentLayer(()=>{shell(0,-.174,-.318,.177,.216,.208,.023,0x4d5348,[-.075,0,0]);});
-   accentLayer(()=>{shell(0,-.103,-.313,.189,.048,.219,.012,black,[-.075,0,0]);});
-   accentLayer(()=>{shell(0,-.261,-.324,.183,.032,.214,.01,carbon,[-.075,0,0]);});
-   accentLayer(()=>{shell(0,-.132,-.316,.18,.009,.211,.002,yellow,[-.075,0,0]);});
    shell(0,.004,-.579,.106,.115,.282,.021,gun);
    for(let i=0;i<9;i++)shell(0,.004,-.482-i*.026,.11,.119,.013,.017,0x464941);
    for(const d of [-1,1]){
-    accentLayer(()=>{for(let j=0;j<5;j++)box(d*.09,-.193,-.252-j*.033,.008,.1,.015,0x363934,[-.075,0,0]);});
     for(let j=0;j<4;j++)box(d*.064,.004,-.254-j*.026,.006,.046,.016,j===0?yellow:carbon,[.34,0,0]);
     shell(d*.067,.054,-.197,.009,.021,.353,.003,black);
     for(let j=0;j<9;j++)box(d*.072,.054,-.063-j*.016,.003,.008,.008,edge);
@@ -670,7 +725,6 @@ export function modelFactory(T,audit){
    shell(0,-.038,-.264,.076,.061,.262,.011,carbon);
    shell(0,.014,-.275,.067,.071,.269,.012,0x75818b);
    shell(0,.042,-.279,.046,.023,.25,.005,0x535d69);
-   shell(0,-.113,-.162,.066,.14,.086,.013,black,[-.25,0,0]);
    for(let i=0;i<9;i++)box(-.034,.012,-.159-i*.006,.003,.044,.003,black,[.25,0,0]);
    fit(upper(-.156),()=>{for(const x of [-.024,.024]){
     shell(x,.063,-.156,.018,.024,.026,.003,black);
@@ -682,40 +736,6 @@ export function modelFactory(T,audit){
    });
    pipe(.013,tip+.013,.032,.022,black);
    for(let j=0;j<3;j++)shell(0,-.063,-.348-j*.018,.076,.014,.01,.002,steel);
-  }else if(s){
-   const bronze=0x766b52,rubber=0x202426;
-   shell(0,-.058,-.191,.09,.132,.267,.022,0x383f42);
-   shell(0,-.12,-.116,.081,.134,.074,.013,black,[-.18,0,0]);
-   accentLayer(()=>{shell(0,-.144,-.24,.077,.188,.093,.012,rubber,[.21,0,0]);});
-   shell(0,-.098,-.319,.078,.131,.103,.019,bronze,[.12,0,0]);
-   shell(0,-.018,-.395,.087,.114,.199,.019,carbon);
-   pipe(.014,-.267,.527,.046,0x3c4245);
-   pipe(.014,-.044,.063,.049,black);
-   pipe(.014,-.011,.02,.036,0x3c4042);
-   pipe(.014,-.003,.013,.026,carbon);
-   for(let j=0;j<4;j++)pipe(.014,-.022-j*.009,.005,.051,steel);
-   for(let j=0;j<6;j++)pipe(.014,-.374-j*.019,.007,.048,black);
-   pipe(.015,-.546,.098,.027,steel);
-   pipe(.015,-.57,.048,.031,rubber);
-   shell(0,-.022,-.178,.099,.06,.25,.014,bronze);
-   for(let k=0;k<5;k++)shell(-.05,-.018,-.084-k*.015,.006,.039,.008,.002,0x403e37,[-.2,0,0]);
-   shell(-.048,-.02,-.226,.008,.028,.13,.004,black);
-   shell(-.065,-.015,-.196,.044,.019,.028,.004,steel);
-   shell(0,.048,-.172,.052,.021,.228,.004,carbon);
-   for(const z of [-.082,-.468])fit(upper(z),()=>{
-    const y=.085,r=z<-.2?.028:.022;
-    shell(0,.057,z,.037,.043,.031,.004,rubber);
-    for(let j=0;j<16;j++){
-     const f=k=>[r*Math.sin(k*pi/8),y+r*Math.cos(k*pi/8),z];
-     link(f(j),f(j+1),.009,.011,carbon);
-    }
-    if(z<-.2)shell(0,.074,-.468,.005,.022,.009,.001,steel);
-   });
-   for(let i=0;i<4;i++){
-    const z=-.11-i*.042;
-    link([-.043,-.064,z],[-.053,-.064,z],.012,.012,steel);
-    link([-.053,-.064,z],[-.054,-.064,z],.006,.006,black);
-   }
   }else{
    const front=l?-.66:-.584;
    pipe(.008,(tip+front)/2,front-tip,.019,steel);
@@ -725,14 +745,10 @@ export function modelFactory(T,audit){
    shell(0,-.004,.006,.083,.075,.185,.023,0x323637);
    shell(0,-.011,-.174,.092,.102,.318,.014,accent);
    shell(0,.027,-.174,.096,.082,.35,.015,0x30353b);
-   shell(0,-.092,-.089,.068,.141,.093,.012,carbon,[-.2,0,0]);
-   accentLayer(()=>{shell(0,-.127,-.272,.077,.177,.113,.011,0x343637,[.15,0,0]);});
-   accentLayer(()=>{shell(0,-.206,-.285,.084,.027,.116,.005,black,[.15,0,0]);});
-   accentLayer(()=>{for(let i=0;i<4;i++)box(-.04,-.139,-.24-i*.021,.005,.097,.01,black,[.15,0,0]);});
    const center=(front-.343)/2;
-   shell(0,.012,center,.087,.098,-front-.327,.02,l?canvas:s?0x33393a:0x474640);
-   for(let i=0;i<(s?6:10);i++){
-    const z=-.356-(i+.14)*(-front-.342)/(s?6:10);
+   shell(0,.012,center,.087,.098,-front-.327,.02,l?canvas:0x474640);
+   for(let i=0;i<10;i++){
+    const z=-.356-(i+.14)*(-front-.342)/10;
     shell(-.043,.024,z,.006,.014,.016,.001,black);
     box(-.044,-.001,z,.004,.007,.015,0x262929);
    }
@@ -795,8 +811,6 @@ export function modelFactory(T,audit){
    }
   }
   if(p){
-   gripTrim(-.163,-.123,.034,0x313b42);
-   accentLayer(()=>{shell(0,-.184,-.145,.081,.02,.101,.005,black,[-.22,0,0]);});
    for(const d of [-1,1]){
     for(let j=0;j<6;j++)box(d*.034,.016,-.345-j*.009,.003,.033,.004,gun,[.24,0,0]);
     rivet(d*.039,-.034,-.176);
@@ -806,16 +820,6 @@ export function modelFactory(T,audit){
    shell(0,.015,-.136,.048,.048,.013,.007,gun);
    for(let j=0;j<5;j++)box(0,.001+j*.007,-.129,.043,.003,.004,black);
    shell(0,.053,-.241,.039,.005,.064,.002,0x222935);
-  }else if(s){
-   pad(.167,-.063,.074,.161,black);
-   for(const d of [-1,1]){
-    for(const y of [.003,-.043])link([d*.035,y,-.058],[d*.028,y-.022,.166],.018,.02,steel);
-    shell(.05*d,-.021,-.226,.006,.043,.131,.005,0x475249);
-    for(let j=0;j<3;j++)box(.052*d,-.017,-.075-j*.015,.005,.031,.006,j===2?0x8db6ae:0x69634f,[.25,0,0]);
-    accentLayer(()=>{for(let j=0;j<4;j++)box(.039*d,-.165,-.214-j*.017,.004,.095,.008,0x343837,[.21,0,0]);});
-   }
-   accentLayer(()=>{shell(0,-.23,-.26,.083,.021,.096,.004,0x57746e,[.21,0,0]);});
-   rings(-.507,.015,.032,.004,3,.009,0x7da29a);
   }else if(key==='ar'||l){
    pad(.211,-.067,.091,.197,black);
    profile([[-.022,.005],[.206,.009],[.205,-.144],[.058,-.069],[-.033,-.061]],.075,0x373c40);
@@ -834,7 +838,6 @@ export function modelFactory(T,audit){
     box(d*.051,.044,-.27,.005,.012,.038,black);
     for(let i=0;i<3;i++)box(d*.054,.041,-.259-i*.011,.003,.007,.005,finish);
    }
-   gripTrim(-.084,-.107,.034,steel);
    if(l){
     fit(lensFrame,()=>{
     pipe(.148,-.535,.006,.067,black);
@@ -851,22 +854,12 @@ export function modelFactory(T,audit){
     rings(-.578,.008,.029,.007,2,.012,0x957447);
    }
   }
-  if(key!=='crown'){
-   const z=grip-.05,y=side?-.066:-.058,length=side?.086:.097;
-   for(let j=0;j<10;j++){
-    const f=i=>[0,y-.053*Math.sin(pi*i/10),z-length*i/10];
-    link(f(j),f(j+1),.012,.019,carbon);
-   }
-   link([0,y+.014,z-.028],[0,y-.031,z-.023],.012,.014,steel);
-  }
   // Small edge highlights, cast housings and countersunk details. These are
   // static decoration, merged into the same draw call as the main body.
   if(key==='pistol'){
-   profile([[-.117,-.034],[-.224,-.058],[-.176,-.181],[-.099,-.169],[-.117,-.092],[-.096,-.061]],.062,0x26282a);
    for(const d of [-1,1]){
     for(let j=0;j<3;j++)box(d*.033,-.035,-.216-.021*j,.012,.008,.01,edge);
     shell(d*.025,.047,-.213,.007,.006,.036,.001,silver);
-    rivet(d*.039,-.156,-.149,.006);
    }
    shell(0,.053,-.154,.059,.009,.044,.003,black);
    shell(0,.05,-.382,.045,.012,.051,.003,edge);
@@ -907,8 +900,6 @@ export function modelFactory(T,audit){
     shell(0,.026,.006,.117,.061,.028,.009,gun);
     for(let j=0;j<5;j++)box(0,.012+j*.008,.022,.084,.003,.003,black);
     for(const d of [-1,1]){
-     accentLayer(()=>{shell(.086*d,-.167,-.321,.011,.046,.154,.006,0x7b7756);});
-     accentLayer(()=>{for(let j=0;j<3;j++)rivet(d*.092,-.168,-.266-j*.052,.006);});
      shell(d*.062,-.007,-.042,.016,.039,.048,.005,0x414039);
      rivet(d*.071,-.009,-.038,.009);
     }
@@ -937,12 +928,6 @@ export function modelFactory(T,audit){
      for(let j=0;j<4;j++)box(d*.051,.029,.071+j*.016,.004,.012,.006,black);
     }
    }
-  }else if(s){
-   shell(0,-.028,.069,.067,.018,.153,.004,black);
-   for(const d of [-1,1]){
-    for(const z of [-.036,-.147,-.334])rivet(d*.045,-.059,z,.008);
-    for(let j=0;j<3;j++)box(d*.047,-.02,-.343-j*.021,.007,.024,.013,black,[.31,0,0]);
-   }
   }else{
    fit(upper(-.105),()=>{
    for(const d of [-1,1]){
@@ -954,10 +939,11 @@ export function modelFactory(T,audit){
    });
   }
 
-  const lip=key==='crown'?.015:p||s?.014:key==='swift'?.004:key==='forge'?.012:key==='nival'?.006:.008;
-  const r=side?.019:s?.027:key==='swift'?.038:key==='forge'||key==='nival'?.033:.022;
+  const lip=key==='crown'?.015:p?.014:key==='swift'?.004:key==='forge'?.012:key==='nival'?.006:.008;
+  const r=side?.019:key==='swift'?.038:key==='forge'||key==='nival'?.033:.022;
   pipe(lip,tip-.001,.008,r,edge);pipe(lip,tip-.005,.002,r*.73,0x0d0e11);
   });
+  lowerArt(key,art,grip,true);
   done();const poseHands=hands(g,side,grip+body[2]*(frontHand-grip),grip,key);
 
   if(w.scope){
@@ -1011,7 +997,7 @@ export function modelFactory(T,audit){
   const map=new T.CanvasTexture(stamp);map.colorSpace=T.SRGBColorSpace;
   const decal=new T.Mesh(new T.PlaneGeometry(side?.085:.111,side?.021:.027),new T.MeshBasicMaterial({map,transparent:true,opacity:.92,depthWrite:false}));
   decal.rotation.y=-pi/2;
-  const stamps={pistol:[-.035,.012,-.27],crown:[-.037,.015,-.377],smg:[-.052,-.021,-.226],ar:[-.05,.043,-.161],sniper:[-.05,.043,-.161],swift:[-.055,.011,-.236],forge:[-.065,.011,-.159],nival:[-.054,.006,-.187]};
+  const stamps={pistol:[-.035,.012,-.27],crown:[-.037,.015,-.377],ar:[-.05,.043,-.161],sniper:[-.05,.043,-.161],swift:[-.055,.011,-.236],forge:[-.065,.011,-.159],nival:[-.054,.006,-.187]};
   decal.position.set(...stamps[key]);
   decal.applyMatrix4(bodyTransform);display.add(decal);
   const other=decal.clone();other.rotation.y=pi/2;other.position.x*=-1;display.add(other);
@@ -1033,10 +1019,11 @@ export function modelFactory(T,audit){
  const outlines=new Map();
  function silhouette(key){
   if(outlines.has(key))return outlines.get(key);
-  const {box,link,done,sweep,shell}=batch(new T.Group()),w=WEAPONS[key],side=w.side;
+  const art=batch(new T.Group()),{box,link,done,sweep,shell,fit}=art,w=WEAPONS[key],side=w.side;
   const tint=new T.Color(w.color).multiplyScalar(.54);
-  const len={ar:.73,smg:.57,swift:.54,sniper:.95,nival:1.03,forge:.89,crown:.48,pistol:.41}[key];
+  const len={ar:.73,swift:.54,sniper:.95,nival:1.03,forge:.89,crown:.48,pistol:.41}[key];
   const center=side?-.26:-.16;
+  fit(artPivot(T,0,-.063,-.135,...modelFit[key].body),()=>{
   const span=side?.135:.27,thick=side?.078:.101;
   sweep([0,.003,center+span],[0,.003,center-span],[
    [0,.06,.069,.7],[.076,thick,.104],[.36,thick,.113],[.68,thick,.113],
@@ -1046,7 +1033,6 @@ export function modelFactory(T,audit){
    for(let i=0;i<3;i++)box(sign*(thick*.5+.002),.013,center+span*(.17+.19*i),.006,.037,.013,carbon,[-.41,0,0]);
    box(sign*(thick*.5+.002),.015,center-.38*span,.006,.014,.051,black);
   }
-  box(0,-.071,-.135,.08,.137,.094,carbon,[.21,0,0]);
   sweep([0,.012,-.309],[0,.012,-len],[
    [0,.044,.044],[.69,.034,.034],[.741,.029,.029],[.762,.045,.045],
    [.96,.045,.045],[1,.041,.041]],black,12);
@@ -1056,10 +1042,8 @@ export function modelFactory(T,audit){
   }
   if(side){
    if(key==='crown')link([0,0,-.185],[0,0,-.289],.127,.127,steel);
-   box(0,-.075,-.291,.084,.103,.112,carbon);
   }else{
-   const big=key==='forge',compact=key==='swift'||key==='smg';
-   box(0,-.111,-.27,big?.174:.072,big?.23:compact?.194:.166,big?.186:.104,carbon,[-.167,0,0]);
+   const big=key==='forge',compact=key==='swift';
    const front=compact?.468:big?.665:key==='nival'?.679:.58;
    sweep([0,.004,-.289],[0,.004,-front],[[0,.09,.097],[.15,.099,.101],
     [.73,.094,.091],[.97,.081,.082],[1,.064,.076]],key==='nival'?tint:steel,10,.59);
@@ -1077,8 +1061,9 @@ export function modelFactory(T,audit){
     link([0,y,z-.122*c],[0,y,z-.288*c],.124*a,.124*a,black);
    }else box(0,.098,-.094,.054,.041,.05,carbon);
   }
+  });
+  lowerArt(key,art,-.135,false);
   const geo=done().geometry;
-  geo.applyMatrix4(artPivot(T,0,-.063,-.135,...modelFit[key].body));
   outlines.set(key,geo);return geo;
  }
 
@@ -1430,7 +1415,7 @@ export function modelFactory(T,audit){
    if(!prop.geometry.boundingBox)prop.geometry.computeBoundingBox();
    return prop.localToWorld(v(0,.004,prop.geometry.boundingBox.min.z));
   }
-  return {g,tick,highlight};
+  return {g,tick,highlight,prop};
  }
  // Fictional arena tokens share a colour band and symbol with the HUD.
  // One static mesh per colour, plus a separate glove for the release pose.

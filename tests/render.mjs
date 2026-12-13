@@ -106,7 +106,7 @@ try{
   }
  }
  await page.setViewport({width:1280,height:720});
- // Validate the menu, eight models and map changes through normal UI events.
+ // Validate the menu, seven models and map changes through normal UI events.
  // Drive fixed frames in CI so screenshots also work on a CPU-only runner.
  await page.evaluateOnNewDocument(()=>{
   const request=window.requestAnimationFrame.bind(window);
@@ -123,7 +123,7 @@ try{
  await page.goto(base);
  await page.waitForFunction(()=>!!window.breachDiagnostics);
  const snap=async label=>{
-  await page.evaluate(label=>window.stepGame(['rifle','pistol','smg','sniper','free','swift','nival','forge','crown'].includes(label)?3:1),label);
+  await page.evaluate(label=>window.stepGame(['rifle','pistol','sniper','free','swift','nival','forge','crown'].includes(label)?3:1),label);
   console.log(label,await page.evaluate(()=>{const {mode,map,drawCalls,triangles,resources}=window.breachDiagnostics();return {mode,map,drawCalls,triangles,resources}}));
   const capture=await page.screenshot({path:'frames/'+label+'.jpg',quality:89});
   if(label.startsWith('demo-')||label==='direct-effects'){
@@ -165,7 +165,7 @@ try{
  await page.setViewport({width:1152,height:648});
  await page.click('#openArmory');
  await reviewMotion(page,snap);
- for(const key of ['ar','smg','swift','nival','forge','sniper','pistol','crown']){
+ for(const key of ['ar','swift','nival','forge','sniper','pistol','crown']){
   await page.click('[data-gear="'+key+'"]');
   await snap('studio-'+key);
  }
@@ -204,7 +204,7 @@ try{
  await page.keyboard.press('f');await page.evaluate(()=>window.stepGame(4));await snap('inspect');
  await page.keyboard.press('2');await snap('pistol');
  await page.keyboard.press('b');await snap('shop');
- await page.click('[data-buy="smg"]');await page.click('#shopDone');await snap('smg');
+ await page.click('[data-buy="swift"]');await page.click('#shopDone');await snap('swift');
  await page.keyboard.press('Escape');
  await page.waitForSelector('#pause',{visible:true,timeout:5000});
  await page.click('#quit');
@@ -352,7 +352,7 @@ try{
   await page.setViewport({width:1152,height:648});
   await page.click('#openArmory');
   await reviewMotion(page,snap);
-  for(const key of ['ar','smg','swift','nival','forge','sniper','pistol','crown']){
+  for(const key of ['ar','swift','nival','forge','sniper','pistol','crown']){
    await page.click('[data-gear="'+key+'"]');await snap('studio-'+key);
   }
   await page.click('#armBack');await page.select('#loadout','ar');
@@ -403,6 +403,16 @@ try{
  await page.keyboard.press('f');await page.evaluate(()=>window.stepGame(6));await snap('crew-helmet');
  await page.click('#armWeapons');assert.equal(await page.$eval('#loadout',el=>el.value),beforeChoice);
  await page.click('#armCrew');await page.click('#armBack');
+ await page.goto(base+'BREACH.html?qa=brass#casings');
+ await page.waitForFunction(()=>window.breachDiagnostics?.().motion.preview==='fire');
+ await snap('brass');
+ const cases=()=>page.evaluate(()=>window.breachDiagnostics().motion.casings);
+ assert.equal(await cases(),1);
+ await page.keyboard.press('h');await snap('brass-left');
+ assert.equal(await cases(),1);
+ await page.keyboard.press('h');
+ await page.$eval('#armSeek',el=>{el.value=0;el.dispatchEvent(new Event('input'));});
+ await page.evaluate(()=>window.stepGame());assert.equal(await cases(),0);
  await page.goto(base+'?qa=flare#fire');
  await page.waitForFunction(()=>window.breachDiagnostics?.().motion.preview==='fire');
  await snap('fire');
@@ -417,7 +427,7 @@ try{
  await page.click('#clipPrev');await snap('fire-return');
  assert.equal(await page.$eval('#armTitle',e=>e.textContent),'AR-4');
  assert.equal(await page.$eval('#armSeek',e=>Number(e.value)),125);
- await page.click('#clipNext');await page.click('#armExpand');
+ await page.click('#clipNext');await page.click('#clipNext');await page.click('#armExpand');
  await page.click('[data-gear="swift"]');await snap('fire-card');
  assert.equal(await page.$eval('#armSeek',e=>Number(e.value)),125);
  await page.click('#armBack');

@@ -17,17 +17,25 @@ function withKit(run){
 
 // Bounds were measured on the released 5.0 display meshes, excluding the hands.
 const reference={
- ar:[.10445,.28489,1.20379],smg:[.11038,.28992,.90372],swift:[.09107,.31687,.89127],
+ ar:[.10445,.28489,1.20379],swift:[.09107,.31687,.89127],
  sniper:[.10687,.35491,1.42566],nival:[.1186,.30342,1.50687],forge:[.14469,.36805,1.42335],
  pistol:[.06435,.22596,.35763],crown:[.09707,.2242,.50764]
 };
-test('5.1 silhouettes and deterministic first person pulse under repeated seeking',()=>withKit(kit=>{
+test('Glove-sized lower silhouettes preserve the slim upper body and repeatable pulse',()=>withKit(kit=>{
  const size=new T.Vector3(),bounds=new T.Box3();
  for(const key of Object.keys(WEAPONS)){
   const model=kit.equip(key);
   bounds.setFromObject(model.display,true).getSize(size);
   const [x,y,z]=reference[key];
-  assert.ok(size.x<x*.85&&size.y<y*.91&&size.z>z*1.08,key);
+  assert.ok(size.x<x*.86&&size.z>z*1.08,key);
+  assert.ok(size.y>y*.91&&size.y<y*1.20,key+' lower silhouette');
+  const inset=model.g.getObjectByName('Inset');
+  assert.equal(!!inset,key!=='crown');
+  if(inset){
+   const shape=inset.geometry.boundingBox.getSize(new T.Vector3());
+   assert.ok(shape.y>shape.z*1.2,key+' inset should read taller than wide');
+   if(key==='ar'||key==='swift')assert.ok(shape.y>shape.z*1.65,key);
+  }
   const light=model.g.getObjectByName('Pulse light');
   const card=model.g.getObjectByName('Pulse and vapour');
   const sample=(time,dim=true)=>{

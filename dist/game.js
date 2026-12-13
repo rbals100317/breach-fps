@@ -1,4 +1,5 @@
 import {shotTail,createLightTrails} from './flair.js';
+import {createCasings,projectBrass,brassRelease} from './casings.js';
 import {createRecap} from './record.js';
 import {RELAY} from './relay.js';
 import {stationDisplay,stationColor} from './station.js';
@@ -30,6 +31,12 @@ const burstLight=new THREE.PointLight(0xff8839,0,6.7,1.7);
 scene.add(burstLight);
 const bursts=createBursts(THREE,scene,burstLight);
 const trails=createLightTrails(THREE,scene);
+const brassPoint=new THREE.Vector3(),spentBrass=new Map();
+const casings=createCasings(THREE,scene,96,size=>{
+ const pitch=1460+size*19500;
+ tone(pitch,.074,.022,'sine',pitch*.89);
+ tone(pitch*1.51,.036,.013,'sine',pitch*1.39);
+});
 const tracer=trails.trace;
 let tremor=0,shock=1;
 function blastWave(event){
@@ -130,6 +137,7 @@ function makeBot(a){
  scene.add(model.g);botModels.set(a.id,model);model.tick(a,1,0);
 }
 function clearBots(){
+ casings.clear();spentBrass.clear();
  depart.clear();tokens3D.clear();emptyGearUntil=0;
  for(const b of botModels.values())scene.remove(b.g);
  botModels.clear();hitMeshes.length=0;
@@ -451,6 +459,7 @@ function impact(p,type='dust',direction){
  }
 }
 function updateParticles(dt){
+ casings.advance(dt,match.level);
  bursts.update(dt);trails.step(dt);shock=Math.min(1,shock+dt);
  renderer.getDrawingBufferSize(trails.size);
  sparkMat.uniforms.scale.value=innerHeight*renderer.getPixelRatio();
@@ -475,7 +484,29 @@ function shoot(){if(!match||paused||shopOpen||settingsOpen||!match.player.alive)
  pitch=clamp(pitch+w.kick*(ads?.65:1),-1.5,1.5);yaw+=(Math.random()-.5)*w.kick*.45;recoil=clamp(.49+w.kick*24,.65,1.7);muzzleTimer=shotTail;shotIndex++;
 }
 
+function castBrass(a,key,count){
+ if(a.id){
+  const rig=botModels.get(a.id);
+  if(!rig||!rig.g.visible||dist(a,match.player)>(settings.quality==='low'?9:18))return;
+  rig.prop.localToWorld(brassPoint.set(.047,-.01,-.25));
+  casings.emit(key,brassPoint,rig.g.quaternion,1,false,count);
+ }else{
+  const model=modelKit.equip(key);
+  if(model.g.visible&&model.g.parent===viewRig&&model.g.position.z<-.1){
+   projectBrass(brassPoint,model,viewCamera,camera);
+  }else{
+   brassPoint.set(.19*viewRig.scale.x,-.22,-.54).applyQuaternion(camera.quaternion).add(camera.position);
+  }
+  casings.emit(key,brassPoint,camera.quaternion,viewRig.scale.x,true,count);
+ }
+}
 function handleEvents(){for(const e of match.events.splice(0)){
+ if(e.type==='shot'){
+  if(e.weapon==='crown')spentBrass.set(e.actor,Math.min(WEAPONS.crown.mag,(spentBrass.get(e.actor)||0)+1));
+  else castBrass(match.actors[e.actor],e.weapon,1);
+ }
+ if(e.type==='spawn')spentBrass.delete(e.actor);
+ if(e.type==='round'){casings.clear();spentBrass.clear();}
  if(['cast','toss','bounce','burst'].includes(e.type))itemSound(e);
  if(e.type==='exposure'){
   camera.updateMatrixWorld();
@@ -612,6 +643,13 @@ function updateModels(dt){
  if(weaponGroup.visible)placeGun(modelKit.equip(p.slot),opts);
  closeView.update(match,t,drawProgress,inspection,opts.bob,opts.swayX,opts.swayY,opts);
  tokens3D.update(match,dt,t,weaponGroup,opts);
+ for(const a of match.actors){
+  if(!a.alive||a.slot!=='crown'||!a.reloadAt||!spentBrass.has(a.id))continue;
+  if(1-(a.reloadAt-t)/WEAPONS.crown.reload>=brassRelease){
+   castBrass(a,'crown',spentBrass.get(a.id));
+   spentBrass.delete(a.id);
+  }
+ }
  if(crossover&&!p.held&&!p.cast){
   if(weaponGroup.visible)weaponGroup.position.y-=.235*crossover;
   else if(closeView.root.visible){
@@ -767,6 +805,7 @@ function syncLayout(){
 }
 show('loading',false);show('menu');
 if(['#motion','#effects','#hands','#fire'].includes(location.hash))armory.showcase(location.hash==='#effects',location.hash==='#hands',location.hash==='#fire');
+if(location.hash==='#casings')armory.showcase(false,false,false,true);
 if(location.hash==='#crew')armory.portrait();
 if(location.hash==='#relay')document.querySelector('[data-mode="relay"]').click();
 if(location.hash==='#cpu')$('openLab').click();
@@ -775,6 +814,6 @@ if(location.hash==='#blades')$('armBlades').click();
 requestAnimationFrame(animate);
 // Read-only diagnostics for local QA; no gameplay controls are exposed.
 window.breachDiagnostics=()=>({ready:true,gear:match?.player.melee?match.player.blade:match?.player.slot,blade:armory.blade,lastSwing:match?.player.swungAt,
- motion:{handSide:settings.handSide,focus:inspection,reload:stepMotion.reload,draw:drawProgress,alternate:otherSwing,preview:armory.preview},
+ motion:{handSide:settings.handSide,focus:inspection,reload:stepMotion.reload,draw:drawProgress,alternate:otherSwing,preview:armory.preview,casings:armory.active?armory.casingCount:casings.count},
  utility:match?{held:match.player.held,stock:{...match.player.pack},casting:match.player.cast?.kind,
   flying:match.utility.flying.length,clouds:match.utility.clouds.length,dazzle:match.player.dazzle}:null,armory:armory.active,observation:observer.snapshot(),map:currentLevel.id,resources:{...renderer.info.memory},mode:match?.mode||'lobby',phase:match?.phase,round:match?.round,bomb:match?.bomb?{state:match.bomb.state,timer:match.bomb.timer}:null,actors:match?.actors.map(a=>({id:a.id,alive:a.alive,x:a.x,z:a.z,kills:a.kills,health:a.health})),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles});

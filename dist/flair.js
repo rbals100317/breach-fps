@@ -73,7 +73,7 @@ const pulseTextures=new WeakMap();
 export const shotTail=.46;
 export function pulseArt(T,root,anchor,key){
  if(!pulseTextures.has(T))pulseTextures.set(T,burstField(T));
- const span={ar:.895,swift:.69,smg:.677,nival:1.07,sniper:1.012,pistol:.476,crown:.645,forge:1.02}[key];
+ const span={ar:.895,swift:.69,nival:1.07,sniper:1.012,pistol:.476,crown:.645,forge:1.02}[key];
  const uniforms={field:{value:pulseTextures.get(T)},age:{value:0},seed:{value:0},
   span:{value:span},energy:{value:1},fade:{value:1},guard:{value:1}};
  const shader=new T.ShaderMaterial({vertexShader:flareVertex,fragmentShader:flareFragment,
@@ -98,9 +98,10 @@ export function pulseArt(T,root,anchor,key){
 }
 
 // A short gallery clip with deliberate spacing, independent of game rules.
+export const previewShots=[.18,.63,1.125];
 export function pulsePreview(elapsed,dim){
- const id=elapsed<.18?-1:elapsed<.63?0:elapsed<1.125?1:2;
- const shotAge=id<0?-1:elapsed-[.18,.63,1.125][id];
+ const id=previewShots.findLastIndex(start=>start<=elapsed);
+ const shotAge=id<0?-1:elapsed-previewShots[id];
  return {shotAge,shotIndex:id+4,preview:true,dim,
   recoil:shotAge<0?0:.822*Math.exp(-shotAge*14)};
 }
