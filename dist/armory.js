@@ -260,10 +260,17 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   wrap.rotation.y=yaw+(rotateIdle?.08*Math.sin(t*.83):0);
   renderer.setClearColor(base);renderer.clear();
   renderer.setViewport(rect.left,innerHeight-rect.bottom,w,h);
+  // The map's depth and reflection passes clear their targets. Constrain
+  // their final canvas clear as well as the draw to the studio rectangle.
+  renderer.setScissor(rect.left,innerHeight-rect.bottom,w,h);
+  renderer.setScissorTest(true);
   try{
    const lens=preview?stage(t):cam;
    if(lens)renderer.render(scene,lens);
-  }finally{renderer.setViewport(0,0,innerWidth,innerHeight);}
+  }finally{
+   renderer.setScissorTest(false);
+   renderer.setViewport(0,0,innerWidth,innerHeight);
+  }
  }
  function showcase(effects=false){
   open();pick(effects?'frag':'veil');play(effects?'effect':'inspect');

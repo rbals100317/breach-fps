@@ -106,7 +106,15 @@ try{
  const snap=async label=>{
   await page.evaluate(label=>window.stepGame(['rifle','pistol','smg','sniper','free','swift','nival','forge','crown'].includes(label)?3:1),label);
   console.log(label,await page.evaluate(()=>{const {mode,map,drawCalls,triangles,resources}=window.breachDiagnostics();return {mode,map,drawCalls,triangles,resources}}));
-  await page.screenshot({path:'frames/'+label+'.jpg',quality:89});
+  const capture=await page.screenshot({path:'frames/'+label+'.jpg',quality:89});
+  if(label.startsWith('demo-')||label==='direct-effects'){
+   const corner=await page.evaluate(async data=>{
+    const sample=new Image();sample.src='data:image/jpeg;base64,'+data;await sample.decode();
+    const c=document.createElement('canvas').getContext('2d');
+    c.drawImage(sample,0,0);return [...c.getImageData(6,6,1,1).data].slice(0,3);
+   },Buffer.from(capture).toString('base64'));
+   assert.ok(Math.max(...corner)<48,'map colour spilled outside '+label+': '+corner);
+  }
  };
  await snap('lobby');
  await page.click('#openLab');
