@@ -50,7 +50,16 @@ test('all display meshes have finite geometry, valid shader attributes and a reu
   createRadialGradient(){return {addColorStop(){}};},fillRect(){},fillText(){}
  };}};}};
  try{
-  const kit=modelFactory(T);
+  const kit=modelFactory(T,(key,parts)=>{
+   // Check that each piece of the merged silhouette belongs to the connected
+   // component of the body. Actual surface appearance is checked separately.
+   const connected=new Set([0]);
+   for(const i of connected){
+    const bounds=parts[i].clone().expandByScalar(.00002);
+    for(let j=0;j<parts.length;j++)if(!connected.has(j)&&bounds.intersectsBox(parts[j]))connected.add(j);
+   }
+   assert.equal(connected.size,parts.length,key+' has isolated detail bounds');
+  });
   const unique=new Set();
   for(const key of Object.keys(WEAPONS)){
    const cached=kit.equip(key);assert.equal(cached,kit.equip(key));

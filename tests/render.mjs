@@ -37,13 +37,13 @@ try{
      scene.add(bot.g);cast.push(bot.g);
     }
    }
-   cam.fov=f;cam.position.set(x,y,z);cam.lookAt(a,b,c);cam.updateProjectionMatrix();r.info.reset();env.render(cam,2.1);
+   cam.fov=f;cam.position.set(x,y,z);cam.lookAt(a,b,c);cam.updateProjectionMatrix();r.info.reset();env.render(cam,2.1,view?.[7]?[{x:a,y:b,z:c,radius:4.38,weight:.99}]:[]);
    for(const actor of cast)scene.remove(actor);
    return [r.info.render.calls,r.info.render.triangles,r.info.memory,r.domElement.toDataURL('image/jpeg',.9).split(',')[1]];
   };
  },base);
  for(const id of ['alpine','solara','akari','port']){
-  for(const [label,view] of [['vista',null],['start',[-4.4,1.64,46,-4.4,1.64,0,75]],['street',id==='alpine'?[2.62,1.66,5.12,-2.5,2,-19,72]:[3.8,1.64,12,-4,1.64,-12,75]],
+  for(const [label,view] of [...(id==='port'?[['smoke-test',[6,1.6,24,4,1.11,12,76,1]],['smoke-inside',[4,1.6,14,4,1.11,12,76,1]]]:[]),['vista',null],['start',[-4.4,1.64,46,-4.4,1.64,0,75]],['street',id==='alpine'?[2.62,1.66,5.12,-2.5,2,-19,72]:[3.8,1.64,12,-4,1.64,-12,75]],
      ['gallery',id==='alpine'?[-1.75,1.66,.89,3,1.8,-9,75]:id==='port'?[-5,1.63,-4.65,-17,2,-5.9,72]:id==='solara'?[-4.25,1.64,-1.63,-13.6,1.84,-.22,71]:[-3,1.65,3.76,-14,1.87,2.6,72]],
      ['landmark',id==='alpine'?[-8.42,1.62,7.91,-13,1.223,4.2,62]:id==='port'?[14.9,1.54,28.3,10,1.21,24,60]:id==='akari'?[-.62,1.59,-3.12,2.8,1.23,-7.13,62]:[-.5,1.69,24.5,3,1.14,20,68]],
      ['outer',id==='alpine'?[-19,1.71,-35,-10,3.5,-43,76]:id==='akari'?[40,1.72,5,30,4,-3,74]:id==='port'?[40,1.62,1,32,3.6,10,75]:[-22,1.7,46,-33,4,39,70]],
@@ -118,6 +118,9 @@ try{
  await page.click('#deploy');
  await page.waitForFunction(()=>window.breachDiagnostics().phase==='buy');
  await snap('rifle');
+ await page.keyboard.press('3');await page.mouse.click(650,342);
+ assert.equal(await page.evaluate(()=>window.breachDiagnostics().utility.stock.frag),1);
+ await page.keyboard.press('1');
  assert.equal(await page.$$eval('.squad .alive',nodes=>nodes.length),10);
  await page.keyboard.down('Tab');await snap('score');await page.keyboard.up('Tab');
  await page.keyboard.press('f');await page.evaluate(()=>window.stepGame(4));await snap('inspect');
@@ -143,6 +146,29 @@ try{
  await page.mouse.down();await page.evaluate(()=>window.stepGame(2));await page.mouse.up();
  assert.ok(await page.$eval('#mag',el=>Number(el.textContent)<30),'gameplay input should consume ammunition');
  await page.keyboard.press('r');await snap('reload');
+ // Keyboard, cancellation, input locks, release, restock boundaries, smoke.
+ const pack=()=>page.evaluate(()=>window.breachDiagnostics().utility);
+ await page.keyboard.press('3');await snap('gear-frag');
+ assert.equal((await pack()).held,'frag');
+ await page.mouse.click(600,300,{button:'right'});
+ assert.equal((await pack()).held,null);
+ await page.keyboard.press('4');await snap('gear-flash');
+ assert.equal((await pack()).held,'flash');
+ await page.keyboard.press('5');await snap('gear-smoke');
+ assert.equal((await pack()).held,'smoke');
+ const magBefore=await page.$eval('#mag',el=>Number(el.textContent));
+ assert.equal(magBefore,1);
+ await page.mouse.down();await snap('release');await page.mouse.up();
+ assert.equal((await pack()).stock.smoke,0);
+ await page.evaluate(()=>window.stepGame(2));await snap('airborne');
+ assert.ok((await pack()).flying>0);
+ await page.evaluate(()=>window.stepGame(4));
+ await page.keyboard.press('5');assert.equal((await pack()).held,null);
+ assert.ok(await page.$eval('#mag',el=>Number(el.textContent)>1));
+ await page.evaluate(()=>window.stepGame(8));await snap('mist-start');
+ await page.evaluate(()=>window.stepGame(7));await snap('mist');
+ assert.ok((await pack()).clouds>0);
+
  await page.keyboard.press('Escape');
  await page.waitForSelector('#pause',{visible:true,timeout:5000});
  await page.click('#quit');

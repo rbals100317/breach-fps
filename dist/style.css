@@ -211,3 +211,36 @@ select:hover{border-color:#ffffff92}option{color:white;background:#151b23}
 @media(max-width:840px){#openLab{font-size:11px;padding:0 7px}#openLab svg{display:none}.lab-layout{gap:12px;grid-template-columns:minmax(0,1fr) 302px}}
 @media(max-width:675px){#lab{display:block;padding:0 3.5vw 20px}#lab header{height:60px}#lab .brand{font-size:17px;gap:6px}#lab .brand b{font-size:14px}#labBack{font-size:11px;padding:7px}.lab-layout{display:block;height:auto}.plot{height:60vh;margin:10px 0}.lab-data{overflow:visible}.brand svg{width:23px}.quick{gap:5px}.brand{font-size:20px;gap:4px}#fullscreen{display:none}#settingsBtn svg{display:none}}
 
+/* Throwables occupy their own row, leaving the score and ammo legible. */
+#packBar{position:absolute;bottom:75px;left:50%;transform:translateX(-50%);display:flex;gap:4px;white-space:nowrap}
+#packBar span{display:flex;align-items:center;gap:7px;padding:7px 10px;color:#f9f8f4;background:linear-gradient(110deg,#0b1924eb,#172430cf);border:1px solid #b3c1cb46;border-bottom:2px solid var(--tint);font-weight:700;font-size:11px}
+#packBar kbd{font-size:10px;color:#f7f8fb;min-width:16px;text-align:center;border:1px solid #86949a84;background:#111d24;border-radius:2px;padding:1px 3px;box-shadow:none}
+#packBar svg{width:17px;height:17px;fill:none;stroke:var(--tint);stroke-width:2.15;stroke-linecap:round;stroke-linejoin:round}
+#packBar .chosen{background:#142630;color:var(--tint);border-color:var(--tint);box-shadow:inset 0 0 14px #e3ecff29;transform:translateY(-3px)}
+#packBar .chosen kbd{background:var(--tint);color:#0f1d25;text-shadow:none}
+#packBar .empty{color:#aab5bd;border-color:#7c8b9661;background:#111d25a6}
+#packBar .empty svg{stroke:#93a3ac;opacity:.64}
+#packBar .empty kbd{text-decoration:line-through}
+#crosshair.ready:after{content:"";position:absolute;left:-16px;top:-16px;width:30px;height:30px;border:1px solid #fff5d5b5;border-radius:50%}
+#dazzle{position:absolute;inset:0;opacity:0;background:radial-gradient(#e5e2d5,#b8c0c2);transition:opacity 100ms linear;z-index:0}
+#dazzle.dim{background:radial-gradient(#4a5963,#222f39)}
+#dazzleText{position:absolute;top:36%;left:50%;transform:translateX(-50%);letter-spacing:2px;font-weight:700;color:white;background:#253444be;padding:6px 12px;font-size:12px}
+#hint{bottom:max(18%,120px)}
+.settings-panel{width:min(680px,96vw)}
+.settings-panel .setting{padding:9px 0}
+.settings-panel .controls-grid{gap:8px 14px;margin-top:9px;padding-top:12px}
+.settings-note{margin-top:12px;padding-top:11px}
+@media(max-width:1000px),(max-height:650px){
+ #packBar{bottom:20px}
+ #packBar span{font-size:10px;padding:5px 6px;gap:4px}
+ #hint{bottom:83px}
+ .hotkeys{display:none}
+}
+@media(max-width:640px){
+ #packBar{bottom:106px}
+ #hint{bottom:145px}
+ #packBar svg{width:14px;height:14px}
+}
+@media(min-width:1001px) and (min-height:651px){
+ #hint{bottom:max(18%,116px)}
+}

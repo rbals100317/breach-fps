@@ -7,10 +7,10 @@ function rngFor(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/
 const count=Number(process.argv[2]||5);
 assert.ok(Number.isSafeInteger(count)&&count>0&&count<=200);
 let matches=0,clips=0,stalls=0,overlaps=0,observations=0,totalRecovered=0,maxRecovery=0;
-const table=[];
+const table=[],throws={frag:0,flash:0,smoke:0};
 for(const level of Object.values(LEVELS)){
  for(const mode of ['dm','tactical']){
-  let done=0,elapsed=0,first=0,second=0,totalRounds=0,plants=0,defuses=0,reroutes=0,recoveries=0,fullScore=0;
+  let done=0,elapsed=0,first=0,second=0,west=0,east=0,totalRounds=0,plants=0,defuses=0,reroutes=0,recoveries=0,fullScore=0;
   for(const difficulty of Object.keys(DIFFICULTIES)){
    for(let i=0;i<count;i++){
     const seed=0xb409+i*719,dt=1/60;
@@ -21,6 +21,7 @@ for(const level of Object.values(LEVELS)){
      m.update(dt);
      for(const e of m.events){
       if(e.type==='plant')plants++;
+      if(e.type==='toss')throws[e.kind]++;
       if(e.type==='roundEnd'&&e.reason==='폭탄 해체')defuses++;
      }
      m.events.length=0;
@@ -43,17 +44,19 @@ for(const level of Object.values(LEVELS)){
     }else if(m.actors[m.result].kills>=m.fragLimit)fullScore++;
     if(visited.has(level.galleries[0]))first++;
     if(visited.has(level.galleries[1]))second++;
+    if(visited.has(level.galleries[2]))west++;
+    if(visited.has(level.galleries[3]))east++;
     stalls+=m.bots.stats.stalls;
     maxRecovery=Math.max(maxRecovery,m.bots.stats.maxRecovery);totalRecovered+=m.bots.stats.recovered;
     reroutes+=m.bots.stats.reroutes;recoveries+=m.bots.stats.recovered;
     elapsed+=m.time;done++;
    }
   }
-  table.push({map:level.id,mode,done,meanSeconds:+(elapsed/done).toFixed(1),first,second,totalRounds,plants,defuses,fullScore,reroutes,recoveries});
+  table.push({map:level.id,mode,done,meanSeconds:+(elapsed/done).toFixed(1),first,second,west,east,totalRounds,plants,defuses,fullScore,reroutes,recoveries});
   console.log(JSON.stringify(table.at(-1)));
  }
 }
-console.log(JSON.stringify({matches,observations,clips,stalls,totalRecovered,maxRecovery,overlaps}));
+console.log(JSON.stringify({matches,observations,clips,stalls,totalRecovered,maxRecovery,overlaps,throws}));
 assert.equal(clips,0);
 
 assert.equal(overlaps,0);

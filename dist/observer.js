@@ -1,3 +1,4 @@
+import {UTILITIES} from './utility.js';
 import {Match} from './core.js';
 import {LEVELS,locationName,BOUNDS} from './maps.js';
 
@@ -128,6 +129,12 @@ export function createObserver($,show,current){
    const c=s.name==='A'?coral:sky;
    disk(s,scale*4.62,c+'18');disk(s,scale*4.62,c+'91',true);tag(s.name,s,c,0,16);
   }
+  for(const cloud of game.utility.clouds){
+   disk(cloud,cloud.radius*scale,'#a0d6d354');disk(cloud,cloud.radius*scale,'#a0d6d377',true);
+  }
+  for(const item of game.utility.flying){
+   disk(item,5,'#111d28');disk(item,3.7,UTILITIES[item.kind].color);
+  }
   if(bot.alive&&game.phase==='live'){
    if($('labRoute').checked&&bot.corridor.length){
     const path=[bot.routeOrigin];
@@ -152,6 +159,7 @@ export function createObserver($,show,current){
    ctx.save();ctx.translate(...screen(a));ctx.rotate(-a.yaw);
    ctx.beginPath();ctx.moveTo(0,-r-6);ctx.lineTo(-3,-r);ctx.lineTo(3,-r);ctx.fillStyle=color;ctx.fill();ctx.restore();
    disk(a,r+1.75,'#090d15');disk(a,r,color);
+   if(a.dazzle>.19)disk(a,r+3.5,'#fff0ba',true);
    if(focus){disk(a,r+4.5,color,true);tag(a.name,a,white,19);}
    if(b?.carrier===a.id)disk(a,r+7.5,'#f1b180',true);
   }

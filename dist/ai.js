@@ -1,3 +1,4 @@
+import {throughMist,GEAR_KEYS} from './utility.js';
 import {weightedPick} from './navigation.js';
 import {groundY,BOUNDS} from './maps.js';
 
@@ -80,6 +81,7 @@ function makeTree(){
   sequence(when(c=>c.assigned),run('recover',c=>({point:c.m.bomb,key:c.m.bomb.state,priority:true,locked:true}))),
   sequence(when(c=>c.visible),run('engage',c=>c.ai.encounter(c))),
   sequence(when(c=>c.m.bomb?.state==='planted'),run('support',c=>c.ai.position(c,'support'))),
+  sequence(when(c=>!!c.bot.transit),run('zone',c=>c.ai.transit(c))),
   sequence(when(c=>c.board.contacts.size>0),run('investigate',c=>c.ai.investigate(c))),
   sequence(when(c=>c.m.mode==='tactical'),run('zone',c=>c.ai.position(c,'zone'))),
   run('explore',c=>c.ai.position(c,'explore'))
@@ -107,13 +109,49 @@ export class BotDirector {
    wishX:0,wishZ:0,lockedGoal:false,plannedAt:-1,decisionUntil:0,interest:null,
    history:new Map(),unseen:new Map(),escapeUntil:0,stalls:0,probe:null,nextCheck:0,recoveryOrigin:null,
    behaviorVersion:'',thinkAt:m.time+.018*bot.id,seenFor:0,replan:false,
-   focusAt:-Infinity,lastGoal:null
+   focusAt:-Infinity,lastGoal:null,transit:null
   });
+  // One rotating seat per team may visit a new passage on its first trip.
+  // Actual contacts, objective assignment and the planted state take priority.
+  if(m.mode==='tactical'&&bot.id%5===1+m.round%4){
+   const halls=m.level.galleries.slice(2);
+   const index=(m.round+bot.team)%halls.length,door=halls[index]?.open;
+   const site=m.level.sites[bot.team===m.attackTeam?m.roundSite:bot.id%2];
+   if(door&&flatDistance(bot,door)+flatDistance(door,site)<flatDistance(bot,site)+45){
+    bot.transit={point:m.nav.project(door),key:'passage'+index,limit:m.time+m.phaseTime+flatDistance(bot,door)/m.cfg.speed+6};
+   }
+  }
+ }
+ transit({bot,m}){
+  const detour=bot.transit;
+  if(flatDistance(bot,detour.point)<1.3||m.time>detour.limit||m.bomb?.state!=='carried'){
+   bot.transit=null;return null;
+  }
+  return detour;
  }
  canSee(bot,b){
-  if(!b?.alive||flatDistance(bot,b)>48)return false;
-  return !this.blocked({x:bot.x,z:bot.z,y:bot.y+1.45},
-    {x:b.x,z:b.z,y:(b.y||0)+1.2-(b.crouch||0)*.55},this.match.level);
+  if(!b?.alive||bot.dazzle>.19||flatDistance(bot,b)>48)return false;
+  const eye={x:bot.x,z:bot.z,y:bot.y+1.45},seen={x:b.x,z:b.z,y:(b.y||0)+1.2-(b.crouch||0)*.55};
+  return !throughMist(this.match.utility.clouds,eye,seen)&&!this.blocked(eye,seen,this.match.level);
+ }
+ // Only a visible contact can trigger an item animation. A shared cooldown
+ // bounds effects in crowded team games and leaves room for an objective.
+ tryItem(bot,d){
+  const m=this.match;
+  if(bot.utilityAt>m.time||bot.cast||bot.reloadAt||bot.fireAt>m.time||d<8||d>21||bot.invulnerable>m.time)return;
+  if(m.bomb?.carrier===bot.id||bot.board.assigned===bot.id||m.time<(bot.board.itemUntil||0))return;
+  bot.utilityAt=m.time+4.1;
+  if(m.rng()>(m.mode==='dm'?.22:.32))return;
+  const pool=GEAR_KEYS.filter(k=>bot.pack[k]&&(k!=='smoke'||m.utility.clouds.length<2));
+  if(!pool.length)return;
+  const kind=pool[Math.floor(m.rng()*pool.length)];
+  if(m.utility.select(bot,kind)){
+   if(m.utility.use(bot,(m.rng()-.42)*.19,bot.yaw+(m.rng()-.5)*.31)){
+    bot.board.itemUntil=m.time+3.7;
+    bot.utilityAt=m.time+12;
+    bot.seenFor=0;
+   }else m.utility.select(bot,null);
+  }
  }
  think(bot){
   const m=this.match,board=bot.board,b=m.bomb;
@@ -127,6 +165,7 @@ export class BotDirector {
    if(cost<best){visible=other;best=cost;}
   }
   if(bot.target!==(visible?.id??null)){bot.target=visible?.id??null;bot.seenFor=0;}
+  if(visible||b?.state!=='carried')bot.transit=null;
   const carrier=b?.state==='carried'&&b.carrier===bot.id;
   const assigned=board.assigned===bot.id;
   const acting=bot.action>0||b?.defuser===bot.id;
@@ -395,6 +434,7 @@ export class BotDirector {
     bot.seenFor+=dt;
     const d=flatDistance(bot,other);
     bot.yaw=Math.atan2(bot.x-other.x,bot.z-other.z);
+    if(bot.seenFor>m.cfg.reaction)this.tryItem(bot,d);
     if(bot.seenFor>m.cfg.reaction&&m.fire(bot)){
      const chance=m.cfg.accuracy*bounded(1.2-d/100,.55,1)*(other.move>3?.8:1);
      if(m.rng()<chance){
