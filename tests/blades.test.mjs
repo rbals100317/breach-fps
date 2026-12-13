@@ -75,7 +75,45 @@ test('tactical rounds keep the cosmetic and block attacks during buy or after ro
  m.newRound();assert.equal(p.blade,'arc');assert.ok(!p.melee);assert.equal(p.slot,'swift');
  assert.equal(arena('__proto__').p.blade,'edge');
 });
-test('three original gallery meshes are cached, finite, double-faced and distinct',()=>{
+// Project the same geometry as the renderer. Silhouette changes should keep
+// the crosshair clear and let the player see TIDAL's luminous ring.
+function verifyPoses(kit,scene,view,match){
+ const key=match.player.blade,mesh=kit.blade(key);
+ const camera=new T.PerspectiveCamera(58,16/9,.015,5),ray=new T.Raycaster();
+ const point=new T.Vector3(),glove=scene.children[0].children.find(o=>o.isMesh);
+ for(const inspection of [0,1]){
+  for(let i=0;i<18;i++){
+   view.update(match,i*.22,0,inspection,0,0,0);
+   scene.updateMatrixWorld();
+   const projected=new T.Box3();let closest=Infinity;
+   for(const part of mesh.children){
+    const pos=part.geometry.attributes.position;
+    for(let k=0;k<pos.count;k+=3){
+     point.fromBufferAttribute(pos,k).applyMatrix4(part.matrixWorld).project(camera);
+     projected.expandByPoint(point);
+     closest=Math.min(closest,Math.hypot(point.x*640,point.y*360));
+    }
+   }
+   for(const axis of ['x','y']){
+    assert.ok(projected.min[axis]>-1&&projected.max[axis]<1,key+' clipped '+axis);
+   }
+   if(!inspection)assert.ok(closest>30,key+' obscures the reticle');
+   if(key!=='arc')continue;
+   let visible=0;
+   for(let j=0;j<24;j++){
+    const a=j*Math.PI/12;
+    point.set(-.096+.027*Math.cos(a),.021+.027*Math.sin(a),-.008).applyMatrix4(mesh.matrixWorld);
+    const distance=point.length();
+    ray.setFromCamera(point.project(camera),camera);
+    const hit=ray.intersectObject(glove)[0];
+    if(!hit||hit.distance>distance)visible++;
+   }
+   assert.ok(visible>=(inspection?16:23),'sleeve covering ring at pose '+i);
+  }
+ }
+}
+
+test('gallery meshes are connected, framed, reusable and distinct in first person',()=>{
  assert.deepEqual(Object.values(BLADES).map(b=>b.label),['전투용 칼','카람빗','발리송']);
  const before=globalThis.document;
  globalThis.document={createElement(){return {getContext(){return {
@@ -102,7 +140,7 @@ test('three original gallery meshes are cached, finite, double-faced and distinc
    const {m,p}=arena(key);
    const draw=(inspect=0)=>view.update(m,m.time,0,inspect,0,0,0);
    assert.ok(!draw());m.selectBlade();assert.ok(draw());
-   assert.ok(scene.children[0].visible);m.swing();
+   assert.ok(scene.children[0].visible);verifyPoses(kit,scene,view,m);m.swing();
    for(let j=0;j<=32;j++){
     m.time=SWING_TIME*j/32;assert.ok(draw(j%2));scene.updateMatrixWorld();
     assert.ok(mesh.matrixWorld.elements.every(Number.isFinite));
