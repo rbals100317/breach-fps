@@ -1,5 +1,5 @@
 import {weightedPick} from './navigation.js';
-import {groundY} from './maps.js';
+import {groundY,BOUNDS} from './maps.js';
 
 const flatDistance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const vec2=p=>({x:p.x,z:p.z});
@@ -285,7 +285,7 @@ export class BotDirector {
    const speed=Math.hypot(bot.wishX,bot.wishZ);
    const clips=(x,z)=>{
     const end={x:bot.x+x*.39,z:bot.z+z*.39};
-    return Math.abs(end.x)>27.64||Math.abs(end.z)>33.64||!m.nav.clear(bot,end,.358);
+    return Math.abs(end.x)>BOUNDS.x-.36||Math.abs(end.z)>BOUNDS.z-.36||!m.nav.clear(bot,end,.358);
    };
    if(speed>.3&&(clips(vx,vz)||Math.hypot(vx,vz)<speed*.42)){
     const desired=Math.atan2(bot.wishZ,bot.wishX),s=Math.max(speed,m.cfg.speed*.78);
@@ -343,7 +343,7 @@ export class BotDirector {
   let bestScore=-Infinity,chosen=angle+Math.PI;
   for(const offset of [1.27,-1.27,2.3,-2.3,Math.PI]){
    const a=angle+offset*dir,point={x:bot.x+Math.cos(a)*.84,z:bot.z+Math.sin(a)*.84};
-   if(Math.abs(point.x)>27.58||Math.abs(point.z)>33.58||!m.nav.clear(bot,point,.359))continue;
+   if(Math.abs(point.x)>BOUNDS.x-.42||Math.abs(point.z)>BOUNDS.z-.42||!m.nav.clear(bot,point,.359))continue;
    const score=Math.min(1.46,...m.actors.filter(o=>o.alive&&o!==bot).map(o=>flatDistance(o,point)))+.12*Math.cos(offset);
    if(score>bestScore){bestScore=score;chosen=a;}
   }

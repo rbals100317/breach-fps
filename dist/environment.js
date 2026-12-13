@@ -48,8 +48,8 @@ export function createEnvironment(T,scene,level,renderer){
  scene.background=col(skyColor);scene.fog=new T.FogExp2(skyColor,alpine?.0064:night?.016:old?.0105:.009);
  const ambient=new T.HemisphereLight(night?0xc0d6ff:0xe1efff,night?0x957775:old?0xe8b389:0xb6b2a5,alpine?1.89:night?1.42:1.91);
  const sun=new T.DirectionalLight(alpine?0xffe4c7:night?0xcce0ff:old?0xffe1ad:0xfff3da,alpine?2.09:night?1.24:old?3.33:3.1);
- sun.position.set(...(alpine?[-28,37,23]:old?[38,37,18]:night?[-23,63,22]:[-29,56,33]));
- sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-47,right:47,bottom:-47,top:47,near:1,far:152});
+ sun.position.set(...(alpine?[-28,37,23]:old?[38,37,18]:night?[-23,63,22]:[-29,56,33])).multiplyScalar(1.62);
+ sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-70,right:70,bottom:-70,top:70,near:1,far:238});
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00018;sun.shadow.normalBias=.021;sun.shadow.radius=2;
  root.add(ambient,sun,sun.target);
  const sky=new T.Mesh(new T.SphereGeometry(186,48,24),new T.ShaderMaterial({
@@ -336,14 +336,14 @@ export function createEnvironment(T,scene,level,renderer){
 
 
  function terrain(){
-  const c=canvas(2048),s=2048/72;
-  c.scale(s,s);c.translate(36,36);
+  const c=canvas(3072),s=3072/108;
+  c.scale(s,s);c.translate(54,54);
   function rect(x,z,w,d,color){c.fillStyle=color;c.fillRect(x-w/2,z-d/2,w,d);}
-  rect(0,0,72,72,old?'#c2b095':night?'#414957':'#93918a');
+  rect(0,0,108,108,old?'#c2b095':night?'#414957':'#93918a');
   if(old){
-   for(let j=-36;j<36;j+=1.25){
-    rect(0,j,72,.04,'#6459413b');
-    for(let k=-33;k<35;k+=1.25)if(random()>.4)rect(k,j,1.25,1.25,'#563c2010');
+   for(let j=-54;j<54;j+=1.25){
+    rect(0,j,108,.04,'#6459413b');
+    for(let k=-45;k<45;k+=1.25)if(random()>.4)rect(k,j,1.25,1.25,'#563c2010');
    }
    for(const b of level.solids)if(b.type==='building'){
     rect(b.x,b.z,b.w+2.26,b.d+2.26,'#83755e');
@@ -351,16 +351,16 @@ export function createEnvironment(T,scene,level,renderer){
     rect(b.x,b.z,b.w+1.71,b.d+1.71,'#b7a58f');
    }
   }else{
-   for(let k=-33;k<=36;k+=5.4){
-    rect(0,k,72,.034,'#29282b62');rect(k,0,.036,72,'#29282b75');
-    if(k<30)for(let j=-33;j<=35;j+=5.4)if(random()>.6)rect(j+2.7,k+2.7,5.4,5.4,'#2723251c');
+   for(let k=-54.6;k<=54;k+=5.4){
+    rect(0,k,108,.034,'#29282b62');rect(k,0,.036,108,'#29282b75');
+    if(k<52)for(let j=-43.8;j<=45;j+=5.4)if(random()>.6)rect(j+2.7,k+2.7,5.4,5.4,'#2723251c');
    }
    for(const sign of [-1,1]){
-    rect(sign*5.22,0,.10,68,'#f7ebc989');
-    rect(sign*5.44,0,.04,68,'#eaddc376');
-    for(let j=-32;j<33;j+=4)rect(sign*(night?.12:3.24),j,.12,2,'#efbf5ac9');
+    rect(sign*5.22,0,.10,104,'#f7ebc989');
+    rect(sign*5.44,0,.04,104,'#eaddc376');
+    for(let j=-52;j<53;j+=4)rect(sign*(night?.12:3.24),j,.12,2,'#efbf5ac9');
    }
-   for(const z of [-18,13,26])for(let j=-4.5;j<5;j+=.85)rect(j,z,.47,2,'#edeacc7c');
+   for(const z of [-43,-31,-18,13,26,43])for(let j=-4.5;j<5;j+=.85)rect(j,z,.47,2,'#edeacc7c');
    for(const b of level.solids)if(b.type==='building'||b.type==='container'){
     if(night){
      rect(b.x,b.z,b.w+1.86,b.d+1.86,'#979fa7');rect(b.x,b.z,b.w+1.6,b.d+1.6,'#5b6270');
@@ -371,39 +371,39 @@ export function createEnvironment(T,scene,level,renderer){
    }
   }
   // Fine fractures, tyre marks and debris.
-  for(let j=0;j<280;j++){
-   let x=random()*60-30,z=random()*68-34;const theta=random()*pi*2;
+  for(let j=0;j<620;j++){
+   let x=random()*90-45,z=random()*106-53;const theta=random()*pi*2;
    c.beginPath();c.moveTo(x,z);
    for(let k=0;k<16;k++){x+=cos(theta+random()*2-1)*random()*.14;z+=sin(theta+random()*2-1)*.13;c.lineTo(x,z);}
    c.lineWidth=.016+random()*.016;c.strokeStyle='#30241847';c.stroke();
   }
-  if(!old)for(let k=0;k<29;k++){
-   const x=random()*44-22,z=random()*63-32;
+  if(!old)for(let k=0;k<62;k++){
+   const x=random()*84-42,z=random()*100-50;
    c.save();c.translate(x,z);c.rotate(random()*.7-.35);
    for(let i=-1;i<=1;i+=2)for(let j=0;j<4;j++)rect(i*.85+j*.04,0,.032,random()*4+7,'#15171f32');
    c.restore();
   }
-  for(let j=0;j<20500;j++){
-   const x=random()*60-30,z=random()*68-34;
+  for(let j=0;j<45500;j++){
+   const x=random()*90-45,z=random()*106-53;
    rect(x,z,random()*.08,random()*.05,pick(['#34271c6f','#4b392957','#f0d4a94a']));
   }
   if(alpine){
-   rect(0,0,72,72,'#dce7ed');
-   for(let k=0;k<115;k++){
-    const x=random()*70-35,z=random()*70-35;
+   rect(0,0,108,108,'#dce7ed');
+   for(let k=0;k<224;k++){
+    const x=random()*94-47,z=random()*106-53;
     const g=c.createRadialGradient(x,z,0,x,z,1.5+random()*7);
     g.addColorStop(0,random()>.54?'#ffffff55':'#68829d3d');g.addColorStop(1,'#ccd4ea00');rect(x,z,16,16,g);
    }
-   for(let i=0;i<10;i++){
-    c.save();c.rotate(i===1?pi/2:random()*.76-.38);c.translate(44*random()-22,0);
+   for(let i=0;i<18;i++){
+    c.save();c.rotate(i===1?pi/2:random()*.76-.38);c.translate(82*random()-41,0);
     for(let s of [-1,1]){
-     rect(s*.88,0,.42,72,'#62799139');
-     for(let z=-35;z<35;z+=.21)rect(s*.88,z,.382,.082,'#576c8127');
+     rect(s*.88,0,.42,108,'#62799139');
+     for(let z=-53;z<53;z+=.21)rect(s*.88,z,.382,.082,'#576c8127');
     }c.restore();
    }
-   for(let k of [-19,-8,3,12,20]){
-    for(let i=0;i<122;i++){
-     const px=k+.19*(i%2)+sin(i*.09)*1.83,z=i*.53-33;
+   for(let k of [-38,-28,-19,-8,3,12,20,29,38]){
+    for(let i=0;i<194;i++){
+     const px=k+.19*(i%2)+sin(i*.09)*1.83,z=i*.53-51;
      c.save();c.translate(px,z);c.rotate(.32*cos(i*.09));
      rect(0,0,.139,.316,'#fafbfc89');rect(.017,-.021,.113,.27,'#5c739050');rect(.012,.016,.103,.041,'#dae0e9');
      c.restore();
@@ -440,7 +440,7 @@ export function createEnvironment(T,scene,level,renderer){
    c.font='900 3.8px Arial';c.textAlign='center';c.fillText(name,0,1.31);c.restore();
   }
   const mat=weather(new T.MeshLambertMaterial({map:texture(c)}),'ground');
-  const m=new T.Mesh(new T.PlaneGeometry(72,72),mat);m.rotation.x=-pi/2;m.receiveShadow=true;
+  const m=new T.Mesh(new T.PlaneGeometry(108,108),mat);m.rotation.x=-pi/2;m.receiveShadow=true;
   root.add(m);m.updateMatrixWorld();solidsMeshes.push(m);return m;
  }
  const floor=terrain();
@@ -621,16 +621,16 @@ export function createEnvironment(T,scene,level,renderer){
     beam(at(.01,y-6.55,.447),at(w*.215,y-6.28,.447),.075,dark);
    });
   };
-  tower(7,-37,17,1.38);tower(-36,19,14,1.08);tower(26,37,17,.9);
+  tower(7,-57,19,1.38);tower(-50,19,16,1.08);tower(26,57,19,.9);
   for(let i=0;i<65;i++){
-   const x=random()*90-45,z=random()*102-51;
-   if(Math.abs(x)<30&&Math.abs(z)<36)continue;
+   const x=random()*124-62,z=random()*138-69;
+   if(Math.abs(x)<46&&Math.abs(z)<54)continue;
    cypress(x,0,z,5+random()*8);
   }
   for(const [a,b] of [[[-6.06,6,4],[7.66,6.7,9]],[[7.76,6.44,2],[-6.04,5.9,-4]],[[8,6.1,11],[-8,6.8,15]],[[19,5.7,-21],[15,4.3,-5]],[[-20,4.2,7],[-12,7.8,18]],[[11,5.65,-18],[11,6,2]]]){
    cable(a,b,1.15,true);cable(a,b,.76);
   }
-  for(const [x,z,s] of [[16,-40,13],[-27,-39,12],[22,50,13],[-39,1,11],[37,11,14]]){
+  for(const [x,z,s] of [[16,-62,13],[-27,-61,12],[22,66,13],[-55,1,11],[54,11,14]]){
 
 put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
    put('dome',x,7,z,s,1.04*s,s,0x976045,'metal');
@@ -776,18 +776,18 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
    block(...p(17,h-6),3,.6,.85,yellow,'far',dir);
    block(...p(0,h+10),.4,.41,4,yellow,'far',dir);
   }
-  crane(-16,-49,18,.13);crane(24,-55,15,2.82);crane(-47,3,20,-.86);crane(46,24,17,2.16);crane(-18,49,14,-.05);
+  crane(-16,-65,20,.13);crane(24,-70,19,2.82);crane(-61,3,24,-.86);crane(60,24,20,2.16);crane(-18,65,18,-.05);
   for(const k of [-1,1])for(let l=-3;l<=3;l++){
    const x=l*8;
-   for(let j=0;j<random()*4;j++)block(x,1.44+j*2.88,k*40,7.85,2.84,3,pick([0xa03e28,0xb18e5a,0x2c626e,0x376079]),'far');
+   for(let j=0;j<random()*4;j++)block(x,1.44+j*2.88,k*58,7.85,2.84,3,pick([0xa03e28,0xb18e5a,0x2c626e,0x376079]),'far');
   }
-  for(const x of [-39,38])for(let k=0;k<4;k++){
+  for(const x of [-54,54])for(let k=0;k<4;k++){
    const z=k*10-24;
    put('drum',x,6,z,8.3,12,8.3,0xd1d3cc,'far');
    for(const y of [2,10,11.9])put('drum',x,y,z,8.37,.39,8.37,y===10?0xb94738:0x718084,'far');
    put('cone',x,12.5,z,8.4,1,8.4,0x889193,'far');
   }
-  for(let x of [-26,26])for(let z of [-28,25]){
+  for(let x of [-45,45])for(let z of [-42,-15,14,42]){
    put('rod',x,6,z,.18,12,.18,dark);
    block(x,12,z,2,.82,.27,iron);
    for(let k=0;k<4;k++)block(x-.76+k*.49,12,z-.15*Math.sign(z),.4,.58,.16,0xfff3c3,'unlit');
@@ -896,7 +896,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
  }
  function skyline(){
   for(let i=0;i<72;i++){
-   const t=i*pi/36,r=51+random()*47,h=12+pow(random(),2)*42,w=6+random()*9,x=r*cos(t),z=r*sin(t);
+   const t=i*pi/36,r=79+random()*40,h=12+pow(random(),2)*42,w=6+random()*9,x=r*cos(t),z=r*sin(t);
    block(x,h/2,z,w,h,w,pick([0x223143,0x2d3541,0x182639,0x343a4a]),'far');
    block(x,h+.77,z,w*.56,1.56,w*.54,0x233140,'far');
    if(i%4===0){
@@ -913,7 +913,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   }
   for(let l of [-1,1]){
    for(const z of [-30,-14,3,19,31]){
-    const x=l*27.82;
+    const x=l*43.91;
     put('rod',x,5.54,z,.265,11.08,.265,0x5e5650);
     block(x,9.51,z,2.78,.126,.172,0x24252b);
     if(z!==31)for(let i=0;i<4;i++)cable([x+i*.4-.6,9.58,z],[x+i*.4-.6,9.58,z+(z===-14?17:z===19?12:16)],1.12+i*.19);
@@ -923,14 +923,14 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
    cable(a,b,1.2);cable(a,b,1.62);cable(a,b,.92,true);
   }
   for(let x of [-24,-10,5,20]){
-   block(x,3.2,-36,1.65,6.4,2.42,0x686a73,'plaster');
-   block(x,6.12,-36,3.51,.86,3.56,0x545867);
+   block(x,3.2,-55,1.65,6.4,2.42,0x686a73,'plaster');
+   block(x,6.12,-55,3.51,.86,3.56,0x545867);
   }
-  block(0,6.87,-36,66,1.1,4.18,0x49515d);
+  block(0,6.87,-55,66,1.1,4.18,0x49515d);
   for(let x=-28;x<=28;x+=7.8){
-   block(x,8.69,-36,7.66,2.56,3.52,0x8592a2);
-   block(x,8.03,-34.18,7.64,.21,.14,0xb7442e);
-   for(let i=0;i<6;i++)block(x-3+i*1.2,8.98,-34.21,.95,.93,.09,0xf1deab,'unlit');
+   block(x,8.69,-55,7.66,2.56,3.52,0x8592a2);
+   block(x,8.03,-53.18,7.64,.21,.14,0xb7442e);
+   for(let i=0;i<6;i++)block(x-3+i*1.2,8.98,-53.21,.95,.93,.09,0xf1deab,'unlit');
   }
  }
  // Local prop sets use the same bounds as the movement and visibility tests.
@@ -1009,7 +1009,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
    });
   }
   if(old){
-   for(const [x,z] of [[-31,12],[-32,-32],[32,26],[33,-15],[18,-37],[-10,-39]]){
+   for(const [x,z] of [[-47,12],[-48,-32],[48,26],[49,-15],[18,-56],[-10,-58]]){
     const base=V(x,0,z),top=V(x+1.48,9.7,z+.67);
     for(let i=0;i<21;i++){
      const q=base.clone().lerp(top,i/21),r=base.clone().lerp(top,(i+1)/21);
@@ -1071,7 +1071,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
    put('bush',r*sin(a),-6,r*cos(a),39,h*2,31,old?0x7b7968:0x667885,'far',[.34,a,.5]);
   }
   if(!night)for(let i=0;i<54;i++){
-   const a=i*pi/27,r=49+random()*27,x=r*sin(a),z=r*cos(a),h=4+random()*(old?9:12),w=6+random()*11;
+   const a=i*pi/27,r=81+random()*23,x=r*sin(a),z=r*cos(a),h=4+random()*(old?9:12),w=6+random()*11;
    block(x,h*.5,z,w,h,w,old?pick([0xdec89e,0xdcb486,0xd59166,0xd7c3a7]):0x84969d,'far');
    block(x,h,z,w+.35,.28,w+.35,old?0x995940:0x606e75,'far');
    for(let k=0;k<4;k++){
@@ -1110,7 +1110,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
  for(const b of level.solids){
   const {x,z,w,d,h,type}=b;
   const m=new T.Mesh(geo.box,styles.metal);m.position.set(x,h/2,z);m.scale.set(w,h,d);m.updateMatrixWorld();solidsMeshes.push(m);
-  if(['van','market','vend','snowcat'].includes(type)||alpine||type==='wing'||type==='wall'||type==='bowl')continue;
+  if(['van','market','vend','snowcat','spire'].includes(type)||alpine||type==='wing'||type==='wall'||type==='bowl')continue;
   if(type==='building'||type==='kiosk'){(old?house:night?shopfront:warehouse)(b,number++);}
   else if(type==='well')fountain(b);
   else if(type==='container')container(b);
@@ -1133,15 +1133,15 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   const ink=i?'#174c5c':'#b6351c';
   const flight=level.stairs.find(t=>t.dir===Math.sign(x)&&z>t.minZ&&z<t.maxZ);
   const ySign=flight?2.24:1.59;
-  block(27.765*Math.sign(x),ySign,z,1.69,1.58,.095,old?0xdbbc92:0xd7d5ca,'metal',a);
-  badge(27.699*Math.sign(x),ySign,z,1.58,1.49,a,name,'transparent',ink,'paint');
+  block(43.765*Math.sign(x),ySign,z,1.69,1.58,.095,old?0xdbbc92:0xd7d5ca,'metal',a);
+  badge(43.699*Math.sign(x),ySign,z,1.58,1.49,a,name,'transparent',ink,'paint');
   const dir=i?'B  →':'←  A';
-  const b=level.solids.filter(s=>s.type==='building'&&s.x*x>0).sort((a,b)=>Math.abs(a.z-3)-Math.abs(b.z-3))[0]||level.galleries[i].main;
+  const b=level.solids.filter(s=>s.type==='building'&&s.x*x>0&&Math.abs(s.x)<27&&Math.abs(s.z)<29).sort((a,b)=>Math.abs(a.z-3)-Math.abs(b.z-3))[0]||level.galleries[i].main;
   const y=Math.min(b.h-.5,alpine?3.39:old?3.61:night?3.51:4.5),u=port?b.x+(i?-3.2:3.2):b.x;
   badge(u,y,b.z+b.d*.5+.48,2.16,.86,0,dir,i?'#204b55':'#a43a22','#fff1da');
   for(const k of [-1,1])block(u+k*.79,y,b.z+b.d*.5+.23,.06,.075,.475,dark);
-  block(x,1.68,-33.74,1.92,1.75,.115,old?0xdfbf95:0xd2d0c5);
-  badge(x,1.68,-33.64,1.92,1.72,0,name,'transparent',ink,'paint');
+  block(x,1.68,-51.74,1.92,1.75,.115,old?0xdfbf95:0xd2d0c5);
+  badge(x,1.68,-51.64,1.92,1.72,0,name,'transparent',ink,'paint');
  }
  // The same step volumes that block rays in the simulation are used for the meshes.
  for(const t of level.stairs){
@@ -1155,10 +1155,10 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   }
   const last=t.steps.at(-1),c=last.z,H=last.h;
   for(const offset of [-1,1]){
-   const z=c+offset*last.d*.32,k=27.72*t.dir;
+   const z=c+offset*last.d*.32,k=43.72*t.dir;
    if(!night){
-    block(t.dir*28.42,2.4,z,1,4.8,.41,old?stone:iron,'stone');
-    block(t.dir*28.42,4.85,z,1.21,.21,.67,old?0xa75d37:0x444e51);
+    block(t.dir*44.42,2.4,z,1,4.8,.41,old?stone:iron,'stone');
+    block(t.dir*44.42,4.85,z,1.21,.21,.67,old?0xa75d37:0x444e51);
    }
    block(k,H+1.96,z,.24,.37,.48,dark);
    block(k-.092*t.dir,H+1.96,z,.101,.287,.36,0xfff5df,'unlit');
@@ -1214,8 +1214,8 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
  let rainfall=null;
  if(night){
   const g=new T.BufferGeometry(),pos=[];
-  for(let i=0;i<2600;i++){
-   const x=random()*59-29.5,z=random()*69-34.5,y=random()*13;
+  for(let i=0;i<5900;i++){
+   const x=random()*90-45,z=random()*106-53,y=random()*13;
    if(level.galleries.some(({open:o})=>Math.abs(x-o.x)<o.w*.5+1.5&&Math.abs(z-o.z)<o.d*.5+.3))continue;
    pos.push(x,y,z,x+.021,y+.24,z-.039);
   }

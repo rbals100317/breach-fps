@@ -2,7 +2,7 @@ import {createObserver} from './observer.js';
 import {createArmory,iconFor} from './armory.js';
 import * as THREE from './vendor/three.module.js';
 import {Match,WEAPONS,PRIMARY,SIDEARMS,clamp,dist,moveActor} from './core.js';
-import {LEVELS,locationName,groundY} from './maps.js';
+import {LEVELS,locationName,groundY,BOUNDS} from './maps.js';
 import {createEnvironment} from './environment.js';
 import {modelFactory} from './actors.js';
 import {POSTERS} from './posters.js';
@@ -330,30 +330,30 @@ function updateModels(dt){
 const radar=$('radar').getContext('2d');
 let blueprint,radarLevel;
 function drawRadar(){
- const c=radar,W=200,H=220,sx=x=>(x+30)/60*W,sz=z=>(z+36)/72*H;
+ const c=radar,W=200,H=220,rx=BOUNDS.x+2,rz=BOUNDS.z+2,sx=x=>(x+rx)/(2*rx)*W,sz=z=>(z+rz)/(2*rz)*H;
  if(radarLevel!==match.level){
   radarLevel=match.level;blueprint=document.createElement('canvas');blueprint.width=400;blueprint.height=440;
   const d=blueprint.getContext('2d');d.scale(2,2);
   d.fillStyle='#15202bea';d.fillRect(0,0,W,H);
-  d.fillStyle='#415058';d.fillRect(sx(-28),sz(-34),sx(28)-sx(-28),sz(34)-sz(-34));
+  d.fillStyle='#415058';d.fillRect(sx(-BOUNDS.x),sz(-BOUNDS.z),sx(BOUNDS.x)-sx(-BOUNDS.x),sz(BOUNDS.z)-sz(-BOUNDS.z));
   d.lineWidth=.6;
   for(const t of radarLevel.stairs){
    for(const step of t.steps){
-    d.strokeStyle='#dec790b3';d.strokeRect(sx(step.x-step.w/2),sz(step.z-step.d/2),step.w/60*W,step.d/72*H);
+    d.strokeStyle='#dec790b3';d.strokeRect(sx(step.x-step.w/2),sz(step.z-step.d/2),step.w/(2*rx)*W,step.d/(2*rz)*H);
    }
   }
   for(const b of radarLevel.solids){
    const wall=b.type==='wall',large=b.type==='building'||b.type==='wing'||wall;
    d.fillStyle=large?'#192632':'#263443';
    d.strokeStyle=wall?'#a7becc':'#9baab2';
-   const x=sx(b.x-b.w/2),y=sz(b.z-b.d/2),w=b.w/60*W,h=b.d/72*H;
+   const x=sx(b.x-b.w/2),y=sz(b.z-b.d/2),w=b.w/(2*rx)*W,h=b.d/(2*rz)*H;
    d.fillRect(x,y,w,h);d.strokeRect(x,y,w,h);
    if(!large){
     d.strokeStyle='#8ba8bd66';d.beginPath();d.moveTo(x,y);d.lineTo(x+w,y+h);d.moveTo(x+w,y);d.lineTo(x,y+h);d.stroke();
    }
   }
   for(const {open:b} of radarLevel.galleries){
-   d.fillStyle='#91cccc4d';d.fillRect(sx(b.x-b.w/2),sz(b.z-b.d/2),b.w/60*W,b.d/72*H);
+   d.fillStyle='#91cccc4d';d.fillRect(sx(b.x-b.w/2),sz(b.z-b.d/2),b.w/(2*rx)*W,b.d/(2*rz)*H);
   }
   d.font='bold 16px Arial';d.textAlign='center';
   for(const s of radarLevel.sites){

@@ -1,4 +1,4 @@
-import {LEVELS,groundY} from './maps.js';
+import {LEVELS,groundY,BOUNDS} from './maps.js';
 
 // This game has a single walkable surface with height supplied by groundY.
 // Decompose the free XZ space into convex cells. A portal is the actual common
@@ -77,7 +77,7 @@ export class NavMesh {
  constructor(level=LEVELS.port,radius=.618){
   this.level=level;this.radius=radius;this.nodes=[];this.portals=[];
   this.stats={searches:0,expanded:0,plans:0,alternatives:0};
-  const x0=-28+radius,x1=28-radius,z0=-34+radius,z1=34-radius;
+  const x0=-BOUNDS.x+radius,x1=BOUNDS.x-radius,z0=-BOUNDS.z+radius,z1=BOUNDS.z-radius;
   const walls=this.walls=level.solids.filter(o=>o.type!=='wall').map(o=>({
    x0:o.x-o.w/2-radius,x1:o.x+o.w/2+radius,z0:o.z-o.d/2-radius,z1:o.z+o.d/2+radius
   }));
@@ -92,7 +92,7 @@ export class NavMesh {
    const free=(start,end)=>{
     if(end-start<EPS)return;
     // Limit aspect ratios in long lanes, while keeping walls and alleyways exact.
-    const bounds=[start,...[-25,-16,-8,0,8,16,25].filter(z=>z>start+1.1&&z<end-1.1),end];
+    const bounds=[start,...[-43,-34,-25,-16,-8,0,8,16,25,34,43].filter(z=>z>start+1.1&&z<end-1.1),end];
     for(let i=1;i<bounds.length;i++){
      const a=bounds[i-1],b=bounds[i],key=a+'|'+b;
      let cell=previous.get(key);

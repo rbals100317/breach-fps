@@ -1,5 +1,5 @@
 import {Match} from './core.js';
-import {LEVELS,locationName} from './maps.js';
+import {LEVELS,locationName,BOUNDS} from './maps.js';
 
 // A separate, CPU-only simulation. It shares the rules and 60 Hz clock with a
 // regular game. It never reads from a live player's session or writes records.
@@ -115,9 +115,9 @@ export function createObserver($,show,current){
   }
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
   ctx.lineJoin='round';ctx.lineCap='round';
-  scale=Math.min((w-25)/60,(h-17)/72);ox=w*.5;oy=h*.5;
+  scale=Math.min((w-25)/(2*BOUNDS.x+4),(h-17)/(2*BOUNDS.z+4));ox=w*.5;oy=h*.5;
   const level=game.level;
-  rectangle(-28,-34,56,68,'#1c303e','#516673');
+  rectangle(-BOUNDS.x,-BOUNDS.z,2*BOUNDS.x,2*BOUNDS.z,'#1c303e','#516673');
   for(const b of level.solids)if(b.type!=='wall')centered(b,'#0b151f','#455868');
   for(const hall of level.galleries)centered(hall.open,'#3c6571aa','#78adbd64');
   for(const s of level.stairs)for(const step of s.steps)centered(step,'#080a0c0a','#80999957');

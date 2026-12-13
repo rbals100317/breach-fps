@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {LEVELS,locationName} from '../dist/maps.js';
+import {LEVELS,locationName,BOUNDS} from '../dist/maps.js';
 import {NavGrid,Match,moveActor,dist,lineBlocked,pointBlocked} from '../dist/core.js';
 
 function seeded(seed){
@@ -11,7 +11,7 @@ for(const map of Object.values(LEVELS)){
  test(id+' | navigate every pair of spawn and objective locations with the actual actor radius',()=>{
   const nav=new NavGrid(map);
   assert.ok(!nav.field(0).includes(-1),'isolated walkable mesh cell');
-  const teams=[29,-29].flatMap(z=>[0,1,2,3,4].map(i=>({x:(i-2)*2.2,z})));
+  const teams=[BOUNDS.spawnZ,-BOUNDS.spawnZ].flatMap(z=>[0,1,2,3,4].map(i=>({x:(i-2)*2.2,z})));
   const locations=[...spawns,...sites,...teams];
   for(const start of locations){
    assert.equal(pointBlocked(start.x,start.z,.4,map),false);
@@ -84,7 +84,7 @@ for(const map of Object.values(LEVELS)){
    const z=(minZ+maxZ)/2;
    let h=0;
    for(let u=width+.08;u>.42;u-=.061){
-    const x=dir*(28-u);
+    const x=dir*(BOUNDS.x-u);
     assert.ok(!pointBlocked(x,z,.34,map));
     const stepY=groundY(map,x,z);
     assert.ok(stepY>=h&&stepY-h<=rise+.001);

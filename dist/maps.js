@@ -1,6 +1,8 @@
-// Metres in x/z. Only solid footprints participate in navigation, occlusion and collision.
+export const BOUNDS=Object.freeze({x:44,z:52,spawnZ:46});
+// Playfield in x/z. Only solid footprints participate in navigation, occlusion and collision.
 function level(id,title,ko,district,weather,preview,sites,spawns,footprints) {
-  const solids=[[-29,0,2,70],[29,0,2,70],[0,-35,60,2],[0,35,60,2]]
+  const {x:X,z:Z}=BOUNDS;
+  const solids=[[-X-1,0,2,2*Z+2],[X+1,0,2,2*Z+2],[0,-Z-1,2*X+4,2],[0,Z+1,2*X+4,2]]
     .map(([x,z,w,d])=>({x,z,w,d,h:id==='akari'?4.6:2.85,type:'wall'}));
   for (const [x,z,w,d,h,type='building',color] of footprints)
     solids.push({x,z,w,d,h,type,color});
@@ -80,8 +82,11 @@ export function locationName(map,p){
   if(site)return map.ko+'  /  '+site.name+' 구역';
   const hall=map.galleries.find(({open:b})=>Math.abs(p.x-b.x)<b.w/2+.25&&Math.abs(p.z-b.z)<b.d/2+.25);
   if(hall)return map.ko+'  /  '+hall.name;
-  const flight=map.stairs.find(t=>p.x*t.dir>28-t.width&&p.z>t.minZ&&p.z<t.maxZ);
+  const flight=map.stairs.find(t=>p.x*t.dir>BOUNDS.x-t.width&&p.z>t.minZ&&p.z<t.maxZ);
   if(flight)return map.ko+'  /  '+flight.name;
+  if(Math.abs(p.x)>27||Math.abs(p.z)>33){
+    return map.ko+'  /  '+outerDistricts[map.id].names[Math.abs(p.z)-6>Math.abs(p.x)?(p.z>0?0:1):(p.x<0?2:3)];
+  }
   const areas={
     alpine:['주차장','산악 전망대','서쪽 산장','정비소','설원 광장'],
     port:['남쪽 하역장','통관소','서쪽 부두','동쪽 부두','하역 통로'],
@@ -120,13 +125,91 @@ function carve(map,[x,z,axis,mid,gap,name]){
  return {main,open,wings,name,axis,alongX,mid,gap};
 }
 
+// Distinct outer blocks and their shortcuts. The original central districts
+// keep their scale, so doors, actors and viewing heights still agree.
+const outerDistricts={
+ alpine:{
+  names:['로프웨이 터미널','산악 구조대','빙하 관측소','스노 파크'],
+  halls:[[-32,-8,8,17,7.4,'x',-9,4.4,'빙하 연구동','GLACIER LAB'],[17,37,17,8,6.5,'z',16,4.6,'남쪽 탑승장','SUD   /   03']],
+  blocks:[
+   [-33,16,8,11,5.8],[32,-30,9,12,7.2],[32,9,8,14,6.7],[-28,-36,12,8,5.9],
+   [-13,37,8,10,5.3],[9,-38,10,7,6.1],[-11,-43,6,6,6.3,'spire'],[33,35,6,6,6.3,'spire'],
+   [-34,34,4.8,2.4,2.51,'snowcat'],[25,-43,4.8,2.4,2.51,'snowcat'],
+   [1,37,5,4,2.46,'cabin'],[-2,-36,4,4.5,2.46,'cabin'],[-33,-23,4,4.2,2.46,'cabin'],
+   [32,-9,4,4.5,2.46,'cabin'],[-38,6,4,4.2,2.46,'cabin'],
+   [32,23,8,4,1.71,'snowpack'],[-25,42,7,4,1.61,'snowpack'],[-14,-33,5,4,1.56,'snowpack'],
+   [9,47,5,3,1.63,'snowpack'],[-39,44,4,3,1.68,'snowpack'],[39,-42,4,6,1.62,'snowpack'],
+   [21,-33,6,3.2,1.62,'snowpack'],[-29,27,5,3,1.6,'snowpack'],[28,45,5,3,1.7,'snowpack']
+  ],
+  points:[[-40,-9,-24,-9],[16,46,16,27],[-39,27,-25,26],[39,18,21,13],[-16,-48,-26,-32],[17,-42,18,-16],[40,-21,28,-7],[-5,44,-17,33]]
+ },
+ akari:{
+  names:['남쪽 환승 광장','북부 순환선','서점 거리','극장 거리'],
+  halls:[[32,17,10,15,10.6,'x',16,4.2,'극장 아케이드','銀 幕 劇 場'],[-16,-38,16,9,8.8,'z',-15.5,4.5,'북부 환승로','北 口 駅']],
+  blocks:[
+   [-32,-10,8,14,8.4],[-33,6,7,7,6.2],[33,-21,8,11,7.1],[-31,34,13,8,9.4],
+   [-12,40,10,10,6.9],[13,36,10,8,7.7],[33,39,9,10,6.5],[9,-40,9,9,10.8],
+   [-33,-36,5.6,5.6,8.6,'spire'],[32,-2,5.6,5.6,8.6,'spire'],
+   [-2,-37,5,3,2.39,'van'],[22,42,5,3,2.39,'van'],
+   [2,37,5,3,2.65,'kiosk'],[-37,21,5,4,2.7,'kiosk'],[24,-36,7,4,2.72,'kiosk'],
+   [36,-36,4,5,2.51,'kiosk'],[-28,-46,4,3,2.55,'kiosk'],
+   [34,6,2.4,4,2.12,'vend'],[-30,23,2.4,4,2.12,'vend'],[16,-32,2.4,4,2.12,'vend'],
+   [-24,43,4.2,3,1.73,'parcel'],[27,30,3.5,3,1.55,'parcel'],[-30,-24,4,3,1.75,'parcel'],
+   [20,-45,4,3,1.66,'parcel'],[-37,44,3.4,3,1.62,'parcel'],[9,46,4,3,1.66,'parcel']
+  ],
+  points:[[40,16,22,16],[-15.5,-48,-15,-22],[-40,13,-24,11],[40,-29,26,-29],[-28,-31,-10,-21],[24,-41,7,-35],[21,34,7,30],[-19,46,-21,25]]
+ },
+ solara:{
+  names:['수로 광장','북쪽 과수원','도예 거리','오렌지 정원'],
+  halls:[[-31,20,10,14,8.4,'x',20.6,3.75,'도예 회랑','CERAMICA'],[33,-13,8,16,7.33,'x',-12,3.7,'오렌지 회랑','ARANCIA']],
+  blocks:[
+   [32,11,8,11,6.1],[-33,-19,7,11,7.5],[-29,-38,12,7,6.4],[17,-38,11,9,7.1],
+   [-13,37,12,9,7.8],[10,41,8,10,6.5],[28,34,11,7,7.6],[-10,-39,7,9,7.4],
+   [33,-36,6,6,8.5,'spire'],[-32,39,6,6,8.5,'spire'],
+   [-34,-3,5,6,4.8],[1,-36,4.4,3.5,1.63,'market'],[-1,37,3.5,4.3,1.65,'market'],
+   [-34,6,4.5,3.8,1.78,'market'],[32,23,3.5,4,1.62,'market'],[31,-2,4,3,1.64,'market'],
+   [-21,-45,4,3,1.61,'stone'],[-24,34,3,3,1.71,'stone'],[23,45,4,4,1.53,'stone'],
+   [-39,-31,4,4,1.72,'stone'],[-27,-30,4.2,3,1.7,'stone'],[-38,30,5,3,1.6,'stone'],
+   [33,-27,6,3,1.66,'stone'],[6,-43,3,3,1.59,'stone'],[36,44,5,3.2,1.71,'stone']
+  ],
+  points:[[-39,20.6,-15,20.6],[40,-12,21,-12],[40,28,20,24],[-41,-16,-28,-4],[-19,-36,-22,-21],[26,-44,23,-20],[18,41,16,22],[-26,44,-19,30]]
+ },
+ port:{
+  names:['자유 무역 지대','북부 화물역','컨테이너 야드','선적장'],
+  halls:[[-33,-9,9,17,6.6,'x',-8,4.6,'세관 검사장','CUSTOMS  03'],[15,-38,16,9,7.2,'z',15,4.5,'화물역 통로','RAIL   /   04']],
+  blocks:[
+   [-14,39,6,6,7.7,'spire'],[33,9,6,6,7.7,'spire'],[-31,10,4,13,2.74,'container',0x457890],
+   [31,-20,4,12,2.74,'container',0xad5238],[35,-34,11,4,2.7,'container',0x3c7272],
+   [-28,-37,12,4,2.7,'container',0xe69b42],[-32,-26,11,4,2.7,'container',0xb05332],
+   [29,30,4,12,2.74,'container',0x2d647b],[-29,34,4,11,2.7,'container',0x40878e],
+   [-21,33,4,8,2.7,'container',0xb95338],[-11,-35,4,10,2.73,'container',0x48798d],
+   [16,34,12,4,2.73,'container',0xc05830],[-1,37,9,4,2.73,'container',0x2c706d],
+   [33,-4,4,9,2.7,'container',0xd1993c],[21,43,10,4,2.7,'container',0x4c7888],
+   [32,19,5,3,2.39,'van'],[-32,21,5,3,2.39,'van'],[-25,44,5,3,2.39,'van'],
+   [0,-39,5,3,2.39,'van'],[38,40,6,4,1.86,'crate'],[7,45,3,4,1.91,'crate'],
+   [-37,36,4,5,2.12,'crate'],[-18,-43,5,3.5,1.72,'crate'],[26.5,-36,3,4,1.85,'crate'],
+   [-26,1.6,3.2,2.9,1.54,'crate'],[36,-42,4,3,1.64,'crate'],[-35,-45,4,5,1.76,'crate']
+  ],
+  points:[[-41,-8,-22,-8],[15,-48,15,-26],[39,-10,25,-12],[-39,23,-24,26],[25,-43,17,-29],[-25,-31,-13,-30],[26,38,22,27],[-6,44,-10,33]]
+ }
+};
+
+
 for(const map of Object.values(LEVELS)){
+ const {blocks,points,halls}=outerDistricts[map.id];
+ for(const [x,z,w,d,h,type='building',color] of blocks)map.solids.push({x,z,w,d,h,type,color});
+ map.spawns.push(...points.map(([x,z,fx,fz])=>({x,z,yaw:Math.atan2(x-fx,z-fz)})));
  map.galleries=galleryPlan[map.id].map(spec=>carve(map,spec));
+ for(const [x,z,w,d,h,axis,mid,gap,name,sign] of halls){
+  map.solids.push({x,z,w,d,h,type:'building'});
+  map.galleries.push({...carve(map,[x,z,axis,mid,gap,name]),sign});
+ }
+ terraces[map.id].push([-1,-50,-39,3.7,7,'북서 전망대'],[1,26,36,3.5,7,'남동 전망대']);
  map.stairs=terraces[map.id].map(([dir,minZ,maxZ,width,n,name])=>{
   const rise=.135,run=.325;
   const steps=Array.from({length:n},(_,j)=>{
    const w=width-run*j;
-   return {type:'step',x:dir*(28-w/2),z:(maxZ+minZ)/2,w,d:maxZ-minZ-2*run*j,h:rise*(j+1)};
+   return {type:'step',x:dir*(BOUNDS.x-w/2),z:(maxZ+minZ)/2,w,d:maxZ-minZ-2*run*j,h:rise*(j+1)};
   });
   return {name,dir,width,minZ,maxZ,steps,run,rise};
  });
@@ -134,7 +217,7 @@ for(const map of Object.values(LEVELS)){
 }
 export function groundY(level,x,z){
  for(const t of level.stairs){
-  const depth=Math.min(t.width-(28-t.dir*x),z-t.minZ,t.maxZ-z);
+  const depth=Math.min(t.width-(BOUNDS.x-t.dir*x),z-t.minZ,t.maxZ-z);
   if(depth>=0)return t.rise*Math.min(t.steps.length,1+Math.floor(depth/t.run));
  }
  return 0;

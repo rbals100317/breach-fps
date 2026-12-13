@@ -1,9 +1,9 @@
 import {NavMesh} from './navigation.js';
 import {BotDirector} from './ai.js';
-import {LEVELS,groundY} from './maps.js';
+import {LEVELS,groundY,BOUNDS} from './maps.js';
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
-export const ARENA={minX:-28,maxX:28,minZ:-34,maxZ:34};
+export const ARENA={minX:-BOUNDS.x,maxX:BOUNDS.x,minZ:-BOUNDS.z,maxZ:BOUNDS.z};
 export const SITES=LEVELS.port.sites,SOLIDS=LEVELS.port.solids,DM_SPAWNS=LEVELS.port.spawns;
 // Game balance and presentation data. Times are in simulation seconds.
 export const WEAPONS={
@@ -32,7 +32,7 @@ export function moveActor(a,dx,dz,level=LEVELS.port){
   a[axis]+=(axis==='x'?dx:dz)/steps;
   for(const b of level.solids){const px=b.x-b.w/2-r,qx=b.x+b.w/2+r,pz=b.z-b.d/2-r,qz=b.z+b.d/2+r;if(a.x>px&&a.x<qx&&a.z>pz&&a.z<qz){a[axis]=axis==='x'?(dx>0?px:qx):(dz>0?pz:qz);}}
  }
- a.x=clamp(a.x,-27.6,27.6);a.z=clamp(a.z,-33.6,33.6);
+ a.x=clamp(a.x,ARENA.minX+.4,ARENA.maxX-.4);a.z=clamp(a.z,ARENA.minZ+.4,ARENA.maxZ-.4);
 }
 // Keep the public 2.x constructor for older clients. Routing uses polygon portals.
 export const NavGrid=NavMesh;
@@ -51,7 +51,7 @@ export class Match{
   let p;
   if(this.mode==='dm'){
    const options=this.level.spawns.map(s=>({...s,safety:Math.min(...this.actors.filter(b=>b!==a&&b.alive).map(b=>dist(b,s)),90)+this.rng()*3}));options.sort((a,b)=>b.safety-a.safety);p=options[0];
-  }else{const attacking=a.team===this.attackTeam,index=a.id%5;p={x:(index-2)*2.2,z:attacking?29:-29};}
+  }else{const attacking=a.team===this.attackTeam,index=a.id%5;p={x:(index-2)*2.2,z:attacking?BOUNDS.spawnZ:-BOUNDS.spawnZ};}
   Object.assign(a,{x:p.x,y:groundY(this.level,p.x,p.z),z:p.z,vy:0,airborne:false,yaw:p.yaw??(a.team!==this.attackTeam?Math.PI:0),health:100,alive:true,armor:this.mode==='dm'?100:a.armor,invulnerable:this.time+(this.mode==='dm'?2:0),reloadAt:0,fireAt:0,target:null,lastSeen:-99,seenFor:0,path:[],goal:null,action:0,routeKey:null,thinkAt:this.time+this.rng()*.3});
   if(this.mode==='dm'){
    if(a.cpu){

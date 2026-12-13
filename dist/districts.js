@@ -152,13 +152,13 @@ export function districts({T,root,level,geo,styles,put,block,beam,badge,glow,fac
      const q=(k+.5)/26*2-1,top=1.81+gap*.5*Math.sqrt(1-q*q);
      if(top<cap)part(u+q*gap*.5,(top+cap)/2,.003,gap/26+.01,cap-top+.02,.18,facade,'plaster');
     }
-    sign(f,u,4.04,1.82,.466,id?'TELA':'MERCATO','#2e4946','#ffe7b1',.52);
+    sign(f,u,4.04,2.15,.466,hall.sign||(id?'TELA':'MERCATO'),'#2e4946','#ffe7b1',.52);
    }else{
     for(let s of [-1,1]){
      part(u+s*gap*.5,cap*.5,.109,.232,cap,.28,trim);
      if(port||alpine)for(let k=0;k<8;k++)part(u+s*gap*.5,.3+k*.36,.27,.26,.183,.051,port?0xfbb638:0xd9492d);
     }
-    const name=alpine?(id?'SKI SERVICE':'▲  NORD  2480'):port?(id?'EAST   /   02':'WEST   /   01'):(id?'青  空  通  り':'灯  り  横  丁');
+    const name=hall.sign||(alpine?(id?'SKI SERVICE':'▲  NORD  2480'):port?(id?'EAST   /   02':'WEST   /   01'):(id?'青  空  通  り':'灯  り  横  丁'));
     sign(f,u,cap+.131,Math.min(gap+.14,5.4),alpine?1.03:.75,name,alpine?'#9d301e':port?'#284151':id?'#165961':'#a82816','#fff2d2',.566);
     part(u,cap-.45,.335,gap*.82,.054,.144,glowColor,'unlit');
     glow(...at(u,cap-.46,.49),3.84,glowColor,.28);
@@ -353,7 +353,7 @@ export function districts({T,root,level,geo,styles,put,block,beam,badge,glow,fac
   }
   for(let l=0;l<rings;l++)for(let i=0;i<n;i++){
    const t=i/n,k=l/(rings-1),a=t*2*pi;
-   const r=41+k*107+curve(t,25)*9;
+   const r=70+k*92+curve(t,25)*9;
    const h=peak(t+.001*l,k)+random()*1.34;
    xyz.push(cos(a)*r,h,sin(a)*r);height.push(h);
    const j=l*n+i,q=l*n+(i+1)%n;
@@ -369,14 +369,14 @@ export function districts({T,root,level,geo,styles,put,block,beam,badge,glow,fac
   }
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   root.add(new T.Mesh(g,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,flatShading:true})));
-  for(let k=0;k<138;k++){
-   const a=random()*pi*2,r=38+random()*22;
+  for(let k=0;k<215;k++){
+   const a=random()*pi*2,r=49+random()*34;
    const x=cos(a)*r,z=sin(a)*r;
-   if(Math.abs(x)>32||Math.abs(z)>39)fir(x,z,5+random()*10);
+   if(Math.abs(x)>48||Math.abs(z)>56)fir(x,z,5+random()*10);
   }
  }
  function cableCars(){
-  for(const x of [-38,32.7]){
+  for(const x of [-51,51]){
    const z=1.61;
    put('rod',x,8.52,z,.77,17.04,.77,0x525c66,'far');
    block(x,16.59,z,1.34,.68,7.1,0x333f4b,'far');
@@ -385,8 +385,8 @@ export function districts({T,root,level,geo,styles,put,block,beam,badge,glow,fac
     for(let k=-3;k<=3;k++)put('rod',x+k*.46,17,z+s*2.61,.41,.298,.41,dark,'far',[pi/2,0,0]);
    }
   }
-  const y=x=>x<-38?17.21+(-38-x)*19.79/67:x>32.7?17.21+(x-32.7)*18.79/72.3:
-   17.21-3.28*(1-((x+2.65)/35.35)**2);
+  const y=x=>x<-51?17.21+(-51-x)*19.79/54:x>51?17.21+(x-51)*18.79/54:
+   17.21-3.28*(1-(x/51)**2);
   // Each cabin is two shared instance batches, for the outer frame and glass.
   const carKit=()=>{
    const g=new T.Group(),parts={metal:[],glass:[]},obj=new T.Object3D();
@@ -441,9 +441,9 @@ export function districts({T,root,level,geo,styles,put,block,beam,badge,glow,fac
   for(const s of [-1,1]){
    for(let l=0;l<2;l++){
     const at=x=>[x,y(x)+l*.31,1.61+s*2.61];
-    for(let k=0;k<36;k++)beam(at(-38+70.7*k/36),at(-38+70.7*(k+1)/36),.049,dark,'far');
-    beam(at(-38),[-105,37,1.61+s*2.61],.05,dark,'far');
-    beam(at(32.7),[105,36,1.61+s*2.61],.05,dark,'far');
+    for(let k=0;k<36;k++)beam(at(-51+102*k/36),at(-51+102*(k+1)/36),.049,dark,'far');
+    beam(at(-51),[-105,37,1.61+s*2.61],.05,dark,'far');
+    beam(at(51),[105,36,1.61+s*2.61],.05,dark,'far');
    }
    for(let j=0;j<6;j++){
     const g=car.clone();root.add(g);
@@ -456,8 +456,8 @@ export function districts({T,root,level,geo,styles,put,block,beam,badge,glow,fac
  }
  function flurries(){
   const g=new T.BufferGeometry(),v=[];
-  for(let i=0;i<6700;i++){
-   const x=random()*66-33,z=random()*72-36;
+  for(let i=0;i<14400;i++){
+   const x=random()*94-47,z=random()*106-53;
    if(!level.galleries.some(({open:o})=>Math.abs(x-o.x)<o.w/2+2.9&&Math.abs(z-o.z)<o.d/2+.21))v.push(x,random()*14,z);
   }
   g.setAttribute('position',new T.Float32BufferAttribute(v,3));
@@ -498,6 +498,81 @@ export function districts({T,root,level,geo,styles,put,block,beam,badge,glow,fac
    if(b.type==='cabin')cabin(b,n++%3);
   }
  }
+ // A distinct silhouette at both ends of each district. All ground-level
+ // pieces sit inside the matching solid, leaving the outer lanes walkable.
+ function spire(b,index){
+  const {x,z,h,w,d}=b;
+  const paint=alpine?0xb3422c:market?0x283442:coast?0xdfc08d:0x537884;
+  const accent=market?(index?0xf9ab68:0x67dbec):coast?0x428182:port?0xe1a53e:winter;
+  const label=alpine?(index?'RESCUE   02':'OBS.   01'):coast?(index?'FARO':'PORTO'):port?(index?'PIER    8':'YARD    7'):(index?'映  画  館':'古  本  屋');
+  block(x,h/2,z,w,h,d,paint,coast||market?'plaster':'metal');
+  block(x,.42,z,w+.157,.84,d+.157,coast?0xb89367:dark,'stone');
+  for(const v of [.88,3.85,h-.27,h])block(x,v,z,w+.36,v===h?.17:.23,d+.36,v===h?accent:coast?0xa76644:dark);
+  faces(b,f=>{
+   const {part,j,at}=f;
+   for(const s of [-1,1]){
+    part((w*.5-.17)*s,h*.49,.084,.227,h*.98,.18,coast?0xf1d9ac:dark);
+    if(!coast)for(let t=0;t<6;t++)part(s*(w*.5-.17),.42+t*.32,.194,.22,.139,.058,accent);
+   }
+   if(coast){
+    arch(f,0,1.9,1.43,.36,0xf9dfa6);
+    part(0,1.28,.093,2.32,2.56,.177,0x69412e);
+    for(let t=-5;t<=5;t++)part(t*.194,1.27,.21,.177,2.46,.09,0x345455,'timber');
+    shopWindow(f,0,5.95,1.64,2.05,0x2a3b3e,false,0x3a6057);
+    for(const side of [-1,1])part(side*1.31,5.95,.24,.86,2.06,.19,0x2a6967);
+    sign(f,0,3.84,2.19,.63,label,'#285650','#fff3ce',.44);
+    for(const k of [-1,1])plant(...at(1.91*k,3.98,.16),.72);
+   }else{
+    if(j%2===0){
+     part(0,1.51,.058,3.18,3.04,.124,dark);
+     for(let i=0;i<19;i++)part(0,.116+i*.147,.145,2.91,.14,.08,market?steel:alpine?0x96422d:0x50707b);
+    }else{
+     shopWindow(f,0,1.79,3.8,1.72,market?accent:0xc0ceb7,market||alpine);
+     for(const k of [-1,1])part(k*1.74,1.71,.281,.18,1.65,.145,dark);
+    }
+    sign(f,0,3.4,3.18,.63,label,market?(index?'#a1441e':'#12506b'):alpine?'#782f2b':'#274054','#ffefcd',.38);
+    if(market){
+     part(0,6.08,.125,4.67,3.67,.247,dark);
+     for(const t of [-1,1]){
+      part(t*2.24,6.09,.261,.081,3.56,.077,accent,'unlit');
+      part(0,6.06+1.71*t,.26,4.54,.079,.091,accent,'unlit');
+     }
+     f.text(0,6.08,.268,4.33,3.32,index?'銀 幕':'物 語','#1f3544','#ffedbd',index?'sunset':'poster');
+     glow(...at(0,5.19,.42),6.3,accent,.47);
+    }else{
+     shopWindow(f,0,h-1.28,w-.77,1.24,alpine?0xffd89a:0x29454f,alpine);
+     if(alpine)glow(...at(0,h-1.31,.31),3.14,0xffbe76,.25);
+     if(port)for(let i=0;i<6;i++)part(0,4.19+i*.137,.095,w-.9,.072,.177,dark);
+    }
+   }
+  });
+  if(alpine){
+   put('drum',x,h+.34,z,4.52,.67,4.52,steel);
+   put('dome',x,h+.64,z,4.28,4.18,4.28,winter,'fine');
+   for(let i=0;i<18;i++){
+    const theta=i*Math.PI/9;
+    const knot=j=>[x+2.16*cos(theta)*cos(j*pi/20),h+.62+2.1*sin(j*pi/20),z+2.16*sin(theta)*cos(j*pi/20)];
+    for(let j=0;j<10;j++)beam(knot(j),knot(j+1),.04,0x8592a0,'fine');
+   }
+  }else if(coast){
+   put('drum',x,h+.44,z,4.72,.83,4.72,0x9e6039);
+   put('dome',x,h+.78,z,4.66,4.66,4.66,0x398486,'metal');
+   put('rod',x,h+3.32,z,.113,.96,.113,brass);
+   put('orb',x,h+3.77,z,.369,.38,.369,brass);
+  }else{
+   for(const s of [-1,1])for(const q of [-1,1]){
+    beam([x+s*1.78,h,z+q*1.78],[x+s*.51,h+4.6,z+q*.51],.15,dark);
+    beam([x+s*1.78,h,z+q*1.78],[x-s*.51,h+4.6,z+q*.51],.081,accent,'fine');
+   }
+   block(x,h+4.45,z,1.55,.232,1.55,dark);
+   put('rod',x,h+5.82,z,.152,3.12,.152,steel);
+   for(let k=0;k<4;k++)block(x,h+5+k*.45,z,2.7-k*.43,.095,.091,dark);
+   put('orb',x,h+7.43,z,.284,.284,.284,0xff5427,'unlit');
+   glow(x,h+7.43,z,2.74,0xff3314,.64);
+  }
+ }
+ level.solids.filter(b=>b.type==='spire').forEach(spire);
+
  level.galleries.forEach(gallery);
  return elapsed=>{for(const f of anim)f(elapsed);};
 }
