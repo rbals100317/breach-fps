@@ -75,6 +75,27 @@ try{
   await page.screenshot({path:'frames/'+label+'.jpg',quality:89});
  };
  await snap('lobby');
+ await page.click('#openLab');
+ await snap('lab-dm');
+ const observe=()=>page.evaluate(()=>window.breachDiagnostics().observation);
+ assert.ok((await observe()).running);
+ await page.select('#labMode','tactical');
+ await page.select('#labMap','solara');
+ await page.click('[data-runner="2"]');
+ await page.click('#labPlay');await snap('lab-tactical');
+ const paused=await observe();
+ assert.equal(paused.map,'solara');assert.equal(paused.bot,2);assert.equal(paused.running,false);
+ await page.evaluate(()=>window.stepGame(5));assert.equal((await observe()).time,paused.time);
+ await page.click('#labMesh');await page.click('#labRoute');
+ await page.select('#labSpeed','3');await page.click('#labPlay');
+ await page.evaluate(()=>window.stepGame(6));
+ assert.ok((await observe()).time-paused.time>1.7);
+ await snap('lab-filter');
+ await page.keyboard.press('Escape');
+ assert.equal(await observe(),null);
+ assert.equal(await page.evaluate(()=>window.breachDiagnostics().map),'alpine');
+
+
  await page.setViewport({width:1024,height:600});
  await snap('compact');
  await page.setViewport({width:1152,height:648});

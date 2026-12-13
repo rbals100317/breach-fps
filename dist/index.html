@@ -7,7 +7,7 @@
 <main id="menu" class="hidden">
  <header class="masthead">
   <div class="brand"><svg viewBox="0 0 40 36" aria-hidden="true"><path d="M1 1h36L21 17H10L17 10H1zm0 18h20l-16 16H1zm25 0h12L22 35H10z"/></svg><span>BREACH</span></div>
-  <div class="quick"><span id="record"></span><button id="settingsBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11m4 0h3M3 12h4m4 0h10M3 19h9m4 0h5"/><circle cx="16" cy="5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="14" cy="19" r="2"/></svg>설정 · 조작법</button><button id="fullscreen" title="전체 화면" aria-label="전체 화면 전환"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></div>
+  <div class="quick"><span id="record"></span><button id="openLab" title="CPU 전용 경기에서 이동 경로 관찰"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>CPU 관찰</button><button id="settingsBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11m4 0h3M3 12h4m4 0h10M3 19h9m4 0h5"/><circle cx="16" cy="5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="14" cy="19" r="2"/></svg>설정 · 조작법</button><button id="fullscreen" title="전체 화면" aria-label="전체 화면 전환"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></div>
  </header>
  <section class="menu-content">
   <div class="eyebrow"><i></i> SINGLE PLAYER &nbsp; / &nbsp; CPU MATCH</div>
@@ -55,6 +55,37 @@
     <button id="armEquip" class="primary"></button>
    </footer>
   </div>
+ </div>
+</section>
+<section id="lab" class="hidden" aria-label="CPU 경기 관찰">
+ <header><div class="brand">BREACH <em>/</em> <b>CPU 관찰</b></div><button id="labBack">로비로 돌아가기　<kbd>ESC</kbd></button></header>
+ <div class="lab-layout">
+  <div class="plot">
+   <canvas id="paths" aria-label="봇을 클릭하면 해당 봇의 이동 경로가 표시됩니다"></canvas>
+   <div id="labStatus"></div>
+  </div>
+  <section class="lab-data">
+   <div class="eyebrow"><i></i> CPU MATCH　/　<span id="labTime"></span></div>
+   <h2 id="labHeading">CPU 관찰</h2>
+   <div class="lab-pickers">
+    <select id="labMap" aria-label="관찰할 맵"></select>
+    <select id="labMode" aria-label="관찰할 경기 모드"><option value="dm">데스매치</option><option value="tactical">5 대 5 폭파전</option></select>
+   </div>
+   <div id="labRoster" role="group" aria-label="관찰 대상"></div>
+   <div id="labReading"><b id="labName"></b><span id="labIntent"></span></div>
+   <p id="labObjective"></p>
+   <div class="lab-layers">
+    <label><input type="checkbox" id="labMesh" checked><i></i>이동 가능 구역 <small id="cellTotal"></small></label>
+    <label><input type="checkbox" id="labRoute" checked><i></i>A* 탐색 경로 <small id="portalsCrossed"></small></label>
+    <label><input type="checkbox" id="labFunnel" checked><i></i>Funnel 이동선 <small id="pointsLeft"></small></label>
+   </div>
+   <div class="lab-actions">
+    <button id="labPlay" class="primary">일시정지</button>
+    <select id="labSpeed" aria-label="관찰 속도"><option value=".5">0.5배속</option><option value="1" selected>1배속</option><option value="3">3배속</option></select>
+    <button id="labReset">다시 시작</button>
+   </div>
+   <p class="lab-note">지도나 목록에서 봇을 골라 보세요. 관찰 경기는 내 기록에 포함되지 않습니다.</p>
+  </section>
  </div>
 </section>
 <div id="hud" class="hidden">

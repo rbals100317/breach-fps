@@ -1,3 +1,4 @@
+import {createObserver} from './observer.js';
 import {createArmory,iconFor} from './armory.js';
 import * as THREE from './vendor/three.module.js';
 import {Match,WEAPONS,PRIMARY,SIDEARMS,clamp,dist,moveActor} from './core.js';
@@ -23,6 +24,7 @@ rimLight.position.set(-.54,1,-2.18);viewLight.position.set(-1,3,1);
 viewScene.add(viewAmbient,viewLight,rimLight);
 const modelKit=modelFactory(THREE);
 const armory=createArmory(THREE,renderer,modelKit,$,show);
+const observer=createObserver($,show,()=>({map:currentLevel.id,mode,difficulty:$('difficulty').value}));
 const mapList=['alpine','solara','akari','port'];
 let currentLevel=LEVELS.alpine,world,solidsMeshes=[],menuTime=0,viewAim=0,drawProgress=0,swayX=0,swayY=0;
 try{currentLevel=LEVELS[localStorage.getItem('breach-map')]||LEVELS.alpine;}catch{}
@@ -171,7 +173,7 @@ $('deploy').onclick=startGame;$('again').onclick=startGame;$('resultLobby').oncl
 document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===$('game');if(!locked&&started&&!paused&&!shopOpen&&!settingsOpen&&match.phase!=='ended')pauseGame();});
 document.addEventListener('pointerlockerror',()=>{dragLook=true;});
 document.addEventListener('contextmenu',e=>{if(started)e.preventDefault();});
-document.addEventListener('keydown',e=>{if(armory.active){armory.keyboard(e);return;}if(!started){
+document.addEventListener('keydown',e=>{if(observer.active){observer.keyboard(e);return;}if(armory.active){armory.keyboard(e);return;}if(!started){
  if(e.code==='Escape'&&settingsOpen)closeSettings();
  if(!settingsOpen&&e.target.tagName!=='SELECT'&&!e.repeat){
   if(e.code==='ArrowRight')cycleMap(1);
@@ -421,6 +423,7 @@ function animate(now){
  requestAnimationFrame(animate);
  if(document.hidden||(!started||paused||settingsOpen||match?.phase==='ended')&&now-lastFrame<1000/30)return;
  const dt=Math.min(Math.max(0,now-lastFrame)/1000,.1);lastFrame=now;if(!started||!paused)renderTime+=dt;renderer.info.reset();monitor(now);
+ if(observer.active){observer.render(dt);return;}
  if(armory.active){armory.render(renderTime);return;}
  if(started&&match){if(!paused&&!settingsOpen&&match.phase!=='ended'){
   stepAccumulator+=dt;let count=0;while(stepAccumulator>=1/60&&count++<6){if(!shopOpen)updatePlayer(1/60);match.update(1/60,{interact:keys.has('KeyE')&&!shopOpen&&match.player.move<.8});handleEvents();stepAccumulator-=1/60;}
@@ -442,4 +445,4 @@ function animate(now){
 addEventListener('resize',()=>{renderer.setSize(innerWidth,innerHeight);applyQuality();camera.aspect=innerWidth/innerHeight;viewCamera.aspect=camera.aspect;camera.updateProjectionMatrix();viewCamera.updateProjectionMatrix();});
 show('loading',false);show('menu');requestAnimationFrame(animate);
 // Read-only diagnostics for local QA; no gameplay controls are exposed.
-window.breachDiagnostics=()=>({ready:true,gear:match?.player.slot,armory:armory.active,map:currentLevel.id,resources:{...renderer.info.memory},mode:match?.mode||'lobby',phase:match?.phase,round:match?.round,bomb:match?.bomb?{state:match.bomb.state,timer:match.bomb.timer}:null,actors:match?.actors.map(a=>({id:a.id,alive:a.alive,x:a.x,z:a.z,kills:a.kills,health:a.health})),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles});
+window.breachDiagnostics=()=>({ready:true,gear:match?.player.slot,armory:armory.active,observation:observer.snapshot(),map:currentLevel.id,resources:{...renderer.info.memory},mode:match?.mode||'lobby',phase:match?.phase,round:match?.round,bomb:match?.bomb?{state:match.bomb.state,timer:match.bomb.timer}:null,actors:match?.actors.map(a=>({id:a.id,alive:a.alive,x:a.x,z:a.z,kills:a.kills,health:a.health})),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles});

@@ -142,3 +142,18 @@ test('only one objective reservation, another bot takes over on death',()=>{
  assert.notEqual(board.assigned,first);assert.equal(m.actors[board.assigned].intent,'recover');
 });
 
+
+for(const mode of ['dm','tactical'])test(mode+' | spectator match runs the full CPU roster and terminates',()=>{
+ const m=new Match({mode,map:'akari',spectator:true,rng:seeded(154)});
+ assert.ok(m.actors.every(a=>a.cpu&&a.board));
+ assert.equal(m.actors.length,mode==='dm'?8:10);
+ for(let tick=0;tick<60*2000&&m.phase!=='ended';tick++){
+  m.update(1/60);m.events.length=0;
+  if(tick%120===0)for(const a of m.actors)if(a.alive)assert.equal(pointBlocked(a.x,a.z,.35,m.level),false);
+ }
+ assert.equal(m.phase,'ended');
+ assert.ok(m.bots.stats.decisions>100);
+ if(mode==='tactical')assert.equal(Math.max(...m.score),7);
+ else assert.ok(m.actors[m.result].kills>0);
+});
+

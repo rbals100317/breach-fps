@@ -38,11 +38,11 @@ export function moveActor(a,dx,dz,level=LEVELS.port){
 export const NavGrid=NavMesh;
 const names=['YOU','ECHO','NOVA','FLINT','SAGE','VIPER','GHOST','ONYX','KITE','ROOK'];
 export class Match{
- constructor({mode='dm',difficulty='normal',weapon='ar',sidearm='pistol',map='port',rng=Math.random}={}){
+ constructor({mode='dm',difficulty='normal',weapon='ar',sidearm='pistol',map='port',rng=Math.random,spectator=false}={}){
   if(!PRIMARY.includes(weapon))weapon='ar';
   if(!SIDEARMS.includes(sidearm))sidearm='pistol';
   this.mode=mode;this.difficulty=difficulty;this.cfg=DIFFICULTIES[difficulty];this.rng=rng;this.level=LEVELS[map]||LEVELS.port;this.nav=new NavMesh(this.level);this.bots=new BotDirector(this,{lineBlocked,moveActor,weapons:WEAPONS});this.time=0;this.events=[];this.score=[0,0];this.round=0;this.attackTeam=0;this.roundSite=0;this.result=null;this.bomb=null;this.phase='live';this.phaseTime=0;this.limit=300;this.fragLimit=20;this.actors=[];
-  for(let i=0;i<(mode==='dm'?8:10);i++)this.actors.push({id:i,name:names[i],team:mode==='dm'?i:(i<5?0:1),kills:0,deaths:0,money:4000,primary:weapon,slot:weapon,sidearm,health:100,armor:0,alive:true,x:0,y:0,z:0,vy:0,yaw:0,fireAt:0,reloadAt:0,invulnerable:0,respawnAt:0,seenFor:0,target:null,thinkAt:0,path:[],goal:null,action:0,lastSeen:-99,ammo:{},move:0});
+  for(let i=0;i<(mode==='dm'?8:10);i++)this.actors.push({id:i,cpu:i>0||spectator,name:i===0&&spectator?'ATLAS':names[i],team:mode==='dm'?i:(i<5?0:1),kills:0,deaths:0,money:4000,primary:weapon,slot:weapon,sidearm,health:100,armor:0,alive:true,x:0,y:0,z:0,vy:0,yaw:0,fireAt:0,reloadAt:0,invulnerable:0,respawnAt:0,seenFor:0,target:null,thinkAt:0,path:[],goal:null,action:0,lastSeen:-99,ammo:{},move:0});
   if(mode==='tactical')this.newRound();else this.actors.forEach(a=>this.spawn(a));
  }
  get player(){return this.actors[0];}
@@ -54,15 +54,15 @@ export class Match{
   }else{const attacking=a.team===this.attackTeam,index=a.id%5;p={x:(index-2)*2.2,z:attacking?29:-29};}
   Object.assign(a,{x:p.x,y:groundY(this.level,p.x,p.z),z:p.z,vy:0,airborne:false,yaw:p.yaw??(a.team!==this.attackTeam?Math.PI:0),health:100,alive:true,armor:this.mode==='dm'?100:a.armor,invulnerable:this.time+(this.mode==='dm'?2:0),reloadAt:0,fireAt:0,target:null,lastSeen:-99,seenFor:0,path:[],goal:null,action:0,routeKey:null,thinkAt:this.time+this.rng()*.3});
   if(this.mode==='dm'){
-   if(a.id){
+   if(a.cpu){
     const cycle=['ar','swift','nival','smg','forge','sniper','crown','ar'];
-    const pick=cycle[(a.id-1+a.deaths)%cycle.length];
+    const pick=cycle[(a.id+cycle.length-1+a.deaths)%cycle.length];
     a.sidearm=pick==='crown'?'crown':'pistol';a.primary=pick;
    }
    a.slot=a.primary;
   }
   a.ammo={};for(const [key,w] of Object.entries(WEAPONS))a.ammo[key]={mag:w.mag,reserve:w.reserve};
-  if(a.id)this.bots.reset(a);
+  if(a.cpu)this.bots.reset(a);
   this.emit('spawn',{actor:a.id});
  }
  newRound(){
@@ -70,8 +70,8 @@ export class Match{
   this.round++;this.attackTeam=this.round<=6?0:1;this.roundSite=this.rng()<.5?0:1;this.phase='buy';this.phaseTime=12;this.bomb={state:'carried',carrier:this.actors.find(a=>a.team===this.attackTeam).id,x:0,z:0,timer:40,progress:0,defuser:null};
   this.actors.forEach(a=>{
    if(!a.alive){a.primary='pistol';a.sidearm='pistol';a.slot='pistol';a.armor=0;}
-   if(a.id){
-    a.primary=['ar','smg','swift','forge','ar','nival','ar','sniper','smg'][(a.id+this.round-2)%9];
+   if(a.cpu){
+    a.primary=['ar','smg','swift','forge','ar','nival','ar','sniper','smg'][(a.id+this.round+7)%9];
     a.sidearm=a.id%3?'pistol':'crown';a.armor=100;
    }
    a.slot=a.primary;
@@ -122,7 +122,7 @@ export class Match{
   for(const a of this.actors){if(a.reloadAt&&this.time>=a.reloadAt){const w=WEAPONS[a.slot],ammo=a.ammo[a.slot],n=Math.min(w.mag-ammo.mag,ammo.reserve);ammo.mag+=n;ammo.reserve-=n;a.reloadAt=0;}if(!a.alive&&this.mode==='dm'&&this.time>=a.respawnAt)this.spawn(a);}
   if(this.phase==='buy'||this.phase==='roundEnd'){this.phaseTime-=dt;if(this.phaseTime<=0){if(this.phase==='buy'){this.phase='live';this.phaseTime=105;this.emit('live');}else if(Math.max(...this.score)>=7)this.endMatch(this.score[0]>this.score[1]?0:1);else this.newRound();}return;}
   if(this.mode==='dm'){this.limit-=dt;if(this.limit<=0){this.endMatch([...this.actors].sort((a,b)=>b.kills-a.kills||a.deaths-b.deaths)[0].id);return;}}
-  this.interact(this.player,interact,dt);
+  if(!this.player.cpu)this.interact(this.player,interact,dt);
   this.updateBots(dt);
   if(this.mode==='tactical'&&this.phase==='live'){
    const b=this.bomb;this.phaseTime-=dt;

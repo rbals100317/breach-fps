@@ -44,7 +44,7 @@ export class Blackboard {
   }
   for(const id of this.destinations.keys())if(!match.actors[id].alive)this.destinations.delete(id);
   this.traffic.clear();
-  const group=match.actors.filter(a=>a.id&&a.alive&&a.team===this.team);
+  const group=match.actors.filter(a=>a.cpu&&a.alive&&a.team===this.team);
   for(const bot of group)if(bot.path.length){
    for(const edge of bot.corridor)this.traffic.set(edge,(this.traffic.get(edge)||0)+1);
   }
@@ -214,7 +214,7 @@ export class BotDirector {
   const m=this.match;
   const avoid=detour?bot.corridor.slice(0,4).map(id=>[id,12]):undefined;
   const plan=m.nav.plan(bot,bot.goal,{rng:m.rng,traffic:bot.board.traffic,locked:bot.lockedGoal,avoid});
-  bot.path=plan.path;bot.corridor=plan.edges;bot.plannedAt=m.time;bot.replan=false;
+  bot.routeOrigin=vec2(bot);bot.path=plan.path;bot.corridor=plan.edges;bot.plannedAt=m.time;bot.replan=false;
   bot.probe=null;
   if(detour)this.stats.reroutes++;
   for(const e of plan.edges)bot.board.traffic.set(e,(bot.board.traffic.get(e)||0)+1);
@@ -263,7 +263,7 @@ export class BotDirector {
    const rx=bot.wishX-(other.wishX||0),rz=bot.wishZ-(other.wishZ||0);
    const t=bounded((dx*rx+dz*rz)/(rx*rx+rz*rz+.001),0,.56);
    const closest=Math.hypot(dx-rx*t,dz-rz*t);
-   const weight=!other.id||other.acting||other.priority&&!bot.priority?1:bot.priority&&!other.priority?.3:.67;
+   const weight=!other.cpu||other.acting||other.priority&&!bot.priority?1:bot.priority&&!other.priority?.3:.67;
    if(d<.99){
     const push=(.99-d)*6.8*weight;
     vx-=dx/d*push;vz-=dz/d*push;this.stats.avoidance++;
@@ -321,7 +321,7 @@ export class BotDirector {
   const m=this.match;
   for(const board of this.boards.values())board.refresh(m);
   for(const bot of m.actors){
-   if(!bot.id||!bot.alive)continue;
+   if(!bot.cpu||!bot.alive)continue;
    if(bot.behaviorVersion!==bot.board.status||bot.thinkAt<=m.time||
       bot.board.assigned===bot.id&&bot.intent!=='recover'&&!bot.acting){
     bot.behaviorVersion=bot.board.status;this.think(bot);
@@ -345,12 +345,12 @@ export class BotDirector {
    this.desired(bot,bot.acting);
   }
   for(const bot of m.actors){
-   if(!bot.id||!bot.alive)continue;
+   if(!bot.cpu||!bot.alive)continue;
    if(bot.acting)bot.velocityX=bot.velocityZ=0;
    else this.avoid(bot,dt);
   }
   for(const bot of m.actors){
-   if(!bot.id||!bot.alive||m.phase!=='live')continue;
+   if(!bot.cpu||!bot.alive||m.phase!=='live')continue;
    const x=bot.x,z=bot.z;
    this.moveActor(bot,bot.velocityX*dt,bot.velocityZ*dt,m.level);
    bot.move=Math.hypot(bot.x-x,bot.z-z)/Math.max(dt,.0001);
