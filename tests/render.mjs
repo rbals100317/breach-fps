@@ -33,14 +33,48 @@ try{
   };
  },base);
  for(const id of ['solara','akari','port']){
-  for(const [label,view] of [['vista',null],['start',[-4.4,1.64,29,-4.4,1.64,0,75]],['street',[1,1.64,12,-4,1.64,-12,75]]]){
+  for(const [label,view] of [['vista',null],['start',[-4.4,1.64,29,-4.4,1.64,0,75]],['street',[3.8,1.64,12,-4,1.64,-12,75]]]){
    const [calls,triangles,mem,frame]=await page.evaluate((id,view)=>window.preview(id,view),id,view);
    console.log(id,label,calls,triangles,mem);
    fs.writeFileSync('frames/'+id+'-'+label+'.jpg',Buffer.from(frame,'base64'));
    assert.ok(calls<100&&triangles>2000);
   }
  }
+ // Validate the menu, four first-person models and map changes through normal UI events.
+ await page.goto(base);
+ await page.waitForFunction(()=>!!window.breachDiagnostics);
+ const snap=async label=>{
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  console.log(label,await page.evaluate(()=>{const {mode,map,drawCalls,triangles,resources}=window.breachDiagnostics();return {mode,map,drawCalls,triangles,resources}}));
+  await page.screenshot({path:'frames/'+label+'.jpg',quality:89});
+ };
+ await snap('lobby');
+ await page.setViewport({width:1024,height:600});
+ await snap('compact');
+ await page.setViewport({width:1366,height:768});
+ await page.click('[data-mode="tactical"]');
+ await page.click('#deploy');
+ await page.waitForFunction(()=>window.breachDiagnostics().phase==='buy');
+ await snap('rifle');
+ await page.keyboard.press('2');await snap('pistol');
+ await page.keyboard.press('b');await snap('shop');
+ await page.click('[data-buy="smg"]');await page.click('#shopDone');await snap('smg');
+ await page.keyboard.press('Escape');
+ await page.waitForSelector('#pause',{visible:true,timeout:5000});
+ await page.click('#quit');
+ await page.click('[data-map="akari"]');await snap('night');
+ await page.select('#loadout','sniper');await page.click('#deploy');await snap('sniper');
+ await page.mouse.click(700,400,{button:'right'});await snap('scope');
+ await page.keyboard.press('Escape');
+ await page.waitForSelector('#pause',{visible:true,timeout:5000});await page.click('#quit');
+ await page.click('[data-map="port"]');await page.click('[data-mode="dm"]');await page.select('#loadout','ar');
+ await page.click('#deploy');await snap('free');
+ await page.goto(base+'BREACH.html');
+ await page.waitForFunction(()=>window.breachDiagnostics?.().mode==='lobby');
+ await page.click('#settingsBtn');await page.select('#quality','low');await page.click('#closeSettings');
+ await snap('low');
  assert.equal(errors.length,0);
+
 }finally{
  await browser?.close();host.kill();
 }

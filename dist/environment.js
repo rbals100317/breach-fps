@@ -401,6 +401,7 @@ export function createEnvironment(T,scene,level,renderer){
    if((id+j)%2===1){
     const u=-L*.5+.74;
     part(u,2.89,.35,.085,.087,.64,dark);
+    part(u,2.795,.59,.072,.183,.072,iron);
     part(u,2.72,.59,.242,.089,.252,iron);
     part(u,2.49,.59,.18,.35,.184,0xf2cf89,'unlit');
     part(u,2.28,.59,.22,.05,.222,iron);
@@ -493,12 +494,12 @@ export function createEnvironment(T,scene,level,renderer){
   put('drum',x,1.31,z,1.11,.48,1.11,stone,'stone');
   put('drum',x,1.58,z,1.72,.24,1.72,white,'stone');
   put('drum',x,1.71,z,1.49,.045,1.49,0x569994);
-  put('orb',x,1.9,z,.38,.54,.38,0xcab191);
+  
   for(let k=0;k<12;k++){
    const a=k*pi/6;
    for(let j=0;j<6;j++){
-    const t=j/6,v=.75+t*.59;
-    put('rod',x+v*cos(a),1.71+.21*t-.91*t*t,z+v*sin(a),.045,.146,.045,0xb4d4d0,'unlit',[0,a,-.8+t*2.2]);
+    const arc=t=>[x+(.73+t*.69)*cos(a),1.71+.67*t-1.37*t*t,z+(.73+t*.69)*sin(a)];
+    beam(arc(j/6),arc((j+1)/6),.027,0xadd4d0,'unlit','rod');
    }
   }
  }
@@ -811,7 +812,7 @@ export function createEnvironment(T,scene,level,renderer){
  for(const b of level.solids){
   const {x,z,w,d,h,type}=b;
   const m=new T.Mesh(geo.box,styles.metal);m.position.set(x,h/2,z);m.scale.set(w,h,d);m.updateMatrixWorld();solidsMeshes.push(m);
-  if(type==='wall')continue;
+  if(type==='wall'||type==='bowl')continue;
   if(type==='building'||type==='kiosk'){(old?house:night?shopfront:warehouse)(b,number++);}
   else if(type==='well')fountain(b);
   else if(type==='container')container(b);
@@ -825,9 +826,9 @@ export function createEnvironment(T,scene,level,renderer){
   badge(27.771*Math.sign(x),1.52,z,3.42,2.52,a,name,'transparent',ink,'paint');
   const dir=i?'B  →':'←  A';
   const b=level.solids.slice(4).filter(s=>s.type==='building'&&s.x*x>0).sort((a,b)=>Math.abs(a.z-3)-Math.abs(b.z-3))[0];
-  const y=Math.min(b.h-.5,old?3.61:night?3.51:4.5);
-  badge(b.x,y,b.z+b.d*.5+.48,2.16,.86,0,dir,i?'#204b55':'#a43a22','#fff1da');
-  for(const k of [-1,1])block(b.x+k*.79,y,b.z+b.d*.5+.23,.06,.075,.475,dark);
+  const y=Math.min(b.h-.5,old?3.61:night?3.51:4.5),u=port?b.x+(i?-3.55:3.55):b.x;
+  badge(u,y,b.z+b.d*.5+.48,2.16,.86,0,dir,i?'#204b55':'#a43a22','#fff1da');
+  for(const k of [-1,1])block(u+k*.79,y,b.z+b.d*.5+.23,.06,.075,.475,dark);
   badge(x,1.49,-33.765,3,2.52,0,name,'transparent',ink,'paint');
  }
  flush();
