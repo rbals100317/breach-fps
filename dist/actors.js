@@ -3,7 +3,7 @@ export function modelFactory(T){
  const pi=Math.PI,v=(x,y,z)=>new T.Vector3(x,y,z);
  const steel=0x41474c,edge=0x53595b,carbon=0x26282b,black=0x17191c,canvas=0x595c4b,thread=0x817c68;
  const fabric=new T.MeshStandardMaterial({vertexColors:true,roughness:.87,metalness:0});
- const coating=new T.MeshStandardMaterial({vertexColors:true,roughness:.44,metalness:.28});
+ const coating=new T.MeshStandardMaterial({vertexColors:true,roughness:.67,metalness:.35});
  const crowd=new T.MeshLambertMaterial({vertexColors:true});
  for(const mat of [fabric,coating]){
   mat.customProgramCacheKey=()=>mat===fabric?'cloth':'coating';
@@ -13,9 +13,11 @@ export function modelFactory(T){
    #include <color_fragment>
    vec2 local=vec2(texPos.x-texPos.z*.73,texPos.y+texPos.z*.52);
    float n=fract(sin(dot(floor(local*1520.),vec2(3.113,48.781)))*1373.);
-   diffuseColor.rgb*=.86+n*.29;
+   float worn=sin(local.x*320.)*cos(local.y*245.+sin(local.x*12.));
+   diffuseColor.rgb*=.90+n*.20+.048*worn;
+   diffuseColor.rgb*=.92+.12*smoothstep(-.08,.06,texPos.y);
    `+(mat===fabric?'diffuseColor.rgb*=.95+.08*sin(1650.*local.x)*sin(1920.*local.y);':
-    'diffuseColor.rgb+=.026*step(.985,n)*step(.5,fract(texPos.z*300.));'));
+    'diffuseColor.rgb+=.012*step(.985,n)*step(.5,fract(texPos.z*300.));'));
   };
  }
  const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(.5,12,9),low=new T.SphereGeometry(.5,9,6),tube=new T.CylinderGeometry(.5,.5,1,20),tubeLow=new T.CylinderGeometry(.5,.5,1,8);
@@ -99,7 +101,7 @@ export function modelFactory(T){
     const p=z-.058+.029*j;
     link([-.065,-.097,p],[.025,-.085,p-.012],.027,.025,0x292c2b);
     oval(.029,-.071,p-.009,.031,.055,.026,0x3b3d38);
-    oval(-.105,-.064,p+.013,.018,.038,.024,0x505241);
+    oval(-.105,-.064,p+.013,.018,.038,.024,0x565848);
    }
    link([-.087,-.053,z+.044],[-.054,.017,z-.033],.037,.038,0x343731);
    oval(-.053,.014,z-.033,.038,.034,.046,0x44463f);
@@ -127,15 +129,49 @@ export function modelFactory(T){
    oval(0,.067,-.373,.007,.008,.003,0xffce80);
    pipe(.013,tip+.013,.032,.022,black);
    for(let j=0;j<3;j++)shell(0,-.063,-.348-j*.018,.076,.014,.01,.002,steel);
+  }else if(s){
+   const bronze=0x766b52,rubber=0x202426;
+   shell(0,-.058,-.191,.09,.132,.267,.022,0x383f42);
+   shell(0,-.12,-.116,.081,.134,.074,.013,black,[.18,0,0]);
+   shell(0,-.144,-.24,.077,.188,.093,.012,rubber,[-.21,0,0]);
+   shell(0,-.098,-.319,.078,.131,.103,.019,bronze,[.12,0,0]);
+   shell(0,-.018,-.395,.087,.114,.199,.019,carbon);
+   pipe(.014,-.267,.527,.046,0x3c4245);
+   pipe(.014,-.044,.063,.049,black);
+   pipe(.014,-.011,.02,.036,0x3c4042);
+   pipe(.014,-.003,.013,.026,carbon);
+   for(let j=0;j<4;j++)pipe(.014,-.022-j*.009,.005,.051,steel);
+   for(let j=0;j<6;j++)pipe(.014,-.374-j*.019,.007,.048,black);
+   pipe(.015,-.546,.098,.027,steel);
+   pipe(.015,-.57,.048,.031,rubber);
+   shell(0,-.022,-.178,.099,.06,.25,.014,bronze);
+   for(let k=0;k<5;k++)shell(-.05,-.018,-.084-k*.015,.006,.039,.008,.002,0x403e37,[-.2,0,0]);
+   shell(-.048,-.02,-.226,.008,.028,.13,.004,black);
+   shell(-.065,-.015,-.196,.044,.019,.028,.004,steel);
+   shell(0,.048,-.172,.052,.021,.228,.004,carbon);
+   for(const z of [-.082,-.468]){
+    const y=.085,r=z<-.2?.028:.022;
+    shell(0,.057,z,.037,.043,.031,.004,rubber);
+    for(let j=0;j<16;j++){
+     const f=k=>[r*Math.sin(k*pi/8),y+r*Math.cos(k*pi/8),z];
+     link(f(j),f(j+1),.009,.011,carbon);
+    }
+   }
+   shell(0,.074,-.468,.005,.022,.009,.001,steel);
+   for(let i=0;i<4;i++){
+    const z=-.11-i*.042;
+    link([-.047,-.064,z],[-.053,-.064,z],.012,.012,steel);
+    link([-.053,-.064,z],[-.054,-.064,z],.006,.006,black);
+   }
   }else{
-   const front=s?-.523:l?-.66:-.609;
+   const front=l?-.66:-.584;
    pipe(.008,(tip+front)/2,front-tip,.019,steel);
    pipe(.008,tip+.046,.094,.0245,carbon);
    for(let i=0;i<5;i++)pipe(.008,tip+.01+i*.015,.006,.026,0x35383c);
    shell(0,-.031,.031,.084,.088,.225,.012,carbon,[.087,0,0]);
    shell(0,-.004,.006,.083,.075,.185,.023,0x323637);
    shell(0,-.011,-.174,.092,.102,.318,.014,accent);
-   shell(0,.027,-.174,.096,.082,.35,.023,s?0x3c4042:0x30353b);
+   shell(0,.027,-.174,.096,.082,.35,.015,0x30353b);
    shell(0,-.092,-.089,.068,.141,.093,.012,carbon,[.2,0,0]);
    shell(0,-.127,-.272,.077,.177,.113,.011,s?black:0x343637,[-.15,0,0]);
    shell(0,-.206,-.285,.084,.027,.116,.005,black,[-.15,0,0]);
@@ -147,11 +183,17 @@ export function modelFactory(T){
     shell(-.043,.024,z,.006,.014,.016,.001,black);
     box(-.044,-.001,z,.004,.007,.015,0x262929);
    }
-   const n=s?18:l?21:25;
+   for(let k=0;k<2;k++){
+    const x=(k?1:-1)*.049;
+    pipe(.022,-.192,.252,.005,0x4a4f51,x);
+    shell(x,.005,-.064,.008,.025,.093,.003,carbon);
+    shell(x,.004,-.054,.01,.017,.037,.002,0x474e50);
+   }
+   const n=l?21:20;
    shell(0,.066,-.024-n*.0105,.061,.013,n*.021+.04,.004,black);
    for(let i=0;i<n;i++){
     const z=-.03-i*.021;
-    box(0,.077,z,.068,.01,.012,0x4b5052);
+    box(0,.077,z,.065,.01,.012,0x383a3a);
     for(let d of [-1,1])box(d*.032,.073,z,.01,.012,.012,0x393e42,[0,0,d*.52]);
    }
    for(const x of [-1,1]){
@@ -178,6 +220,8 @@ export function modelFactory(T){
     }
     pipe(.148,.026,.008,.059,0x12242f);
     pipe(.148,.031,.003,.048,0x263c44);
+    oval(-.014,.173,.034,.046,.014,.003,0x497e88,[0,0,.433]);
+    pipe(.148,.03,.008,.052,0x212e35);
     link([0,.18,-.25],[0,.231,-.25],.058,.058,carbon);
     link([-.035,.148,-.25],[-.085,.148,-.25],.054,.054,black);
    }else{
@@ -189,7 +233,23 @@ export function modelFactory(T){
     for(const x of [-1,1])shell(x*.024,.105,-.096,.012,.039,.042,.004,0x35393a,[0,0,-x*.17]);
    }
   }
-  done();hands(g,p,s?-.414:l?-.485:-.47,p?-.172:-.067);
+  done();hands(g,p,s?-.414:l?-.485:-.47,p?-.172:s?-.115:-.067);
+  const stamp=document.createElement('canvas');stamp.width=512;stamp.height=128;
+  const ink=stamp.getContext('2d');
+  ink.fillStyle='#b9b8a9';ink.font='bold 62px monospace';
+  ink.fillText(({pistol:'P12',ar:'AR-4',smg:'V-9',sniper:'SPECTRE'})[key],14,56);
+  ink.font='28px monospace';ink.fillText('BRCH  /  0'+(p?4:s?2:l?3:1)+'     761-8',14,101);
+  for(let j=0;j<23;j++)ink.fillRect(312+j*7,17,2+j%3,41);
+  ink.globalCompositeOperation='destination-out';
+  for(let j=0;j<757;j++)ink.fillRect(j*37%512,j*71%128,j%4+1,2);
+  const map=new T.CanvasTexture(stamp);map.colorSpace=T.SRGBColorSpace;
+  const decal=new T.Mesh(new T.PlaneGeometry(.089,.022),new T.MeshBasicMaterial({map,transparent:true,opacity:.64,depthWrite:false}));
+  decal.rotation.y=-pi/2;
+  if(p)decal.position.set(-.0348,.012,-.279);
+  else if(s)decal.position.set(-.0515,-.034,-.238);
+  else decal.position.set(-.0499,.03,-.103);
+  g.add(decal);
+
   const flash=group(g,0,.008,tip-.037),glow=new T.MeshBasicMaterial({color:0xffd38b,transparent:true,opacity:.87,blending:T.AdditiveBlending,depthWrite:false});
   for(let k=0;k<9;k++){
    const o=new T.Mesh(new T.OctahedronGeometry(1),glow),a=k*pi/4;

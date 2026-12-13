@@ -21,14 +21,24 @@ try{
   const T=await import(base+'vendor/three.module.js');
   const {createEnvironment}=await import(base+'environment.js');
   const {LEVELS}=await import(base+'maps.js');
-  const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.autoClear=false;
+  const {modelFactory}=await import(base+'actors.js');
+  const kit=modelFactory(T);
+  const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.autoClear=false;r.info.autoReset=false;
   r.setSize(innerWidth,innerHeight);document.body.replaceChildren(r.domElement);
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,innerWidth/innerHeight,.05,270);
   cam.rotation.order='YXZ';let env,last;
   window.preview=(name,view)=>{let map=LEVELS[name];
    if(name!==last){env?.dispose();env=createEnvironment(T,scene,map,r);env.configure('high');last=name;}
    let [x,y,z,a,b,c,f]=view||map.preview;
-   cam.fov=f;cam.position.set(x,y,z);cam.lookAt(a,b,c);cam.updateProjectionMatrix();env.render(cam,2.1);
+   const cast=[];
+   if(z===12&&x===3.8&&name==='solara'){
+    for(const [i,x,z,yaw] of [[1,1,6,2.74],[2,3,7,.14],[3,5.2,6,3.41]]){
+     const bot=kit.bot(i,i===2,[]);bot.tick({alive:true,x,z,yaw,move:0},1,0);
+     scene.add(bot.g);cast.push(bot.g);
+    }
+   }
+   cam.fov=f;cam.position.set(x,y,z);cam.lookAt(a,b,c);cam.updateProjectionMatrix();r.info.reset();env.render(cam,2.1);
+   for(const actor of cast)scene.remove(actor);
    return [r.info.render.calls,r.info.render.triangles,r.info.memory,r.domElement.toDataURL('image/jpeg',.9).split(',')[1]];
   };
  },base);
@@ -41,17 +51,30 @@ try{
   }
  }
  // Validate the menu, four first-person models and map changes through normal UI events.
+ // Drive fixed frames in CI so screenshots also work on a CPU-only runner.
+ await page.evaluateOnNewDocument(()=>{
+  const request=window.requestAnimationFrame.bind(window);
+  let next,t;
+  window.requestAnimationFrame=fn=>{
+   if(fn.name!=='animate')return request(fn);
+   next=fn;return 1;
+  };
+  window.stepGame=(count=1)=>{
+   t??=performance.now();
+   for(let i=0;i<count;i++)next(t+=100);
+  };
+ });
  await page.goto(base);
  await page.waitForFunction(()=>!!window.breachDiagnostics);
  const snap=async label=>{
-  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  await page.evaluate(label=>window.stepGame(['rifle','pistol','smg','sniper','free'].includes(label)?3:1),label);
   console.log(label,await page.evaluate(()=>{const {mode,map,drawCalls,triangles,resources}=window.breachDiagnostics();return {mode,map,drawCalls,triangles,resources}}));
   await page.screenshot({path:'frames/'+label+'.jpg',quality:89});
  };
  await snap('lobby');
  await page.setViewport({width:1024,height:600});
  await snap('compact');
- await page.setViewport({width:1366,height:768});
+ await page.setViewport({width:1152,height:648});
  await page.click('[data-mode="tactical"]');
  await page.click('#deploy');
  await page.waitForFunction(()=>window.breachDiagnostics().phase==='buy');

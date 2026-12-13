@@ -149,6 +149,7 @@ export function createEnvironment(T,scene,level,renderer){
   const key=[str,bg,fg,kind].join(';');
   if(!labels.has(key)){
    const j=labels.size,X=j%8*256,Y=(j>>3)*128;
+   if(j>=128)throw new Error('Sign atlas capacity exceeded');
    labels.set(key,[X,Y]);
    const c=atlas;c.save();c.translate(X,Y);c.beginPath();c.rect(0,0,256,128);c.clip();
    c.fillStyle=bg;c.fillRect(0,0,256,128);
@@ -356,6 +357,8 @@ export function createEnvironment(T,scene,level,renderer){
     part(u,v,.039,W+.24,H+.28,.109,0xe4c89f,'plaster');
     part(u,v,.102,W+.045,H+.056,.065,wood);
     part(u,v,.144,W-.13,H-.12,.024,0x243335);
+    part(u,v+H*.22,.158,W-.14,H*.42,.006,0x394e4f);
+    for(const sign of [-1,1])part(u+sign*.4,v,.16,.106,H*.84,.005,0x35403d);
     for(let l=-1;l<=1;l++)part(u,v+l*H*.25,.17,W-.06,.041,.041,wood,'fine');
     part(u,v,.19,.057,H,.065,wood);
     part(u,v-H*.5-.11,.18,W+.35,.147,.44,0xd9bd95,'stone');
@@ -411,9 +414,9 @@ export function createEnvironment(T,scene,level,renderer){
     const U=L*.5-.4;
     for(let k=0;k<70;k++){
      const a=random()*2.8,l=random(),v=h-.24-l*(3-a*.74);
-     const u=U-a-.27*sin(k);const s=.24+random()*.52;
+     const u=U-a-.27*sin(k);const s=.19+random()*.42;
      put('bush',...at(u,v,.22+random()*.22),s,s*.81,s*.85,pick([0x4f682e,0x4b5922,0x778336,0x586c2d]),'fine',k);
-     if(k%2)put('bush',...at(u,v+.1,.59),s*.68,s*.53,s*.68,pick([0xcd3052,0xb53155,0xe25877]),'fine');
+     if(k%2)put('bush',...at(u,v+.1,.49),s*.59,s*.46,s*.59,pick([0xcd3052,0xb53155,0xe25877]),'fine');
     }
    }
   });
@@ -475,8 +478,8 @@ export function createEnvironment(T,scene,level,renderer){
   for(const [a,b] of [[[-6,6,4],[7.7,6.7,9]],[[7.8,6.44,2],[-6,5.9,-4]],[[8,6.1,11],[-8,6.8,15]],[[19,5.7,-21],[15,4.3,-5]],[[-20,4.2,7],[-12,7.8,18]],[[11,5.65,-18],[11,6,2]]]){
    cable(a,b,1.15,true);cable(a,b,.76);
   }
-  for(const [x,z,s] of [[-4,6,9],[16,-40,13],[-27,-39,12],[22,50,13],[-39,1,11],[37,11,14]]){
-   if(x===-4)continue;
+  for(const [x,z,s] of [[16,-40,13],[-27,-39,12],[22,50,13],[-39,1,11],[37,11,14]]){
+
    put('drum',x,3.5,z,s,7,s,0xe1b58d,'far');put('orb',x,7,z,s,1.04*s,s,0xaa5d41,'far');
   }
  }
@@ -642,6 +645,12 @@ export function createEnvironment(T,scene,level,renderer){
     }else{
      const tint=col(tone).multiplyScalar(.24+random()*.18);
      part(u,1.45,.12,unit-.33,1.42,.067,tint,'unlit');
+     for(let l=0;l<3;l++){
+      const p=u+(l-1)*(unit-.44)/3;
+      part(p,1.47,.167,.47,.149,.022,0x393539);
+      part(p,1.381,.18,.56,.039,.058,dark);
+      for(let h=-1;h<=1;h++)part(p+h*.142,1.56,.177,.09,.28,.042,0x4a3735);
+     }
      for(let t=0;t<5;t++){
       const p=u+(t-2)*(unit-.33)/5;
       part(p,1.45,.161,.028,1.52,.038,0x181d24);
@@ -741,6 +750,98 @@ export function createEnvironment(T,scene,level,renderer){
    for(let i=0;i<6;i++)block(x-3+i*1.2,8.98,-34.21,.95,.93,.09,0xf1deab,'unlit');
   }
  }
+ // Local prop sets use the same bounds as the movement and visibility tests.
+ function masonry(b){
+  const {x,z,w,d,h}=b;
+  const tone=pick([0xb69671,0xceb693,0xb59b7c]);
+  block(x,h*.5,z,w-.08,h,d-.08,tone,'stone');
+  for(let y of [.13,h-.14])block(x,y,z,w,.24,d,0xdbc3a1,'stone');
+  faces(b,({part,span,at})=>{
+   for(let k of [-1,1])part(k*(span/2-.147),h*.5,-.038,.264,h-.15,.087,stone,'stone');
+   for(let j=0;j<6;j++){
+    const u=span*(random()-.5);
+    put('bush',...at(u,.066,.06),random()*.24+.12,random()*.21+.1,.24,pick([0x66662b,0x87824b,0x6d7039]),'fine');
+   }
+  });
+  const n=Math.floor(w/.58);
+  for(let i=0;i<n;i++){
+   const w0=w*.9/n;
+   for(const k of [-1,1])block(x+(i-(n-1)/2)*w0,h-.358,z+k*(d/2-.02),w0*.98,.13,.051,i%2?0x436263:0x365065);
+  }
+ }
+ function stonePallet(b){
+  const {x,z,w,d,h}=b;
+  const split=w>d,nn=split?Math.floor(w/1.16):Math.floor(d/1.16);
+  for(let l=0;l<nn;l++){
+   const U=(l-(nn-1)/2)/nn,box={x:x+(split?w*U:0),z:z+(split?0:d*U),w:split?w/nn-.04:w,d:split?d:d/nn-.04};
+   block(box.x,.08,box.z,box.w,.16,box.d,0x805c3e);
+   for(let j=0;j<6;j++){
+    const H=(h-.17)/6,tone=pick([0xaba79d,0xa39483,0xd7cdb5,0xc6b493]);
+    block(box.x,.16+(j+.5)*H,box.z,box.w-.042,H-.015,box.d-.042,tone,'stone');
+   }
+   for(const dir of [-1,1])block(box.x+box.w*.32*dir,h*.5,box.z,.044,h,box.d,0x41433d);
+   for(const dir of [-1,1])block(box.x,h*.5,box.z+box.d*.32*dir,box.w,h+.006,.044,0x565746);
+  }
+ }
+ function delivery(b){
+  const {x,z,w,d,h}=b;
+  // Freight-lockers along the shopping lanes.
+  block(x,h*.5,z,w-.042,h,d-.042,0x303942);
+  faces(b,({part,span:L,text})=>{
+   const n=Math.max(2,Math.round(L/.67));
+   for(let i=0;i<n;i++){
+    const u=(i-(n-1)*.5)*L/n;
+    for(let k=0;k<3;k++){
+     const y=.072+(k+.5)*(h-.22)/3;
+     part(u,y,0,L/n-.025,(h-.22)/3-.02,.062,i===1?0x416170:0x878787);
+     part(u-.21,y,.039,.073,.144,.019,0x2c3038);
+     part(u-.21,y+.048,.052,.037,.017,.011,0x80efc4,'unlit');
+    }
+   }
+   part(0,h-.087,.006,L,.108,.06,0xe4b65f);
+   text(0,h-.087,.045,1.056,.098,'LOCKER','#f3bd61','#273946');
+  });
+ }
+ function decor(){
+  for(const b of level.solids.filter(b=>b.type==='building')){
+   faces(b,({j,span:L,at,part,text,a})=>{
+    if((Math.floor(b.x)+j)%3!==0||L<5.8)return;
+    const u=L/2-.76;
+    if(old){
+     if(L>7){
+      text(u-.25,1.74,.137,.72,.93,'MERCATO','#d7caa9','#532d22','poster');
+      text(u-.67,1.28,.145,.46,.63,'15','#bb924d','#38251c','poster');
+     }
+    }else{
+     const q=L/2-.52;
+     part(q,1.72,.183,.46,.694,.232,0x747876);
+     part(q,1.78,.31,.29,.18,.04,0x33393f);
+     part(q,1.6,.314,.27,.02,.04,0xc4974f);
+     for(const l of [-1,1])part(q+l*.12,.68,.161,.047,1.36,.051,0x494d4a);
+     if(night)for(let k=0;k<3;k++)text(q-1.3+k*.27,1.21+k*.08,.238,.31,.53,['24H','OPEN','駅'][k],'#e9e1bf','#844127','poster');
+    }
+   });
+  }
+  if(old){
+   for(const [x,z] of [[-31,12],[-32,-32],[32,26],[33,-15],[18,-37],[-10,-39]]){
+    const base=V(x,0,z),top=V(x+1.48,9.7,z+.67);
+    for(let i=0;i<21;i++){
+     const q=base.clone().lerp(top,i/21),r=base.clone().lerp(top,(i+1)/21);
+     beam(q.toArray(),r.toArray(),.49-i*.009,i%2?0x74523e:0x805f45,'far','rod');
+    }
+    for(let i=0;i<19;i++){
+     const a=i*2.399,h=i/19*4-1.5,l=4.5-random();
+     const arc=t=>[top.x+cos(a)*l*t,top.y+h*t+1.51*Math.sin(t*pi),top.z+sin(a)*l*t];
+     for(let k=0;k<8;k++){
+      const t=(k+.5)/8;
+      const w=.9*Math.sin(t*pi)+.08;
+      beam(arc(k/8),arc((k+1)/8),.059,i%2?0x516229:0x677236,'far','box',w);
+     }
+    }
+   }
+  }
+ }
+
  function cargo(b){
   const {x,z,w,d,h}=b;
   // Split large cover into shrink-wrapped pallets or weathered shipping crates.
@@ -816,6 +917,9 @@ export function createEnvironment(T,scene,level,renderer){
   if(type==='building'||type==='kiosk'){(old?house:night?shopfront:warehouse)(b,number++);}
   else if(type==='well')fountain(b);
   else if(type==='container')container(b);
+  else if(night&&b.x!==-2&&b.x!==2.8&&b.x!==9)delivery(b);
+  else if(old&&[5,-17,24,-6].includes(b.x))masonry(b);
+  else if(old&&[16,-10,10].includes(b.x))stonePallet(b);
   else cargo(b);
  }
  if(old)village();else if(port)dock();else skyline();
@@ -831,6 +935,7 @@ export function createEnvironment(T,scene,level,renderer){
   for(const k of [-1,1])block(u+k*.79,y,b.z+b.d*.5+.23,.06,.075,.475,dark);
   badge(x,1.49,-33.765,3,2.52,0,name,'transparent',ink,'paint');
  }
+ decor();
  flush();
  let rainfall=null;
  if(night){
@@ -845,6 +950,68 @@ export function createEnvironment(T,scene,level,renderer){
     fragmentShader:'varying float a;void main(){gl_FragColor=vec4(.72,.82,.94,a);}'});
   rainfall=new T.LineSegments(g,m);root.add(rainfall);
  }
+ // Contact shading from the resolved depth buffer. The view model is rendered afterwards
+ // so foreground hands never cause a dark halo on distant walls.
+ const cameraPass=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
+ const shadeTarget=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),samples:4});
+ const post=new T.ShaderMaterial({
+  depthTest:false,depthWrite:false,uniforms:{source:{value:shadeTarget.texture},depth:{value:shadeTarget.depthTexture},pixel:{value:new T.Vector2()},projInv:{value:new T.Matrix4()},nearFar:{value:new T.Vector2()},radius:{value:1},haze:{value:new T.Color(night?0x1f3047:old?0xefad6a:0x86b3dc)}},
+  vertexShader:'varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}',
+  fragmentShader:`
+  varying vec2 st;
+  uniform vec2 pixel,nearFar;
+  uniform mat4 projInv;
+  uniform sampler2D depth,source;
+  uniform float radius;
+  uniform vec3 haze;
+  vec3 positionAt(vec2 uv){
+   vec4 p=projInv*vec4(vec3(uv,texture2D(depth,uv).r)*2.-1.,1.);
+   return p.xyz/p.w;
+  }
+  vec3 closest(vec3 a,vec3 b){return dot(a,a)<dot(b,b)?a:b;}
+  void main(){
+   vec3 p=positionAt(st);
+   vec3 base=texture2D(source,st).rgb;
+   float dist=-p.z;
+   float occ=0.;
+   if(dist<55.){
+    vec3 dx=closest(positionAt(st+vec2(pixel.x,0.))-p,p-positionAt(st-vec2(pixel.x,0.)));
+    vec3 dy=closest(positionAt(st+vec2(0.,pixel.y))-p,p-positionAt(st-vec2(0.,pixel.y)));
+    vec3 n=normalize(cross(dx,dy)+vec3(0.,0.,.00000001));
+    float pxRadius=clamp(radius/dist,3.,56.);
+    float angle=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283;
+    vec2 dir=vec2(cos(angle),sin(angle));
+    for(int i=0;i<12;i++){
+     float t=(float(i)+.65)/12.;
+     vec2 coord=clamp(st+dir*pixel*(1.4+t*t*pxRadius),pixel,1.-pixel);
+     vec3 diff=positionAt(coord)-p;
+     float d=length(diff)+.0001;
+     float c=max(0.,dot(n,diff)/d-.12);
+     occ+=c*(1.-smoothstep(.09,.96,d));
+     dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
+    }
+    occ*=1.-smoothstep(30.,55.,dist);
+   }
+   base*=1.-min(.53,occ*.131);
+   vec2 coord=st-.5;
+   base*=1.035-.24*dot(coord,coord);
+   base=mix(base,base*(1.07-.04*base),.6);
+   base+=haze*.008*smoothstep(12.,64.,dist);
+   gl_FragColor=vec4(base,1.);
+   #include <colorspace_fragment>
+   gl_FragColor.rgb+=.0055*(fract(sin(dot(gl_FragCoord.xy,vec2(.3551,.125)))*918.5)-.5);
+  }`
+ });
+ const quad=new T.Mesh(new T.PlaneGeometry(2,2),post);cameraPass.add(quad);
+ function shaded(camera){
+  const {x:w,y:h}=resolution;
+  shadeTarget.setSize(w,h);
+  post.uniforms.projInv.value.copy(camera.projectionMatrixInverse);
+  post.uniforms.pixel.value.set(1/w,1/h);post.uniforms.radius.value=h*.36*camera.projectionMatrix.elements[5];
+  renderer.setRenderTarget(shadeTarget);renderer.clear();renderer.render(scene,camera);
+  renderer.setRenderTarget(null);renderer.clear();renderer.render(cameraPass,quadCam);
+ }
+
  let quality='high';
  function configure(q){
   quality=q;const enabled=q!=='low',size=q==='ultra'?4096:2048;
@@ -867,10 +1034,11 @@ export function createEnvironment(T,scene,level,renderer){
    renderer.setRenderTarget(wet);renderer.clear();renderer.render(scene,mirror);
    renderer.setRenderTarget(null);floor.visible=true;rainfall.visible=true;
   }
-  renderer.clear();renderer.render(scene,camera);
+  if(quality==='low'){renderer.clear();renderer.render(scene,camera);}
+  else shaded(camera);
  }
  function dispose(){
-  scene.remove(root);wet.dispose();sun.shadow.dispose();
+  scene.remove(root);quad.geometry.dispose();post.dispose();shadeTarget.dispose();wet.dispose();sun.shadow.dispose();
   root.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.material?.dispose();o.geometry?.dispose();});
   for(const map of textures)map.dispose();
   for(const g of Object.values(geo))g.dispose();
