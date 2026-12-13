@@ -283,15 +283,80 @@ function updateModels(dt){
  }
  weaponGroup.visible=p.alive&&!(ads&&p.slot==='sniper');
 }
+// Cache the blueprint. Only moving dots and the player's view cone change during a match.
 const radar=$('radar').getContext('2d');
-function drawRadar(){const c=radar,W=200,H=220;const sx=x=>(x+30)/60*W,sz=z=>(z+36)/72*H;c.clearRect(0,0,W,H);c.fillStyle='#20363e';c.fillRect(0,0,W,H);c.fillStyle='#5d6669';
- for(const t of match.level.stairs)for(const step of t.steps){
-  c.strokeStyle='#d7cd983d';c.lineWidth=.6;c.strokeRect(sx(step.x-step.w/2),sz(step.z-step.d/2),step.w/60*W,step.d/72*H);
+let blueprint,radarLevel;
+function drawRadar(){
+ const c=radar,W=200,H=220,sx=x=>(x+30)/60*W,sz=z=>(z+36)/72*H;
+ if(radarLevel!==match.level){
+  radarLevel=match.level;blueprint=document.createElement('canvas');blueprint.width=400;blueprint.height=440;
+  const d=blueprint.getContext('2d');d.scale(2,2);
+  d.fillStyle='#15202bea';d.fillRect(0,0,W,H);
+  d.fillStyle='#415058';d.fillRect(sx(-28),sz(-34),sx(28)-sx(-28),sz(34)-sz(-34));
+  d.lineWidth=.6;
+  for(const t of radarLevel.stairs){
+   for(const step of t.steps){
+    d.strokeStyle='#dec790b3';d.strokeRect(sx(step.x-step.w/2),sz(step.z-step.d/2),step.w/60*W,step.d/72*H);
+   }
+  }
+  for(const b of radarLevel.solids){
+   const wall=b.type==='wall',large=b.type==='building'||wall;
+   d.fillStyle=large?'#192632':'#263443';
+   d.strokeStyle=wall?'#a7becc':'#9baab2';
+   const x=sx(b.x-b.w/2),y=sz(b.z-b.d/2),w=b.w/60*W,h=b.d/72*H;
+   d.fillRect(x,y,w,h);d.strokeRect(x,y,w,h);
+   if(!large){
+    d.strokeStyle='#8ba8bd66';d.beginPath();d.moveTo(x,y);d.lineTo(x+w,y+h);d.moveTo(x+w,y);d.lineTo(x,y+h);d.stroke();
+   }
+  }
+  d.font='bold 16px Arial';d.textAlign='center';
+  for(const s of radarLevel.sites){
+   const x=sx(s.x),y=sz(s.z),color=s.name==='A'?'#ffbd66':'#80dfef';
+   d.fillStyle=color+'32';d.strokeStyle=color;d.lineWidth=1;
+   d.beginPath();d.arc(x,y,14.5,0,Math.PI*2);d.fill();d.stroke();
+   d.fillStyle=color;d.fillText(s.name,x,y+5);
+  }
  }
- c.fillStyle='#6b848b';for(const b of match.level.solids)c.fillRect(sx(b.x-b.w/2),sz(b.z-b.d/2),b.w/60*W,b.d/72*H);c.font='bold 16px Arial';c.textAlign='center';for(const s of match.level.sites){c.fillStyle=s.name==='A'?'#eab57e':'#90dbd4';c.fillText(s.name,sx(s.x),sz(s.z)+5);}for(const a of match.actors){if(!a.alive)continue;const friendly=match.mode==='tactical'&&a.team===0;if(a.id&&!friendly&&(match.time-a.lastSeen>1||dist(a,match.player)>35))continue;c.fillStyle=a.id===0?'#edffff':friendly?'#80e1d0':'#ec9b72';c.beginPath();c.arc(sx(a.x),sz(a.z),a.id===0?4:3,0,Math.PI*2);c.fill();if(a.id===0){c.strokeStyle='#ecffff';c.beginPath();c.moveTo(sx(a.x),sz(a.z));c.lineTo(sx(a.x-Math.sin(yaw)*3),sz(a.z-Math.cos(yaw)*3));c.stroke();}}const b=match.bomb;if(b&&['planted','dropped'].includes(b.state)){c.fillStyle='#ffdf8f';c.fillRect(sx(b.x)-4,sz(b.z)-4,8,8);}}
+ c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,W,H);c.drawImage(blueprint,0,0,W,H);
+ for(const a of match.actors){
+  if(!a.alive)continue;
+  const friendly=match.mode==='tactical'&&a.team===0;
+  if(a.id&&!friendly&&(match.time-a.lastSeen>1||dist(a,match.player)>35))continue;
+  const color=a.id===0?'#fff8d6':friendly?'#6bceff':'#ff7652';
+  c.save();c.translate(sx(a.x),sz(a.z));c.rotate(a.id?-a.yaw:-yaw);
+  if(!a.id){
+   const cone=c.createRadialGradient(0,0,2,0,0,36);
+   cone.addColorStop(0,'#ffe4a785');cone.addColorStop(1,'#ffe4a700');
+   c.fillStyle=cone;c.beginPath();c.moveTo(0,0);c.arc(0,0,36,-2.39,-.75);c.fill();
+   c.beginPath();c.moveTo(0,-7.7);c.lineTo(5.7,5.9);c.lineTo(0,3.45);c.lineTo(-5.7,5.9);c.closePath();
+  }else{c.beginPath();c.arc(0,0,3.7,0,Math.PI*2);}
+  c.strokeStyle='#0f1922';c.lineWidth=1.75;c.stroke();c.fillStyle=color;c.fill();
+  if(a.id&&friendly){c.fillRect(-1,-6,2,2);}
+  c.restore();
+ }
+ const b=match.bomb;
+ if(b&&['planted','dropped'].includes(b.state)){
+  c.fillStyle='#ffe689';c.fillRect(sx(b.x)-4,sz(b.z)-4,8,8);
+  c.strokeStyle='#432d15';c.strokeRect(sx(b.x)-4,sz(b.z)-4,8,8);
+ }
+}
+function teamDisplay(){
+ const tactical=match.mode==='tactical';
+ show('teamBlue',tactical);show('teamGold',tactical);
+ if(!tactical)return;
+ for(const team of [0,1]){
+  const count=match.actors.filter(a=>a.team===team&&a.alive).length;
+  const el=$(team?'teamGold':'teamBlue');
+  if(el.dataset.count===String(count))continue;
+  el.dataset.count=String(count);
+  el.setAttribute('aria-label',(team?'상대팀 ':'아군 ')+count+'명 생존');
+  el.innerHTML=Array.from({length:5},(_,i)=>'<i class="'+(i<count?'alive':'out')+'"></i>').join('');
+ }
+}
 function drawScoreboard(){const all=[...match.actors].sort((a,b)=>(match.mode==='tactical'?a.team-b.team:0)||b.kills-a.kills||a.deaths-b.deaths);$('scoreRows').innerHTML=all.map(a=>`<tr class="${a.id===0?'you ':''}${!a.alive?'dead':''}"><td>${a.name}<small>${a.id===0?'PLAYER':match.mode==='dm'?'CPU':a.team===0?'ALLY / CPU':'ENEMY / CPU'}</small></td><td>${a.kills}</td><td>${a.deaths}</td><td>${(a.kills/Math.max(1,a.deaths)).toFixed(2)}</td></tr>`).join('');}
 function clock(t){const seconds=Math.ceil(Math.max(0,t));return `${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;}
-function updateHUD(){const p=match.player,w=WEAPONS[p.slot],ammo=p.ammo[p.slot];$('health').textContent=Math.ceil(p.health);$('healthBar').style.width=p.health+'%';$('armor').textContent=Math.ceil(p.armor);$('mag').textContent=ammo.mag;$('reserve').textContent=ammo.reserve;$('weaponName').textContent=w.name+' / '+w.label;$('money').textContent=match.mode==='tactical'?'$'+Math.floor(p.money).toLocaleString():p.kills+' KILLS · '+p.deaths+' DEATHS';$('modeLabel').textContent=match.mode==='dm'?'DEATHMATCH':match.phase==='buy'?'BUY PHASE':match.bomb?.state==='planted'?'BOMB PLANTED':'TACTICAL 5 v 5';$('scoreLeft').textContent=match.mode==='dm'?p.kills:match.score[0];$('scoreRight').textContent=match.mode==='dm'?Math.max(...match.actors.slice(1).map(a=>a.kills)):match.score[1];$('clock').textContent=clock(match.mode==='dm'?match.limit:match.bomb?.state==='planted'?match.bomb.timer:match.phaseTime);$('roundLabel').textContent=match.mode==='dm'?'FIRST TO 20':`ROUND ${match.round} · ${match.attackTeam===0?'ATTACK':'DEFEND'}`;$('buyHint').style.display=match.mode==='tactical'?'flex':'none';$('location').textContent=locationName(match.level,p);show('reloadLabel',!!p.reloadAt);$('scope').style.display=ads&&p.slot==='sniper'&&p.alive?'block':'none';$('crosshair').style.display=ads&&p.slot==='sniper'||!p.alive?'none':'block';$('crosshair').style.setProperty('--gap',(4+p.move*.78+recoil*11)+'px');
+function updateHUD(){teamDisplay();const p=match.player,w=WEAPONS[p.slot],ammo=p.ammo[p.slot];$('health').textContent=Math.ceil(p.health);$('healthBar').style.width=p.health+'%';$('armor').textContent=Math.ceil(p.armor);$('mag').textContent=ammo.mag;$('reserve').textContent=ammo.reserve;$('weaponName').textContent=w.name+' / '+w.label;$('money').textContent=match.mode==='tactical'?'$'+Math.floor(p.money).toLocaleString():p.kills+' KILLS · '+p.deaths+' DEATHS';$('modeLabel').textContent=match.mode==='dm'?'DEATHMATCH':match.phase==='buy'?'BUY PHASE':match.bomb?.state==='planted'?'BOMB PLANTED':'TACTICAL 5 v 5';$('scoreLeft').textContent=match.mode==='dm'?p.kills:match.score[0];$('scoreRight').textContent=match.mode==='dm'?Math.max(...match.actors.slice(1).map(a=>a.kills)):match.score[1];$('clock').textContent=clock(match.mode==='dm'?match.limit:match.bomb?.state==='planted'?match.bomb.timer:match.phaseTime);$('roundLabel').textContent=match.mode==='dm'?'FIRST TO 20':`ROUND ${match.round} · ${match.attackTeam===0?'ATTACK':'DEFEND'}`;$('buyHint').style.display=match.mode==='tactical'?'flex':'none';$('location').textContent=locationName(match.level,p);show('reloadLabel',!!p.reloadAt);
+ if(p.reloadAt)$('reloadFill').style.transform='scaleX('+clamp(1-(p.reloadAt-match.time)/w.reload,0,1)+')';$('scope').style.display=ads&&p.slot==='sniper'&&p.alive?'block':'none';$('crosshair').style.display=ads&&p.slot==='sniper'||!p.alive?'none':'block';$('crosshair').style.setProperty('--gap',(4+p.move*.78+recoil*11)+'px');
  let hint='',active=false,progress=0,title='';
  if(p.alive&&match.mode==='tactical'){
   const b=match.bomb;if(match.phase==='buy')hint='B · 무기 구매 | '+(match.attackTeam===0?'공격팀 · 당신이 폭탄을 운반합니다':'방어팀 · A와 B를 사수하세요');

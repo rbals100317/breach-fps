@@ -80,6 +80,8 @@ try{
  await page.click('#deploy');
  await page.waitForFunction(()=>window.breachDiagnostics().phase==='buy');
  await snap('rifle');
+ assert.equal(await page.$$eval('.squad .alive',nodes=>nodes.length),10);
+ await page.keyboard.down('Tab');await snap('score');await page.keyboard.up('Tab');
  await page.keyboard.press('f');await page.evaluate(()=>window.stepGame(4));await snap('inspect');
  await page.keyboard.press('2');await snap('pistol');
  await page.keyboard.press('b');await snap('shop');
@@ -94,6 +96,8 @@ try{
  await page.waitForSelector('#pause',{visible:true,timeout:5000});await page.click('#quit');
  await page.click('[data-map="port"]');await page.click('[data-mode="dm"]');await page.select('#loadout','ar');
  await page.click('#deploy');await snap('free');
+ assert.equal(await page.$eval('#teamBlue',el=>getComputedStyle(el).display),'none');
+ await page.keyboard.down('Space');await page.evaluate(()=>window.stepGame(2));await page.keyboard.up('Space');
  const before=await page.evaluate(()=>window.breachDiagnostics().actors[0]);
  await page.keyboard.down('w');await page.evaluate(()=>window.stepGame(3));await page.keyboard.up('w');
  const after=await page.evaluate(()=>window.breachDiagnostics().actors[0]);
@@ -108,6 +112,8 @@ try{
  await page.click('#settingsBtn');await page.select('#quality','ultra');await page.select('#stats','on');await snap('settings');
  await page.click('#closeSettings');await page.click('[data-map="solara"]');
  await snap('ultra');
+ await page.click('[data-mode="tactical"]');await page.click('#deploy');
+ await snap('ultra-match');
  assert.equal(errors.length,0);
 
 }finally{

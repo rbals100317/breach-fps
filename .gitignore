@@ -3,3 +3,4 @@ artifacts/
 *.log
 .openai/
 dist/BREACH.html
+frames/

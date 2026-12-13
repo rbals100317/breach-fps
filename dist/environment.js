@@ -119,7 +119,7 @@ export function createEnvironment(T,scene,level,renderer){
     #include <opaque_fragment>`);
   };return material;
  }
- const geo={box:new T.BoxGeometry(),rod:new T.CylinderGeometry(.5,.5,1,10),drum:new T.CylinderGeometry(.5,.5,1,36),orb:new T.IcosahedronGeometry(.5,1),bush:new T.DodecahedronGeometry(.5,0),cone:new T.ConeGeometry(.5,1,12)};
+ const geo={dome:new T.SphereGeometry(.5,40,22),box:new T.BoxGeometry(),rod:new T.CylinderGeometry(.5,.5,1,10),drum:new T.CylinderGeometry(.5,.5,1,36),orb:new T.IcosahedronGeometry(.5,1),bush:new T.DodecahedronGeometry(.5,0),cone:new T.ConeGeometry(.5,1,12)};
  const styles={step:weather(new T.MeshLambertMaterial(),'step'),metal:weather(new T.MeshLambertMaterial(),'metal'),stone:weather(new T.MeshLambertMaterial(),'stone'),plaster:weather(new T.MeshLambertMaterial(),'plaster'),unlit:new T.MeshBasicMaterial(),far:new T.MeshLambertMaterial(),fine:new T.MeshLambertMaterial()};
  const groups=new Map(),obj=new T.Object3D();
  function put(shape,x,y,z,w,h,d,color,type='metal',rotation=0){
@@ -485,7 +485,21 @@ export function createEnvironment(T,scene,level,renderer){
   }
   for(const [x,z,s] of [[16,-40,13],[-27,-39,12],[22,50,13],[-39,1,11],[37,11,14]]){
 
-   put('drum',x,3.5,z,s,7,s,0xe1b58d,'far');put('orb',x,7,z,s,1.04*s,s,0xaa5d41,'far');
+put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
+   put('dome',x,7,z,s,1.04*s,s,0x976045,'metal');
+   for(let y of [5.07,6.66,7.04])put('drum',x,y,z,s+.36,.225,s+.36,0xd6af87,'stone');
+   for(let j=0;j<28;j++){
+    const a=2*pi*j/28,dx=sin(a),dz=cos(a);
+    if(j%2){
+     block(x+dx*s*.502,5.91,z+dz*s*.502,.53,1.19,.07,0x443932,'metal',a);
+     for(const k of [-1,1])block(x+dx*s*.504+cos(a)*k*.164,5.91,z+dz*s*.504-sin(a)*k*.164,.041,1.21,.095,0x987655,'metal',a);
+    }
+    const pt=k=>[x+dx*s*.503*cos(k*pi/18),7+.522*s*sin(k*pi/18),z+dz*s*.503*cos(k*pi/18)];
+    for(let k=0;k<9;k++)beam(pt(k),pt(k+1),.075,0xb87d57,'far');
+   }
+   put('drum',x,7+s*.52,z,1.33,.74,1.33,0xa58351);
+   put('rod',x,7+s*.52+.96,z,.096,1.94,.096,0x906932);
+   put('orb',x,7+s*.52+1.58,z,.496,.62,.496,0xd2a03a);
   }
  }
  function fountain(b){
@@ -765,7 +779,10 @@ export function createEnvironment(T,scene,level,renderer){
    for(let k of [-1,1])part(k*(span/2-.147),h*.5,-.038,.264,h-.15,.087,stone,'stone');
    for(let j=0;j<6;j++){
     const u=span*(random()-.5);
-    put('bush',...at(u,.066,.06),random()*.24+.12,random()*.21+.1,.24,pick([0x66662b,0x87824b,0x6d7039]),'fine');
+    for(let l=0;l<15;l++){
+     const v=u+.26*(random()-.5),h=.04+random()*.149;
+     beam(at(v,.001,.046),at(v+random()*.142-.071,h,.048+random()*.124),.018,pick([0x66662b,0x87824b,0x6d7039]),'fine','box',.006);
+    }
    }
   });
   const n=Math.floor(w/.58);
@@ -931,14 +948,18 @@ export function createEnvironment(T,scene,level,renderer){
  // Map-specific wayfinding stencils, mounted on real façades.
  for(let i=0;i<level.sites.length;i++){
   const {x,z,name}=level.sites[i],a=x<0?pi/2:-pi/2;
-  const ink=i?(night?'#86e4ff':'#174c5c'):(night?'#ff995c':'#b6351c');
-  badge(27.771*Math.sign(x),1.52,z,3.42,2.52,a,name,'transparent',ink,'paint');
+  const ink=i?'#174c5c':'#b6351c';
+  const flight=level.stairs.find(t=>t.dir===Math.sign(x)&&z>t.minZ&&z<t.maxZ);
+  const ySign=flight?2.24:1.59;
+  block(27.765*Math.sign(x),ySign,z,1.69,1.58,.095,old?0xdbbc92:0xd7d5ca,'metal',a);
+  badge(27.699*Math.sign(x),ySign,z,1.58,1.49,a,name,'transparent',ink,'paint');
   const dir=i?'B  →':'←  A';
   const b=level.solids.slice(4).filter(s=>s.type==='building'&&s.x*x>0).sort((a,b)=>Math.abs(a.z-3)-Math.abs(b.z-3))[0];
   const y=Math.min(b.h-.5,old?3.61:night?3.51:4.5),u=port?b.x+(i?-3.55:3.55):b.x;
   badge(u,y,b.z+b.d*.5+.48,2.16,.86,0,dir,i?'#204b55':'#a43a22','#fff1da');
   for(const k of [-1,1])block(u+k*.79,y,b.z+b.d*.5+.23,.06,.075,.475,dark);
-  badge(x,1.49,-33.765,3,2.52,0,name,'transparent',ink,'paint');
+  block(x,1.68,-33.74,1.92,1.75,.115,old?0xdfbf95:0xd2d0c5);
+  badge(x,1.68,-33.64,1.92,1.72,0,name,'transparent',ink,'paint');
  }
  // The same step volumes that block rays in the simulation are used for the meshes.
  for(const t of level.stairs){

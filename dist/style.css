@@ -89,3 +89,19 @@ select:hover{border-color:#ffffff92}option{color:white;background:#151b23}
 .setting input{width:50px}
 .settings-panel{scrollbar-width:thin;scrollbar-color:#657078 transparent}
 @media(max-width:560px){.controls-grid{grid-template-columns:1fr}.setting{gap:8px;font-size:12px}.setting label{min-width:84px}}
+.squad{display:flex;gap:4px;padding:5px;background:#111925b5;align-self:flex-start}
+.squad i{height:23px;width:22px;background:currentColor;clip-path:polygon(50% 5%,64% 8%,74% 21%,74% 39%,65% 54%,67% 60%,91% 72%,95% 92%,5% 92%,9% 72%,33% 60%,35% 54%,26% 39%,26% 21%,36% 8%)}
+#teamBlue{color:#82def1;flex-direction:row-reverse}#teamGold{color:#f4b880}
+.squad i.out{opacity:.27;clip-path:polygon(20% 10%,50% 40%,80% 10%,90% 20%,60% 50%,90% 80%,80% 90%,50% 60%,20% 90%,10% 80%,40% 50%,10% 20%)}
+#reloadLabel{font:700 13px Arial,sans-serif;background:#17222aa8;padding:7px 17px 4px;color:white;letter-spacing:0}
+#reloadFill{animation:none;transform-origin:left;margin-top:5px}
+@media(max-width:1024px){.squad i{width:12px;height:14px}.squad{gap:2px}}
+@media(max-width:700px){.squad{display:none}}
+@media(max-height:780px) and (min-width:700px){
+ .settings-panel{padding:18px 28px}
+ .settings-panel .panel-heading{margin-bottom:11px}
+ .settings-panel .panel-heading h2{font-size:24px}
+ .setting{padding:7px 0}.setting select{height:30px}
+ .controls-grid{gap:9px 15px;padding-top:13px;margin-top:8px}
+ .settings-note{padding-top:11px;margin:13px 0 0}
+}
