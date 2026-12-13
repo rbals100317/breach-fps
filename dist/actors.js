@@ -1,14 +1,14 @@
 import {WEAPONS} from './core.js';
 // Original game-only silhouettes. Geometry is merged by pose group to minimise draw calls.
 export function modelFactory(T){
- const pi=Math.PI,v=(x,y,z)=>new T.Vector3(x,y,z);
+ const pi=Math.PI,sin=Math.sin,cos=Math.cos,v=(x,y,z)=>new T.Vector3(x,y,z);
  const steel=0x41474c,edge=0x53595b,carbon=0x26282b,black=0x17191c,canvas=0x595c4b,thread=0x817c68;
  const fabric=new T.MeshStandardMaterial({vertexColors:true,roughness:.87,metalness:0});
  const coating=new T.MeshStandardMaterial({vertexColors:true,roughness:.49,metalness:.42});
  const crowd=new T.MeshLambertMaterial({vertexColors:true});
  for(const mat of [fabric,coating]){
   mat.customProgramCacheKey=()=>mat===fabric?'cloth':'coating';
-  mat.onBeforeCompile=s=>{
+  mat.onBeforeCompile=function(s){
    s.vertexShader='varying vec3 texPos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntexPos=position;');
    s.fragmentShader='varying vec3 texPos;\n'+s.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
@@ -20,6 +20,31 @@ export function modelFactory(T){
    `+(mat===fabric?'diffuseColor.rgb*=.96+.11*sin(1650.*local.x)*sin(1920.*local.y);float dye=sin(local.x*201.+sin(local.y*111.))+sin(local.y*167.+2.*cos(local.x*103.))+sin(local.x*317.+local.y*278.);diffuseColor.rgb*=1.-.2*smoothstep(.25,.51,dye)+.095*smoothstep(1.4,1.55,-dye);':
     'diffuseColor.rgb+=.012*step(.985,n)*step(.5,fract(texPos.z*300.));'));
    if(mat===coating){
+    s.uniforms.contactMap={value:this.userData.field};
+    s.vertexShader='attribute vec3 boxPosition,boxExtents; attribute float finishCode; varying vec3 vBox,vExtent,vNorm; varying float vFinish;\n'+
+     s.vertexShader.replace('texPos=position;','texPos=position;vBox=boxPosition;vExtent=boxExtents;vNorm=normal;vFinish=finishCode;');
+    s.fragmentShader='uniform highp sampler3D contactMap; varying vec3 vBox,vExtent,vNorm; varying float vFinish;\n'+s.fragmentShader;
+    s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+     #include <roughnessmap_fragment>
+     vec3 inset=max(vec3(0.),vExtent-abs(vBox));
+     float d=max(min(inset.x,inset.y),min(inset.z,max(inset.x,inset.y)));
+     float abrasion=(1.-smoothstep(.00005,.00195,d))*smoothstep(.003,.008,max(vExtent.x,max(vExtent.y,vExtent.z)));
+     float broad=.52+.21*sin(130.*local.x+cos(82.*local.y))+.18*cos(72.*local.y-1.3*sin(47.*local.x));
+     float chips=abrasion*(.16+.72*smoothstep(.71,1.08,n*.56+broad*.77));
+     float darkRubber=1.-smoothstep(.009,.028,dot(diffuseColor.rgb,vec3(.30,.55,.15)));
+     float walnut=1.-step(.1,abs(vFinish-1.));
+     float enamel=1.-step(.1,abs(vFinish-2.));
+     float streaks=sin(1112.*(texPos.z-.56*texPos.y)+sin(87.*texPos.y)*2.+sin(texPos.z*121.+4.*texPos.y)*5.);
+     float grainDetail=sin(local.x*1878.+15.*sin(local.y*67.));
+     diffuseColor.rgb*=.92+.12*broad+walnut*(streaks*.18+.078*grainDetail);
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.28,.29,.285),chips*(1.-.63*darkRubber-.78*walnut)*.56);
+     roughnessFactor=clamp(.53-.16*enamel+darkRubber*.18-.17*chips+.16*(broad-.5)+.078*n,.22,.89);
+    `);
+    s.fragmentShader=s.fragmentShader.replace('#include <metalnessmap_fragment>',`
+     #include <metalnessmap_fragment>
+     metalnessFactor=clamp(.45+chips*.34-.41*darkRubber-.35*walnut-.15*enamel,.03,.85);
+    `);
+
     // Painted layers and a broad studio reflection keep bevels readable in the dark.
     s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>', `
      vec3 eyeRay=normalize(vViewPosition);
@@ -33,15 +58,45 @@ export function modelFactory(T){
      float sheen=smoothstep(.005,.088,lum);
      outgoingLight*=.956+.082*grain;
      outgoingLight+=vec3(.85,.926,1.)*(.006+.053*softbox+.018*strip+.068*rim+.046*wear)*(.36+.81*sheen);
+     vec3 localNormal=normalize(vNorm);
+     vec3 invBox=vec3(1./.34,1./.68,1./1.60);
+     vec3 stp=texPos+vec3(.17,.34,1.22);
+     float nearAO=textureLod(contactMap,(stp+localNormal*.013)*invBox,1.26).r;
+     float farAO=textureLod(contactMap,(stp+localNormal*.033)*invBox,2.76).r;
+     outgoingLight*=clamp(1.075-.56*nearAO-.61*farAO,.39,1.);
+     outgoingLight+=vec3(.103,.113,.127)*chips*sheen;
+     outgoingLight+=vec3(.09,.129,.18)*enamel*pow(max(0.,dot(reflected,normalize(vec3(-.18,.67,.7)))),14.);
+
      #include <opaque_fragment>
     `);
    }
   };
  }
- const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(.5,12,9),low=new T.SphereGeometry(.5,9,6),tube=new T.CylinderGeometry(.5,.5,1,20),tubeLow=new T.CylinderGeometry(.5,.5,1,8);
+ const cube=new T.BoxGeometry(),sphere=new T.SphereGeometry(.5,12,9),low=new T.SphereGeometry(.5,9,6),tube=new T.CylinderGeometry(.5,.5,1,32),tubeLow=new T.CylinderGeometry(.5,.5,1,8);
  const up=v(0,1,0);
  function group(parent,x=0,y=0,z=0){const g=new T.Group();g.position.set(x,y,z);parent.add(g);return g;}
+ // Bake a low-resolution occupancy volume once per display mesh. The shader
+ // samples its filtered levels just above the surface for soft contact shading.
+ function contactVolume(parts){
+  const W=34,H=68,D=160,N=W*H*D,field=new Uint8Array(N);
+  const from=v(-.17,-.34,-1.22),step=.01;
+  for(const b of parts){
+   const {min:a,max:c}=b;
+   const x0=Math.max(0,Math.round((a.x-from.x)/step)),x1=Math.min(W,Math.round((c.x-from.x)/step));
+   const y0=Math.max(0,Math.round((a.y-from.y)/step)),y1=Math.min(H,Math.round((c.y-from.y)/step));
+   const z0=Math.max(0,Math.round((a.z-from.z)/step)),z1=Math.min(D,Math.round((c.z-from.z)/step));
+   for(let z=z0;z<z1;z++)for(let y=y0;y<y1;y++){
+    const i=(z*H+y)*W;field.fill(255,i+x0,i+x1);
+   }
+  }
+  const tex=new T.Data3DTexture(field,W,H,D);
+  tex.format=T.RedFormat;tex.unpackAlignment=1;tex.generateMipmaps=true;
+  tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
+  return tex;
+ }
+
  function batch(parent,mat=crowd){
+  const localBox=[],extents=[],code=[],parts=[];
   const pos=[],norm=[],rgb=[],idx=[],obj=new T.Object3D(),nm=new T.Matrix3(),q=v(0,0,0);
   function insert(g,x,y,z,w,h,d,color,rot){
    const offset=pos.length/3;
@@ -50,6 +105,19 @@ export function modelFactory(T){
    if(rot?.isQuaternion)obj.quaternion.copy(rot);else if(rot)obj.rotation.set(...rot);
    obj.updateMatrix();nm.getNormalMatrix(obj.matrix);
    const a=g.attributes,c=new T.Color(color);
+   if(mat===coating){
+    if(!g.boundingBox)g.computeBoundingBox();
+    const b=g.boundingBox,half=b.getSize(v()).multiply(obj.scale).multiplyScalar(.5),center=b.getCenter(v());
+    const special=color===0x754530||color===0x552d25||color===0x905339?1:
+     (color===0x98aabc||color===0xae582d||color===0x7c795a||color===0xb97a4a?2:0);
+    if(half.x*half.y*half.z>1.55e-6)parts.push(b.clone().applyMatrix4(obj.matrix));
+    for(let j=0;j<a.position.count;j++){
+     q.fromBufferAttribute(a.position,j).sub(center).multiply(obj.scale);
+     localBox.push(q.x,q.y,q.z);code.push(special);
+     if(g===tube||g===sphere)extents.push(1,1,1);
+     else extents.push(half.x,half.y,half.z);
+    }
+   }
    for(let j=0;j<a.position.count;j++){
     q.fromBufferAttribute(a.position,j).applyMatrix4(obj.matrix);pos.push(q.x,q.y,q.z);
     q.fromBufferAttribute(a.normal,j).applyMatrix3(nm).normalize();norm.push(q.x,q.y,q.z);
@@ -83,7 +151,15 @@ export function modelFactory(T){
    const g=new T.BufferGeometry();
    for(const [name,array] of [['position',pos],['normal',norm],['color',rgb]])g.setAttribute(name,new T.Float32BufferAttribute(array,3));
    g.setIndex(idx);g.computeBoundingSphere();
-   const mesh=new T.Mesh(g,mat);mesh.receiveShadow=mat===crowd;mesh.castShadow=mat===crowd;parent.add(mesh);return mesh;
+   let material=mat;
+   if(mat===coating){
+    material=mat.clone();material.userData.field=contactVolume(parts);
+    material.onBeforeCompile=mat.onBeforeCompile;material.customProgramCacheKey=mat.customProgramCacheKey;
+    g.setAttribute('boxPosition',new T.Float32BufferAttribute(localBox,3));
+    g.setAttribute('boxExtents',new T.Float32BufferAttribute(extents,3));
+    g.setAttribute('finishCode',new T.Float32BufferAttribute(code,1));
+   }
+   const mesh=new T.Mesh(g,material);mesh.receiveShadow=mat===crowd;mesh.castShadow=mat===crowd;parent.add(mesh);return mesh;
   }
   return {box,oval,shell,link,profile,done};
  }
@@ -178,7 +254,7 @@ export function modelFactory(T){
   }
   function gripTrim(z,dy,x,col){
    for(const d of [-1,1]){
-    shell(x*d,dy,z,.008,.107,.055,.003,col,[.22,0,0]);
+    shell(x*d,dy,z,.008,.107,.055,.003,col,[-.22,0,0]);
     for(let j=0;j<9;j++)box((x+.005)*d,dy-.032+j*.008,z+.009-j*.002,.004,.002,.045,black,[-.26,0,0]);
    }
   }
@@ -190,7 +266,7 @@ export function modelFactory(T){
    profile([[-.13,-.046],[-.193,-.063],[-.179,-.128],[-.131,-.201],[-.052,-.184],[-.063,-.153]],.06,black);
    for(const d of [-1,1]){
     profile([[-.135,-.07],[-.18,-.08],[-.166,-.128],[-.128,-.19],[-.063,-.177],[-.078,-.149]],.01,wood,d*.033);
-    for(let j=0;j<13;j++)box(d*.039,-.175+j*.007,-.101-j*.0045,.001,.002,.046,j%3?0x552d25:0x905339,[.38,0,0]);
+    for(let j=0;j<13;j++)box(d*.039,-.167+j*.0061,-.108-j*.0041,.001,.0014,.029,j%3?0x552d25:0x905339,[.23,0,0]);
     rivet(d*.04,-.132,-.131,.009);
    }
    shell(0,.013,-.388,.067,.074,.207,.013,blue);
@@ -226,8 +302,8 @@ export function modelFactory(T){
    profile([[.008,.043],[-.079,.063],[-.353,.063],[-.49,.028],[-.494,-.047],[-.437,-.073],[-.268,-.067],[-.24,-.089],[-.103,-.072],[-.014,-.038]],.092,gun);
    profile([[-.066,-.039],[-.173,-.042],[-.171,-.09],[-.113,-.185],[-.043,-.166],[-.075,-.103]],.064,black);
    gripTrim(-.106,-.113,.033,steel);
-   profile([[-.22,-.027],[-.313,-.031],[-.333,-.155],[-.374,-.228],[-.301,-.253],[-.254,-.17]],.063,carbon);
-   shell(0,-.242,-.338,.074,.023,.085,.004,warm,[-.32,0,0]);
+   profile([[-.22,-.027],[-.313,-.031],[-.347,-.155],[-.374,-.228],[-.301,-.253],[-.254,-.17]],.063,carbon);
+   shell(0,-.242,-.338,.074,.023,.085,.004,warm,[-.29,0,0]);
    shell(0,.026,-.251,.096,.068,.471,.02,0x46515c);
    shell(0,-.005,-.067,.105,.092,.127,.021,black);
    shell(0,.013,-.228,.106,.049,.227,.006,warm);
@@ -238,7 +314,7 @@ export function modelFactory(T){
     shell(.054*d,-.027,-.206,.011,.008,.135,.002,mist);
     for(let j=0;j<4;j++)box(.054*d,.002,-.037-j*.017,.006,.058,.009,j===3?orange:mist,[.32,0,0]);
     for(let j=0;j<6;j++)box(.048*d,.004,-.363-j*.021,.006,.046,.011,0x191f25,[.25,0,0]);
-    for(let j=0;j<3;j++)box(.033*d,-.145,-.273-j*.019,.004,.127,.009,0x434647,[-.31,0,0]);
+    for(let j=0;j<3;j++)box(.033*d,-.148,-.277-j*.021,.004,.12,.009,0x434647,[.36,0,0]);
     for(const z of [-.14,-.317])rivet(d*.057,.012,z,.008);
     for(const y of [-.033,.019])link([d*.033,y,-.034],[d*.033,y-.016,.143],.018,.021,mist);
    }
@@ -299,7 +375,7 @@ export function modelFactory(T){
    rings(-.437,.151,.075,.005,4,.011,gun);
    pipe(.151,-.01,.008,.054,0x142737);
    pipe(.151,-.005,.005,.044,0x284759);
-   oval(-.015,.171,-.001,.041,.011,.003,0x72bccc,[0,0,.59]);
+
    for(const d of [-1,1]){
     shell(d*.064,.152,-.221,.009,.057,.119,.003,gun);
     for(let j=0;j<4;j++)box(d*.07,.149,-.195-j*.019,.003,.027,.009,j===3?orange:snow,[-.17,0,0]);
@@ -348,7 +424,7 @@ export function modelFactory(T){
    shell(0,-.038,-.264,.076,.061,.262,.011,carbon);
    shell(0,.014,-.275,.067,.071,.269,.012,0x75818b);
    shell(0,.042,-.279,.046,.023,.25,.005,0x535d69);
-   shell(0,-.113,-.162,.066,.14,.086,.013,black,[.25,0,0]);
+   shell(0,-.113,-.162,.066,.14,.086,.013,black,[-.25,0,0]);
    for(let i=0;i<9;i++)box(-.034,.012,-.159-i*.006,.003,.044,.003,black,[.25,0,0]);
    for(const x of [-.024,.024]){
     shell(x,.063,-.156,.018,.024,.026,.003,black);
@@ -361,8 +437,8 @@ export function modelFactory(T){
   }else if(s){
    const bronze=0x766b52,rubber=0x202426;
    shell(0,-.058,-.191,.09,.132,.267,.022,0x383f42);
-   shell(0,-.12,-.116,.081,.134,.074,.013,black,[.18,0,0]);
-   shell(0,-.144,-.24,.077,.188,.093,.012,rubber,[-.21,0,0]);
+   shell(0,-.12,-.116,.081,.134,.074,.013,black,[-.18,0,0]);
+   shell(0,-.144,-.24,.077,.188,.093,.012,rubber,[.21,0,0]);
    shell(0,-.098,-.319,.078,.131,.103,.019,bronze,[.12,0,0]);
    shell(0,-.018,-.395,.087,.114,.199,.019,carbon);
    pipe(.014,-.267,.527,.046,0x3c4245);
@@ -401,10 +477,10 @@ export function modelFactory(T){
    shell(0,-.004,.006,.083,.075,.185,.023,0x323637);
    shell(0,-.011,-.174,.092,.102,.318,.014,accent);
    shell(0,.027,-.174,.096,.082,.35,.015,0x30353b);
-   shell(0,-.092,-.089,.068,.141,.093,.012,carbon,[.2,0,0]);
-   shell(0,-.127,-.272,.077,.177,.113,.011,s?black:0x343637,[-.15,0,0]);
-   shell(0,-.206,-.285,.084,.027,.116,.005,black,[-.15,0,0]);
-   for(let i=0;i<4;i++)box(-.04,-.139,-.24-i*.021,.005,.097,.01,black,[-.15,0,0]);
+   shell(0,-.092,-.089,.068,.141,.093,.012,carbon,[-.2,0,0]);
+   shell(0,-.127,-.272,.077,.177,.113,.011,0x343637,[.15,0,0]);
+   shell(0,-.206,-.285,.084,.027,.116,.005,black,[.15,0,0]);
+   for(let i=0;i<4;i++)box(-.04,-.139,-.24-i*.021,.005,.097,.01,black,[.15,0,0]);
    const center=(front-.343)/2;
    shell(0,.012,center,.087,.098,-front-.327,.02,l?canvas:s?0x33393a:0x474640);
    for(let i=0;i<(s?6:10);i++){
@@ -449,7 +525,7 @@ export function modelFactory(T){
     }
     pipe(.148,.026,.008,.059,0x12242f);
     pipe(.148,.031,.003,.048,0x263c44);
-    oval(-.014,.173,.034,.046,.014,.003,0x497e88,[0,0,.433]);
+
     pipe(.148,.03,.008,.052,0x212e35);
     link([0,.18,-.25],[0,.231,-.25],.058,.058,carbon);
     link([-.035,.148,-.25],[-.085,.148,-.25],.054,.054,black);
@@ -463,8 +539,8 @@ export function modelFactory(T){
    }
   }
   if(p){
-   gripTrim(-.163,-.123,.034,steel);
-   shell(0,-.184,-.145,.081,.02,.108,.005,black,[.22,0,0]);
+   gripTrim(-.163,-.123,.034,0x313b42);
+   shell(0,-.184,-.145,.081,.02,.101,.005,black,[-.22,0,0]);
    for(const d of [-1,1]){
     for(let j=0;j<6;j++)box(d*.034,.016,-.345-j*.009,.003,.033,.004,gun,[.24,0,0]);
     rivet(d*.039,-.034,-.176);
@@ -480,9 +556,9 @@ export function modelFactory(T){
     for(const y of [.003,-.043])link([d*.035,y,-.058],[d*.028,y-.022,.166],.018,.02,steel);
     shell(.05*d,-.021,-.226,.006,.043,.131,.005,0x475249);
     for(let j=0;j<3;j++)box(.052*d,-.017,-.075-j*.015,.005,.031,.006,j===2?0x8db6ae:0x69634f,[.25,0,0]);
-    for(let j=0;j<4;j++)box(.039*d,-.165,-.214-j*.017,.004,.095,.008,0x343837,[-.21,0,0]);
+    for(let j=0;j<4;j++)box(.039*d,-.165,-.214-j*.017,.004,.095,.008,0x343837,[.21,0,0]);
    }
-   shell(0,-.23,-.26,.083,.021,.096,.004,0x57746e,[-.21,0,0]);
+   shell(0,-.23,-.26,.083,.021,.096,.004,0x57746e,[.21,0,0]);
    rings(-.507,.015,.032,.004,3,.009,0x7da29a);
   }else if(key==='ar'||l){
    pad(.211,-.067,.091,.197,black);
@@ -525,10 +601,136 @@ export function modelFactory(T){
    }
    link([0,y+.014,z-.028],[0,y-.031,z-.023],.012,.014,steel);
   }
+  // Small edge highlights, cast housings and countersunk details. These are
+  // static decoration, merged into the same draw call as the main body.
+  if(key==='pistol'){
+   profile([[-.117,-.034],[-.224,-.058],[-.176,-.181],[-.099,-.169],[-.117,-.092],[-.096,-.061]],.062,0x26282a);
+   for(const d of [-1,1]){
+    for(let j=0;j<3;j++)box(d*.033,-.035,-.216-.021*j,.012,.008,.01,edge);
+    shell(d*.025,.047,-.213,.007,.006,.036,.001,silver);
+    rivet(d*.039,-.156,-.149,.006);
+   }
+   shell(0,.053,-.154,.059,.009,.044,.003,black);
+   shell(0,.05,-.382,.045,.012,.051,.003,edge);
+  }else if(key==='crown'){
+   shell(0,.053,-.148,.064,.012,.058,.004,gun);
+   for(let j=0;j<8;j++)box(0,.063,-.281-j*.02,.028,.003,.009,0x855435);
+   for(const d of [-1,1]){
+    for(let i=0;i<4;i++)box(d*.047,-.026,-.144-.007*i,.003,.016,.003,0x774b34,[.22,0,0]);
+    rivet(d*.034,.017,-.159,.009);
+    rivet(d*.035,-.039,-.191,.005);
+    shell(.02*d,.007,-.117,.012,.029,.016,.003,gun);
+   }
+   for(let k=0;k<8;k++){
+    const angle=pi*k/4;
+    pipe(-.008+.046*sin(angle),-.185,.007,.009,copper,.046*cos(angle));
+   }
+  }else if(key==='swift'||key==='forge'){
+   const swift=key==='swift',z=swift?-.117:-.096,y=swift?.067:.101;
+   for(const d of [-1,1]){
+    const x=d*(swift?.05:.048);
+    shell(x,y+.016,z,.012,.029,.048,.004,gun);
+    rivet(x+d*.007,y+.018,z,.008);
+
+   }
+   for(let j=0;j<5;j++)box(0,y-.01,z+.039+j*.006,.054,.003,.003,edge);
+   const tr=swift?-.008:.011;
+   shell(0,swift?.04:.066,tr-.038,.072,.016,.047,.004,gun);
+   for(let j=-2;j<=2;j++)box(j*.011,swift?.05:.076,tr-.038,.004,.003,.029,black);
+   if(swift){
+    shell(0,.008,.003,.084,.067,.019,.011,carbon);
+    for(const d of [-1,1]){
+     rivet(.054*d,.008,-.023,.007);
+     shell(d*.047,-.066,-.094,.009,.013,.094,.002,0xb76c3c);
+    }
+   }else{
+    shell(0,.026,.006,.117,.061,.028,.009,gun);
+    for(let j=0;j<5;j++)box(0,.012+j*.008,.022,.084,.003,.003,black);
+    for(const d of [-1,1]){
+     shell(.086*d,-.167,-.321,.011,.046,.154,.006,0x7b7756);
+     for(let j=0;j<3;j++)rivet(d*.092,-.168,-.266-j*.052,.006);
+     shell(d*.062,-.007,-.042,.016,.039,.048,.005,0x414039);
+     rivet(d*.071,-.009,-.038,.009);
+    }
+   }
+  }else if(w.scope){
+   const y=l?.148:.151;
+   const color=l?0x898956:0x8197a8;
+   const z=l?.018:-.021;
+   pipe(y,z,.019,.065,0x212529);
+   for(let j=0;j<44;j++){
+    const t=j*2*pi/44;
+    box(.065*cos(t),y+.065*sin(t),z,.003,.005,.016,j%11===0?color:steel,[0,0,t]);
+   }
+   for(const d of [-1,1]){
+    rivet(d*(l?.047:.052),-.028,-.138);
+    for(let j=0;j<6;j++)box(d*.026,.126,-.237+j*.008,.004,.013,.004,0x272c2f);
+   }
+   if(!l){
+    shell(0,.026,.032,.073,.031,.056,.007,black);
+    for(const d of [-1,1]){
+     for(let r=0;r<3;r++)rivet(d*.035,-.012+r*.001,.04+.053*r,.006);
+     rivet(d*.036,-.107,.196,.011);
+     shell(d*.045,.03,.124,.011,.026,.142,.005,steel);
+     for(let j=0;j<4;j++)box(d*.051,.029,.071+j*.016,.004,.012,.006,black);
+    }
+   }
+  }else if(s){
+   shell(0,-.028,.069,.067,.018,.153,.004,black);
+   for(const d of [-1,1]){
+    for(const z of [-.036,-.147,-.334])rivet(d*.045,-.059,z,.008);
+    for(let j=0;j<3;j++)box(d*.047,-.02,-.343-j*.021,.007,.024,.013,black,[.31,0,0]);
+   }
+  }else{
+   for(const d of [-1,1]){
+    rivet(d*.033,.099,-.097,.006);
+    shell(d*.021,.095,-.129,.016,.012,.029,.003,gun);
+    oval(d*.023,.107,-.073,.006,.006,.003,0xe8d399);
+   }
+   shell(0,.112,-.089,.033,.007,.011,.002,black);
+  }
+
   const lip=key==='crown'?.015:p||s?.014:key==='swift'?.004:key==='forge'?.012:key==='nival'?.006:.008;
   const r=side?.019:s?.027:key==='swift'?.038:key==='forge'||key==='nival'?.033:.022;
   pipe(lip,tip-.001,.008,r,edge);pipe(lip,tip-.005,.002,r*.73,0x0d0e11);
   done();hands(g,side,frontHand,grip);
+
+  if(w.scope){
+   // Convex coated display lens. Specular bands move with the viewing angle.
+   const optic=new T.ShaderMaterial({
+    vertexShader:`
+     varying vec2 lensUV;varying vec3 surface,observer;
+     void main(){
+      vec4 v=modelViewMatrix*vec4(position,1.);
+      lensUV=uv;surface=normalMatrix*normal;observer=-v.xyz;
+      gl_Position=projectionMatrix*v;
+     }`,
+    fragmentShader:`
+     varying vec2 lensUV;varying vec3 surface,observer;
+     void main(){
+      vec2 p=(lensUV-.5)*2.;float r=length(p);
+      vec3 eye=normalize(observer),normal=normalize(surface);
+      vec2 bias=eye.xy-normal.xy;
+      vec2 q=p+.67*bias;
+      float reflection=exp(-pow(abs((q.y-.44*q.x-.5)*3.39),2.));
+      float streak=exp(-pow(abs((q.y-.38*q.x-.58)*13.),2.));
+      vec3 c=mix(vec3(.006,.013,.022),vec3(.028,.102,.145),.26+.23*q.y+.3*dot(eye,normal));
+      c+=vec3(.079,.251,.329)*reflection*.61+vec3(.15,.27,.35)*streak*.62;
+      c+=vec3(.112,.018,.088)*exp(-7.*length(q+vec2(.4,.62)));
+      c+=vec3(.56,.77,.84)*exp(-39.*length(q-vec2(-.24,.5)));
+      c*=1.-.76*smoothstep(.59,1.,r);
+      c+=vec3(.102,.135,.106)*(1.-smoothstep(.002,.022,abs(r-.933)));
+      gl_FragColor=vec4(c,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+     }`
+   });
+   const front=new T.Mesh(new T.CircleGeometry(l?.0515:.049,56),optic);
+   front.position.set(0,l?.148:.151,l?.036:.0003);
+   display.add(front);
+   const rear=front.clone();rear.rotation.y=pi;rear.scale.setScalar(1.12);
+   rear.position.z=l?-.542:-.493;display.add(rear);
+  }
 
   const stamp=document.createElement('canvas');stamp.width=512;stamp.height=128;
   const ink=stamp.getContext('2d');

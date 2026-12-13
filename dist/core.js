@@ -1,3 +1,5 @@
+import {NavMesh} from './navigation.js';
+import {BotDirector} from './ai.js';
 import {LEVELS,groundY} from './maps.js';
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -32,68 +34,14 @@ export function moveActor(a,dx,dz,level=LEVELS.port){
  }
  a.x=clamp(a.x,-27.6,27.6);a.z=clamp(a.z,-33.6,33.6);
 }
-// Bounded grid. Cache reverse routes to shared destinations for the CPU squads.
-export class NavGrid {
- constructor(level=LEVELS.port){
-  this.level=level;
-  this.nodes=[]; this.pass=new Int32Array(55*67).fill(-1); this.routes=new Map();
-  for(let z=-33;z<=33;z++) for(let x=-27;x<=27;x++){
-   if(pointBlocked(x,z,.58,level)) continue;
-   this.pass[(z+33)*55+x+27]=this.nodes.length;
-   this.nodes.push({x,z,edges:[]});
-  }
-  for(const n of this.nodes){
-   for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++){
-    if(!(dx||dz))continue;
-    const idx=this.index(n.x+dx,n.z+dz);
-    if(idx<0||dx&&dz&&(this.index(n.x+dx,n.z)<0||this.index(n.x,n.z+dz)<0)) continue;
-    n.edges.push(idx);
-   }
-  }
- }
- index(x,z){return x< -27||x>27||z< -33||z>33?-1:this.pass[(z+33)*55+x+27];}
- nearest(p){
-  const exact=this.index(Math.round(p.x),Math.round(p.z));
-  if(exact>=0)return exact;
-  let best=-1,d=Infinity;
-  for(let i=0;i<this.nodes.length;i++){
-    const n=this.nodes[i],t=(n.x-p.x)**2+(n.z-p.z)**2;
-    if(t<d){best=i;d=t;}
-  }
-  return best;
- }
- field(goal){
-  if(this.routes.has(goal))return this.routes.get(goal);
-  const next=new Int32Array(this.nodes.length).fill(-1);
-  const queue=[goal];next[goal]=goal;
-  for(let i=0;i<queue.length;i++){
-   for(const j of this.nodes[queue[i]].edges)if(next[j]<0){next[j]=queue[i];queue.push(j);}
-  }
-  if(this.routes.size>=36)this.routes.delete(this.routes.keys().next().value);
-  this.routes.set(goal,next);
-  return next;
- }
- path(a,b){
-  const start=this.nearest(a),goal=this.nearest(b),next=this.field(goal);
-  if(next[start]<0)return [];
-  const out=[];
-  let n=start;
-  do{
-   n=next[n];
-   const {x,z}=this.nodes[n];
-   out.push({x,z});
-  }while(n!==goal);
-  if(!pointBlocked(b.x,b.z,.4,this.level)&&dist(out.at(-1),b)>.15)
-   out.push({x:b.x,z:b.z});
-  return out;
- }
-}
+// Keep the public 2.x constructor for older clients. Routing uses polygon portals.
+export const NavGrid=NavMesh;
 const names=['YOU','ECHO','NOVA','FLINT','SAGE','VIPER','GHOST','ONYX','KITE','ROOK'];
 export class Match{
  constructor({mode='dm',difficulty='normal',weapon='ar',sidearm='pistol',map='port',rng=Math.random}={}){
   if(!PRIMARY.includes(weapon))weapon='ar';
   if(!SIDEARMS.includes(sidearm))sidearm='pistol';
-  this.mode=mode;this.difficulty=difficulty;this.cfg=DIFFICULTIES[difficulty];this.rng=rng;this.level=LEVELS[map]||LEVELS.port;this.nav=new NavGrid(this.level);this.time=0;this.events=[];this.score=[0,0];this.round=0;this.attackTeam=0;this.roundSite=0;this.result=null;this.bomb=null;this.phase='live';this.phaseTime=0;this.limit=300;this.fragLimit=20;this.actors=[];
+  this.mode=mode;this.difficulty=difficulty;this.cfg=DIFFICULTIES[difficulty];this.rng=rng;this.level=LEVELS[map]||LEVELS.port;this.nav=new NavMesh(this.level);this.bots=new BotDirector(this,{lineBlocked,moveActor,weapons:WEAPONS});this.time=0;this.events=[];this.score=[0,0];this.round=0;this.attackTeam=0;this.roundSite=0;this.result=null;this.bomb=null;this.phase='live';this.phaseTime=0;this.limit=300;this.fragLimit=20;this.actors=[];
   for(let i=0;i<(mode==='dm'?8:10);i++)this.actors.push({id:i,name:names[i],team:mode==='dm'?i:(i<5?0:1),kills:0,deaths:0,money:4000,primary:weapon,slot:weapon,sidearm,health:100,armor:0,alive:true,x:0,y:0,z:0,vy:0,yaw:0,fireAt:0,reloadAt:0,invulnerable:0,respawnAt:0,seenFor:0,target:null,thinkAt:0,path:[],goal:null,action:0,lastSeen:-99,ammo:{},move:0});
   if(mode==='tactical')this.newRound();else this.actors.forEach(a=>this.spawn(a));
  }
@@ -104,7 +52,7 @@ export class Match{
   if(this.mode==='dm'){
    const options=this.level.spawns.map(s=>({...s,safety:Math.min(...this.actors.filter(b=>b!==a&&b.alive).map(b=>dist(b,s)),90)+this.rng()*3}));options.sort((a,b)=>b.safety-a.safety);p=options[0];
   }else{const attacking=a.team===this.attackTeam,index=a.id%5;p={x:(index-2)*2.2,z:attacking?29:-29};}
-  Object.assign(a,{x:p.x,y:groundY(this.level,p.x,p.z),z:p.z,vy:0,airborne:false,yaw:p.yaw??(a.team!==this.attackTeam?Math.PI:0),health:100,alive:true,armor:this.mode==='dm'?100:a.armor,invulnerable:this.time+(this.mode==='dm'?2:0),reloadAt:0,fireAt:0,target:null,lastSeen:-99,seenFor:0,path:[],goal:null,action:0,routed:false,routeKey:null,thinkAt:this.time+this.rng()*.3});
+  Object.assign(a,{x:p.x,y:groundY(this.level,p.x,p.z),z:p.z,vy:0,airborne:false,yaw:p.yaw??(a.team!==this.attackTeam?Math.PI:0),health:100,alive:true,armor:this.mode==='dm'?100:a.armor,invulnerable:this.time+(this.mode==='dm'?2:0),reloadAt:0,fireAt:0,target:null,lastSeen:-99,seenFor:0,path:[],goal:null,action:0,routeKey:null,thinkAt:this.time+this.rng()*.3});
   if(this.mode==='dm'){
    if(a.id){
     const cycle=['ar','swift','nival','smg','forge','sniper','crown','ar'];
@@ -114,9 +62,11 @@ export class Match{
    a.slot=a.primary;
   }
   a.ammo={};for(const [key,w] of Object.entries(WEAPONS))a.ammo[key]={mag:w.mag,reserve:w.reserve};
+  if(a.id)this.bots.reset(a);
   this.emit('spawn',{actor:a.id});
  }
  newRound(){
+  this.bots.resetRound();
   this.round++;this.attackTeam=this.round<=6?0:1;this.roundSite=this.rng()<.5?0:1;this.phase='buy';this.phaseTime=12;this.bomb={state:'carried',carrier:this.actors.find(a=>a.team===this.attackTeam).id,x:0,z:0,timer:40,progress:0,defuser:null};
   this.actors.forEach(a=>{
    if(!a.alive){a.primary='pistol';a.sidearm='pistol';a.slot='pistol';a.armor=0;}
@@ -181,57 +131,5 @@ export class Match{
    if(!def)this.endRound(this.attackTeam,'상대 팀 전멸');else if(!atk&&b.state!=='planted')this.endRound(1-this.attackTeam,'상대 팀 전멸');else if(this.phaseTime<=0&&b.state!=='planted')this.endRound(1-this.attackTeam,'구역 방어 성공');
   }
  }
- updateBots(dt){for(const a of this.actors){if(a.id===0||!a.alive||this.phase!=='live')continue;
-  if(this.time>=a.thinkAt){a.thinkAt=this.time+.16+this.rng()*.08;const enemies=this.actors.filter(b=>b.alive&&b.id!==a.id&&(this.mode==='dm'||b.team!==a.team));const visible=enemies.filter(b=>dist(a,b)<48&&!lineBlocked({x:a.x,z:a.z,y:a.y+1.45},{x:b.x,z:b.z,y:(b.y||0)+1.2-(b.crouch||0)*.55},this.level)).sort((b,c)=>dist(a,b)-dist(a,c));const target=visible[0]||null;if(a.target!==target?.id){a.seenFor=0;a.target=target?.id??null;}
-   const carrier=this.bomb?.carrier===a.id;
-   const rejoin=this.bomb?.state==='planted'&&a.team!==this.attackTeam;
-   const recover=this.bomb?.state==='dropped'&&a.team===this.attackTeam;
-   a.priority=carrier||rejoin||recover;
-   if(target&&!a.priority){a.goal={x:target.x,z:target.z};}
-   else if(this.mode==='tactical'){
-    const b=this.bomb,attacking=a.team===this.attackTeam;
-    if(b.state==='planted')a.goal={x:b.x+(attacking?(a.id%2?4:-4):0),z:b.z+(attacking?5:0)};
-    else if(b.state==='dropped'&&attacking)a.goal={x:b.x,z:b.z};
-    else if(attacking){const s=this.level.sites[this.roundSite];const lane=Math.sign(s.x);
-     if(a.z>20&&!a.routed&&a.id%5!==2){
-       const entry=lane*(a.id%2?23:17);
-       a.goal={x:entry,z:26};
-       if(dist(a,a.goal)<2)a.routed=true;
-     }else a.goal={x:s.x+(a.id%3-1)*1.5,z:s.z+(carrier?0:2)};
-    }
-    else {const site=this.level.sites[a.id%2];a.goal={x:site.x+(a.id%3-1)*2,z:site.z+(this.phaseTime<55?8:3)};}
-   }else if(!a.goal||dist(a,a.goal)<2||this.time>(a.wanderUntil||0)){a.goal={...this.level.spawns[Math.floor(this.rng()*this.level.spawns.length)]};a.wanderUntil=this.time+8;}
-   if(a.goal&&(!target||a.priority)){
-    const key=a.goal.x+','+a.goal.z;
-    if(key!==a.routeKey||this.time>(a.repathAt||0)){
-     a.path=this.nav.path(a,a.goal);a.routeKey=key;a.repathAt=this.time+2;
-    }
-   }
-  }
-  const target=a.target!==null?this.actors[a.target]:null;let moving=false;
-  const engaged=target?.alive&&!lineBlocked({x:a.x,y:a.y+1.45,z:a.z},{x:target.x,z:target.z,y:(target.y||0)+1.2-(target.crouch||0)*.55},this.level);
-  const acting=a.action>0||this.bomb?.defuser===a.id;
-  if(engaged&&!acting){
-   a.seenFor+=dt;const d=dist(a,target);a.yaw=Math.atan2(-(target.x-a.x),-(target.z-a.z));
-   if(a.seenFor>this.cfg.reaction){if(this.fire(a)){const chance=this.cfg.accuracy*clamp(1.2-d/100,.55,1)*(target.move>3?.8:1);if(this.rng()<chance){const head=this.rng()<.11;this.damage(target,WEAPONS[a.slot].damage*this.cfg.damage*(head?2:1),a,head);}}}
-   if(!a.priority){a.routeKey=null;
-   if(d>9){const angle=Math.atan2(target.z-a.z,target.x-a.x)+Math.sin(this.time*1.8+a.id)*.6;moveActor(a,Math.cos(angle)*this.cfg.speed*.4*dt,Math.sin(angle)*this.cfg.speed*.4*dt,this.level);moving=true;}
-   else{const sign=Math.sin(this.time*1.2+a.id)>0?1:-1;moveActor(a,Math.cos(a.yaw)*sign*dt*.9,-Math.sin(a.yaw)*sign*dt*.9,this.level);moving=true;}}
-  }else a.seenFor=0;
-  if((!engaged||a.priority)&&!acting){
-   while(a.path.length&&dist(a,a.path[0])<.24)a.path.shift();
-   const p=a.path[0];if(p){const d=dist(a,p);if(d>.1){const speed=this.cfg.speed*dt;const dx=(p.x-a.x)/d*Math.min(d,speed),dz=(p.z-a.z)/d*Math.min(d,speed);moveActor(a,dx,dz,this.level);if(!engaged)a.yaw=Math.atan2(-dx,-dz);moving=true;}}
-  }
-  a.y=groundY(this.level,a.x,a.z);
-  a.move=moving?this.cfg.speed:0;
-  if(!a.ammo[a.slot].mag&&!a.ammo[a.slot].reserve&&a.slot!==a.sidearm){
-   a.slot=a.sidearm;a.reloadAt=0;
-  }
-  if(!a.ammo[a.slot].mag)this.reload(a);
-  if(this.mode==='tactical'){
-   const b=this.bomb;const act=(b.state==='carried'&&b.carrier===a.id&&this.level.sites.some(s=>dist(a,s)<4.7))||(b.state==='planted'&&a.team!==this.attackTeam&&this.nearObjective(a));
-   // Commit to the objective even while enemies are nearby; other teammates cover.
-   this.interact(a,act,dt);
-  }
- }}
+ updateBots(dt){this.bots.frame(dt);}
 }

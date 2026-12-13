@@ -10,7 +10,7 @@ for(const map of Object.values(LEVELS)){
  const {id,sites,spawns}=map;
  test(id+' | navigate every pair of spawn and objective locations with the actual actor radius',()=>{
   const nav=new NavGrid(map);
-  assert.ok(!nav.field(0).includes(-1),'isolated walkable grid cell');
+  assert.ok(!nav.field(0).includes(-1),'isolated walkable mesh cell');
   const teams=[29,-29].flatMap(z=>[0,1,2,3,4].map(i=>({x:(i-2)*2.2,z})));
   const locations=[...spawns,...sites,...teams];
   for(const start of locations){
@@ -19,9 +19,12 @@ for(const map of Object.values(LEVELS)){
     const a={...start};
     for(const step of nav.path(start,goal)){
      assert.ok(!lineBlocked(a,step,map),'path passes through a wall');
+     // Funnel segments can run the full length of a lane. Scale the
+     // time budget by distance, retaining a fixed allowance for sliding.
      let ticks=0;
+     const limit=Math.ceil(dist(a,step)/.06)+9;
      while(dist(a,step)>.24){
-      assert.ok(++ticks<45,'stalled at '+JSON.stringify({a,step}));
+      assert.ok(++ticks<limit,'stalled at '+JSON.stringify({a,step}));
       const scale=.06/dist(a,step);
       moveActor(a,(step.x-a.x)*scale,(step.z-a.z)*scale,map);
      }

@@ -1,0 +1,144 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {LEVELS,locationName} from '../dist/maps.js';
+import {Match,dist,lineBlocked,pointBlocked} from '../dist/core.js';
+import {NavMesh,weightedPick,funnel} from '../dist/navigation.js';
+import {utilityScore,sequence,selector} from '../dist/ai.js';
+
+function seeded(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);}
+const point=(x,z)=>({x,z});
+test('funnel removes redundant portals and keeps a corner in a bent corridor',()=>{
+ const straight=[1,2,3,4].map(x=>({left:point(x,1),right:point(x,-1)}));
+ assert.deepEqual(funnel(point(0,0),point(5,0),straight),[point(5,0)]);
+ const bent=[{left:point(1,1),right:point(1,-1)},{left:point(1,1),right:point(2,1)}];
+ assert.deepEqual(funnel(point(0,0),point(1.5,4),bent),[point(1,1),point(1.5,4)]);
+});
+test('weighted selection considers positive scores and is reproducible',()=>{
+ const draw=v=>weightedPick(['A','B','C'],(_,i)=>[1,0,3][i],()=>v);
+ assert.deepEqual([0,.24,.25,.9].map(draw),['A','A','C','C']);
+ assert.equal(weightedPick([],()=>1,Math.random),null);
+});
+test('higher utility for unvisited, unoccupied locations at equal range',()=>{
+ const candidate={distance:12,novelty:1,focus:0,neighbors:0,inertia:0,urgency:0};
+ assert.ok(utilityScore(candidate)>utilityScore({...candidate,neighbors:2}));
+ assert.ok(utilityScore(candidate)>utilityScore({...candidate,novelty:0}));
+});
+test('reactive behavior tree preempts a running low-priority branch',()=>{
+ const log=[];
+ const tree=selector(sequence(ctx=>ctx.reserved?1:0,()=>{log.push('objective');return 2;}),()=>{log.push('travel');return 2;});
+ tree({reserved:false});tree({reserved:true});assert.deepEqual(log,['travel','objective']);
+});
+for(const level of Object.values(LEVELS)){
+ const {id}=level;
+ test(id+' | navmesh portals and funnel paths stay in eroded free space',()=>{
+  const nav=new NavMesh(level);
+  assert.ok(nav.portals.length>20&&nav.nodes.length<400);
+  for(const cell of nav.nodes){
+   assert.ok(cell.x1>cell.x0&&cell.z1>cell.z0);
+   for(const {id,to,left,right} of cell.edges){
+    const twin=nav.nodes[to].edges.find(e=>e.id===id&&e.to===cell.id);
+    assert.ok(twin&&twin.right===left&&twin.left===right);
+   }
+   for(const other of nav.nodes){
+    const route=nav.path(cell,other);
+    assert.ok(route.length>0);
+    let prev=cell;
+    for(const p of route){
+     assert.ok(nav.clear(prev,p,nav.radius-.002),'segment crosses a wall');
+     prev=p;
+    }
+    assert.ok(dist(other,prev)<.001);
+   }
+  }
+ });
+ test(id+' | weighted alternatives remain valid and multiple routes can be selected',()=>{
+  const nav=new NavMesh(level);let changed=0;
+  for(const from of level.spawns)for(const to of level.sites){
+   const choices=new Set();
+   for(const roll of [0,.95,.999999]){
+    const route=nav.plan(from,to,{rng:()=>roll});
+    choices.add(JSON.stringify(route.path));
+    let p=from;
+    for(const q of route.path){assert.ok(nav.clear(p,q,.5));p=q;}
+   }
+   if(choices.size>1)changed++;
+  }
+  assert.ok(changed>=4);
+ });
+ for(const hall of level.galleries){
+  const {open,alongX}=hall;
+  const local=(u,v=0)=>point(open.x+(alongX?u:v),open.z+(alongX?v:u));
+  const reach=(alongX?open.w:open.d)/2-.57;
+  test(id+' | '+hall.name+' | walk at ground height, block overhead rays',()=>{
+   const a=local(-reach),b=local(reach);
+   assert.ok(locationName(level,open).includes(hall.name));
+   assert.equal(lineBlocked(a,b,level),false);
+   assert.equal(lineBlocked({...a,y:open.bottom+.15},{...b,y:open.bottom+.15},level),true);
+   for(let i=0;i<=40;i++){
+    const p=local(-reach+i*reach/20);assert.ok(!pointBlocked(p.x,p.z,.4,level));
+   }
+  });
+  test(id+' | '+hall.name+' | four agents pass in opposite directions',()=>{
+   const m=new Match({mode:'tactical',map:id,rng:seeded(115)});m.phase='live';m.phaseTime=99;
+   const c=m.bots,bots=m.actors.slice(1,5);
+   m.actors.forEach(a=>a.alive=bots.includes(a));
+   bots.forEach((a,i)=>{
+    const s=i%2?-1:1;
+    Object.assign(a,local(s*(reach-(i>=2?1.5:0))));
+    c.setDestination(a,{point:local(-s*reach,i>=2?.61:-.61),key:'cross'+i});
+   });
+   c.think=()=>{}; // isolate steering from the objective selector
+   let min=Infinity;
+   for(let i=0;i<360;i++){
+    m.time+=1/60;c.frame(1/60);
+    for(const a of bots){
+     assert.ok(!pointBlocked(a.x,a.z,.35,m.level));
+     for(const b of bots)if(a!==b)min=Math.min(min,dist(a,b));
+    }
+   }
+   assert.ok(min>=.72,'overlap at '+min);
+   assert.ok(c.stats.avoidance>0);
+   for(const bot of bots)assert.ok(dist(bot,bot.goal)<.45);
+  });
+ }
+}
+test('stuck detection replans after a forced stop, without teleporting',()=>{
+ const m=new Match({mode:'dm',map:'alpine',rng:seeded(86)});
+ const bot=m.actors[1],c=m.bots;
+ m.actors.forEach(a=>a.alive=a===bot);
+ Object.assign(bot,point(0,2));const goal=point(0,-6);
+ c.think=()=>{};c.setDestination(bot,{key:'test',point:goal});
+ const move=c.moveActor;c.moveActor=()=>{};
+ for(let i=0;i<58;i++){m.time+=1/60;c.frame(1/60);}
+ assert.equal(c.stats.stalls,1);assert.equal(bot.z,2);
+ c.moveActor=move;
+ for(let i=0;i<330;i++){
+  const prev=point(bot.x,bot.z);m.time+=1/60;c.frame(1/60);
+  assert.ok(dist(bot,prev)<=m.cfg.speed/60+.001);
+ }
+ assert.ok(c.stats.reroutes>=1&&c.stats.recovered>=1);
+ assert.ok(dist(bot,goal)<.36);
+});
+test('team memory expires and free-for-all actors have private boards',()=>{
+ const m=new Match({mode:'tactical',map:'akari',rng:seeded(6)});
+ const [a,b,c]=[m.actors[1],m.actors[2],m.actors[5]];
+ assert.equal(a.board,b.board);assert.notEqual(a.board,c.board);
+ a.board.observe(c,0,a.id);
+ const oldX=c.x;c.x+=1;
+ assert.equal(b.board.contacts.get(c.id).x,oldX);
+ m.time=4;b.board.refresh(m);assert.equal(b.board.contacts.size,0);
+ m.newRound();assert.equal(a.board.contacts.size,0);
+ const dm=new Match({mode:'dm',rng:seeded(7)});
+ assert.equal(new Set(dm.actors.slice(1).map(a=>a.board)).size,7);
+});
+test('only one objective reservation, another bot takes over on death',()=>{
+ const m=new Match({mode:'tactical',map:'solara',rng:seeded(13)});
+ m.phase='live';m.phaseTime=80;
+ Object.assign(m.bomb,{carrier:null,state:'planted',x:-19,z:-17,timer:40});
+ m.bots.frame(1/60);
+ const squad=m.actors.slice(5),board=squad[0].board,first=board.assigned;
+ assert.ok(first>=5);assert.equal(squad.filter(a=>a.intent==='recover').length,1);
+ m.actors[first].alive=false;m.time+=1/60;m.bots.frame(1/60);
+ assert.notEqual(board.assigned,first);assert.equal(m.actors[board.assigned].intent,'recover');
+});
+
