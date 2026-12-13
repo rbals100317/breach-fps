@@ -10,6 +10,9 @@ import {once} from 'node:events';
 import assert from 'node:assert/strict';
 const host=spawn(process.execPath,['server.mjs']);
 await once(host.stdout,'data');
+// Replays can be recorded independently from the four-map gameplay pass.
+const renderSet=process.argv[2]||'studio';
+const galleryOnly=renderSet==='studio',recordClips=renderSet!=='smoke';
 const errors=[];
 let browser;
 try{
@@ -84,13 +87,13 @@ try{
  await page.setViewport({width:960,height:540});
  await page.evaluate(()=>window.previewSize(896,448));
  fs.mkdirSync('frames/blast',{recursive:true});
- for(let i=0;i<43;i++){
+ if(recordClips&&!galleryOnly)for(let i=0;i<43;i++){
   const view=[4,1.47,18.76,4,1.48,12,49,0,i<3?null:['frag',(i-3)/25,true]];
   const picture=await page.evaluate(v=>window.preview('port',v),view);
   fs.writeFileSync('frames/blast/'+String(i).padStart(4,'0')+'.jpg',Buffer.from(picture[3],'base64'));
  }
  await page.evaluate(()=>window.previewSize(960,540));
- for(const id of ['alpine','solara','akari','port']){
+ if(!galleryOnly)for(const id of ['alpine','solara','akari','port']){
   for(const [label,view] of [...(id==='solara'?[['orchard',[26,1.64,-44,23,1.64,-20,75]]]:[]),...(id==='port'?[['smoke-test',[6,1.6,24,4,1.11,12,76,1]],['smoke-inside',[4,1.6,14,4,1.11,12,76,1]]]:[]),['vista',null],['start',[-4.4,1.64,46,-4.4,1.64,0,75]],['street',id==='alpine'?[2.62,1.66,5.12,-2.5,2,-19,72]:[3.8,1.64,12,-4,1.64,-12,75]],
      ['gallery',id==='alpine'?[-1.75,1.66,.89,3,1.8,-9,75]:id==='port'?[-5,1.63,-4.65,-17,2,-5.9,72]:id==='solara'?[-4.25,1.64,-1.63,-13.6,1.84,-.22,71]:[-3,1.65,3.76,-14,1.87,2.6,72]],
      ['landmark',id==='alpine'?[-8.42,1.62,7.91,-13,1.223,4.2,62]:id==='port'?[14.9,1.54,28.3,10,1.21,24,60]:id==='akari'?[-.62,1.59,-3.12,2.8,1.23,-7.13,62]:[-.5,1.69,24.5,3,1.14,20,68]],
@@ -132,6 +135,7 @@ try{
    assert.ok(Math.max(...corner)<48,'map colour spilled outside '+label+': '+corner);
   }
  };
+ if(!galleryOnly){
  await snap('lobby');
  await page.click('#openLab');
  await snap('lab-dm');
@@ -344,6 +348,22 @@ try{
  await page.waitForFunction(()=>window.breachDiagnostics?.().armory);
  await page.evaluate(()=>window.stepGame(2));
  await page.click('#armBack');await snap('studio-back');
+ }else{
+  await page.setViewport({width:1152,height:648});
+  await page.click('#openArmory');
+  await reviewMotion(page,snap);
+  for(const key of ['ar','smg','swift','nival','forge','sniper','pistol','crown']){
+   await page.click('[data-gear="'+key+'"]');await snap('studio-'+key);
+  }
+  await page.click('#armBack');await page.select('#loadout','ar');
+  await page.click('[data-map="port"]');await page.click('[data-mode="dm"]');
+  await page.click('#deploy');await snap('free');
+  await page.mouse.down();await snap('live-shot');await page.mouse.up();
+  await page.evaluate(()=>window.stepGame(2));await snap('after-shot');
+  await page.keyboard.press('Escape');await page.waitForSelector('#pause',{visible:true});await page.click('#quit');
+  await page.click('#openArmory');await page.click('#armBlades');await page.click('[data-gear="veil"]');await page.click('#armEquip');
+  await page.click('#armBack');
+ }
  await page.goto(base+'BREACH.html#blades');
  await page.waitForFunction(()=>window.breachDiagnostics?.().armory);
  assert.equal(await page.evaluate(()=>window.breachDiagnostics().blade),'veil');
@@ -356,11 +376,31 @@ try{
  assert.equal(await page.$eval('#armPause',el=>el.getAttribute('aria-label')),'재생');
  await page.click('#armBack');
  assert.equal(await page.evaluate(()=>window.breachDiagnostics().motion.preview),null);
+ await page.goto(base+'BREACH.html?qa=crew#crew');
+ await page.waitForFunction(()=>window.breachDiagnostics?.().armory);
+ await page.evaluate(()=>window.stepGame(5));await snap('crew-portrait');
+ if(recordClips)await captureReel(page,false,true);
+ const crewKeys=['nova','echo','flint','kite','onyx','ghost'];
+ assert.equal(await page.$$eval('#collection button:not([hidden])',nodes=>nodes.length),6);
+ const beforeChoice=await page.$eval('#loadout',el=>el.value);
+ await page.click('#armEquip');await page.evaluate(()=>window.stepGame(5));
+ for(const name of crewKeys){
+  await page.click('[data-gear="'+name+'"]');
+  assert.equal(await page.$eval('#armTitle',e=>e.textContent),name.toUpperCase());
+  await page.keyboard.press('w');await page.evaluate(()=>window.stepGame(3));
+  await page.keyboard.press('Space');await snap('crew-'+name);
+  assert.equal(await page.$eval('#crewHold',e=>e.textContent),'재생');
+ }
+ await page.keyboard.press('ArrowRight');
+ assert.equal(await page.$eval('#armTitle',e=>e.textContent),'NOVA');
+ await page.keyboard.press('f');await page.evaluate(()=>window.stepGame(6));await snap('crew-helmet');
+ await page.click('#armWeapons');assert.equal(await page.$eval('#loadout',el=>el.value),beforeChoice);
+ await page.click('#armCrew');await page.click('#armBack');
  await page.goto(base+'?qa=flare#fire');
  await page.waitForFunction(()=>window.breachDiagnostics?.().motion.preview==='fire');
  await snap('fire');
  assert.equal(await page.$eval('#armFire',el=>el.getAttribute('aria-pressed')),'true');
- await captureReel(page,true);
+ if(recordClips)await captureReel(page,true);
  await page.keyboard.press('ArrowRight');await snap('fire-next');
  assert.equal(await page.evaluate(()=>window.breachDiagnostics().motion.preview),'fire');
  await page.click('#armBack');
@@ -378,7 +418,7 @@ try{
  await page.keyboard.press('h');await page.click('#armInspect');
  await page.$eval('#armSeek',el=>{el.value=519;el.dispatchEvent(new Event('input'));});
  await snap('hands-display');
- await captureReel(page);
+ if(recordClips)await captureReel(page);
  await page.keyboard.press('ArrowLeft');await snap('hands-arc');
  assert.equal(await page.$eval('#armTitle',el=>el.textContent),'TIDAL');
  await page.keyboard.press('z');await snap('hands-regular');

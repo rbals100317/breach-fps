@@ -301,7 +301,9 @@ export function frameMonitor(camera,key,action,aspect){
  const y=!close?(WEAPONS[key]?.side?-.074:-.049):elevated?-.01:focus?(crescent?-.045:-.074):crescent?-.083:-.102;
  camera.aspect=aspect;
  camera.fov=Math.max(fov,2*Math.atan((close?.76:.86)/aspect)*180/Math.PI);
- camera.position.set(close?0:.034,y,.029);
+ const extended=!close&&!WEAPONS[key].side;
+ const offset=extended&&(focus||action==='reload')?(key==='forge'?.139:.096):0;
+ camera.position.set(close?0:.034+offset*.61,y-.23*offset,.029+offset);
  camera.updateProjectionMatrix();
  camera.updateMatrixWorld();
 }

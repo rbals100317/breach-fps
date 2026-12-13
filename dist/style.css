@@ -413,3 +413,20 @@ body:has(#armory:not(.hidden),#lab:not(.hidden),#results:not(.hidden)) #fps{disp
 #armClips{max-width:100%;flex-wrap:wrap}
 @media(max-width:1060px){.arm-controls:has(#timeline:not([hidden])){flex-wrap:wrap}#armory:not(.expanded) #timeline{flex-basis:100%}}
 @media(max-width:700px){#armClips button{font-size:10px;padding:6px}}
+
+#armory.cast .studio{grid-template-rows:1fr auto auto}
+#armory.cast .plaque,#armory.cast .indices{position:absolute;top:3vh;z-index:1;pointer-events:none;text-shadow:0 2px 9px #101820}
+#armory.cast .plaque{left:2vw}
+#armory.cast .indices{right:2vw}
+#armory.cast #collection{grid-template-rows:repeat(6,minmax(54px,1fr))}
+#armory.cast #collection svg{width:26%;max-height:80%;margin:0 3%}
+#armory.cast #armReset,#crewControls button{background:#ffffff0b;color:#dae6eb;padding:8px 14px;border:1px solid #ffffff31;font-size:12px}
+#crewControls{display:flex;gap:6px}
+#crewControls[hidden]{display:none}
+#crewControls button:hover,#crewControls button[aria-pressed=true]{border-color:var(--finish);color:var(--finish)}
+#armory.cast #armEquip{background:var(--finish);color:#122331}
+#armory.cast #armData{margin-top:0}
+#armory.cast #armTag{display:none}
+@media(max-width:1060px){#armTabs button{padding-inline:8px}}
+@media(max-width:770px){#armTabs{gap:2px}#armTabs button{padding-inline:4px}#armory.cast #collection svg{display:none}#armory.cast .plaque h2{font-size:24px}#armory.cast #armData strong{font-size:11px}}
+@media(max-width:620px){#armory.cast #collection{height:auto;grid-template-columns:repeat(6,99px);grid-template-rows:54px}#armory.cast #armTag{display:inline;font-size:11px}#armory.cast #armData{display:none}#armory.cast .indices{display:none}#armory.cast .plaque{left:12px;top:12px}#armory.cast .plaque .eyebrow,#armory.cast #armFinish{display:none}#armory.cast .plaque h2{font-size:18px}#armTabs button{font-size:10px;padding-inline:3px}#armBack{font-size:10px;padding-inline:4px}}

@@ -1,3 +1,4 @@
+import {castStudio} from './crew.js';
 import {pulsePreview} from './flair.js';
 import {previewStride} from './hands.js';
 import {poseDuration,placeGun,frameMonitor} from './motion.js';
@@ -34,6 +35,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  };
  let keys=guns,lastGun,lastItem='frag',lastBlade,blade=BLADE_KEYS[0];
  const node=$('turntable'),list=$('collection'),ui=$('armory');
+ const crew=castStudio(T,kit,$,list,pick);
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(27,1,.01,48),pivot=new T.Group();
  const lamp=(hex,l,x,y,z)=>{const light=new T.DirectionalLight(hex,l);light.position.set(x,y,z);scene.add(light);};
  scene.add(pivot,new T.HemisphereLight(0xeef6ff,0x656772,1.77));
@@ -101,6 +103,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   $('armPause').setAttribute('aria-label',on?'재생':'일시정지');
  }
  function play(action){
+  if(keys===crew.keys)return;
   const item=UTILITIES[selected];
   if(item)action='effect';
   stop();
@@ -171,24 +174,41 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  };
  function reset(){
   stop();enlarge(false);
+  if(keys===crew.keys){
+   yaw=Math.PI+.61;tilt=.02;zoom=1;drag=null;rotateIdle=true;
+   crew.reset();return;
+  }
   yaw=BLADES[selected]?-.255:UTILITIES[selected]?-.34:Math.PI/2-.32;
   tilt=BLADES[selected]?.29:UTILITIES[selected]?.28:.205;zoom=1;drag=null;rotateIdle=true;
  }
  function pick(key){
   stop();
-  const item=UTILITIES[key],knife=BLADES[key];
-  keys=item?GEAR_KEYS:knife?BLADE_KEYS:guns;
-  if(item)lastItem=key;else if(knife)lastBlade=key;else lastGun=key;
+  const item=UTILITIES[key],knife=BLADES[key],character=crew.keys.includes(key);
+  $('armCrew').setAttribute('aria-pressed',String(character));
+  ui.classList.toggle('cast',character);
+  $('crewControls').hidden=!character;
+  $('studioHint').hidden=character;
+  list.setAttribute('aria-label',character?'대원 목록':'장비 목록');
+  keys=character?crew.keys:item?GEAR_KEYS:knife?BLADE_KEYS:guns;
+  if(item)lastItem=key;else if(knife)lastBlade=key;else if(!character)lastGun=key;
   $('armWeapons').setAttribute('aria-pressed',String(keys===guns));
   $('armItems').setAttribute('aria-pressed',String(!!item));
   $('armBlades').setAttribute('aria-pressed',String(!!knife));
-  $('armClips').hidden=!!item;
+  $('armClips').hidden=character||!!item;
   $('armFire').hidden=!WEAPONS[key];
   $('armFx').hidden=!item;
   $('armAction').textContent=knife?'공격':'재장전';
   $('armAction').title=knife?'공격 모션':'재장전 모션 (R)';
   list.classList.toggle('blades',!!knife);
   list.classList.toggle('items',!!item);
+  for(const b of list.children){
+   b.hidden=!keys.includes(b.dataset.gear);
+   b.setAttribute('aria-pressed',String(b.dataset.gear===key));
+   b.classList.toggle('equipped',[$('loadout').value,$('sidearm').value,blade].includes(b.dataset.gear));
+  }
+  if(character){
+   selected=key;model=crew.card(key);wrap.clear();wrap.add(model.clone);reset();return;
+  }
   if(!cards.has(key)){
    const clone=(item?kit.token(key):knife?kit.blade(key):kit.equip(key).display).clone();
    clone.getObjectByName('Inset')?.position.set(0,0,0);
@@ -209,11 +229,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   $('armData').innerHTML=rows.map(([label,value])=>'<div><small>'+label+'</small><strong>'+value+'</strong></div>').join('');
   $('armEquip').disabled=!!item;
   $('armEquip').textContent=item?'기본 지급　✓':(knife?blade:$(w.side?'sidearm':'loadout').value)===key?'장착 중　✓':slot+' 장착';
-  for(const b of list.children){
-   b.hidden=!keys.includes(b.dataset.gear);
-   b.setAttribute('aria-pressed',String(b.dataset.gear===key));
-   b.classList.toggle('equipped',[$('loadout').value,$('sidearm').value,blade].includes(b.dataset.gear));
-  }
+
  }
  for(const key of [...guns,...BLADE_KEYS,...GEAR_KEYS]){
   const b=document.createElement('button'),item=UTILITIES[key],w=item||BLADES[key]||WEAPONS[key];
@@ -238,7 +254,9 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  $('armWeapons').onclick=()=>pick(lastGun||$('loadout').value);
  $('armBlades').onclick=()=>pick(lastBlade||blade);
  $('armItems').onclick=()=>pick(lastItem);
+ $('armCrew').onclick=()=>pick(crew.current);
  $('armEquip').onclick=()=>{
+  if(keys===crew.keys){crew.magnify();return;}
   if(UTILITIES[selected])return;
   if(BLADES[selected])blade=selected;
   else $(WEAPONS[selected].side?'sidearm':'loadout').value=selected;
@@ -259,6 +277,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  node.ondblclick=reset;
  function keyboard(e){
   if(e.code==='Escape'){if(ui.classList.contains('expanded'))enlarge(false);else close();return;}
+  if(keys===crew.keys)crew.keyboard(e);
   if(preview&&!e.repeat&&e.code==='KeyZ')$('armExpand').click();
   if(preview&&(e.code==='Period'||e.code==='Comma')){
    e.preventDefault();
@@ -288,10 +307,11 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   cam.aspect=w/h;cam.updateProjectionMatrix();
   const {size}=model;
   const extent=BLADES[selected]?Math.max((size.y+size.z*.32)*1.21,size.x*1.21/cam.aspect):
-   Math.max((size.y+size.x*.2)*1.38,size.z*1.18/cam.aspect);
+   Math.max((size.y+size.x*.2)*1.38,size.z*1.228/cam.aspect);
   cam.position.set(0,0,Math.max(size.z*.68,extent/(2*zoom*Math.tan(cam.fov*Math.PI/360))));
   pivot.rotation.set(tilt,0,BLADES[selected]?.078:-.033);
   wrap.rotation.y=yaw+(rotateIdle?.08*Math.sin(t*.83):0);
+  if(keys===crew.keys)crew.draw(t,cam,pivot,wrap,yaw,tilt,zoom,rotateIdle);
   renderer.setClearColor(base);renderer.clear();
   renderer.setViewport(rect.left,innerHeight-rect.bottom,w,h);
   // The map's depth and reflection passes clear their targets. Constrain
@@ -315,5 +335,8 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   if(hands){preview.elapsed=.78;$('armSpeed').value='0.5';enlarge(true);}
   if(effects){preview.elapsed=.584;pause(true);}
  }
- return {showcase,get active(){return active},get preview(){return preview?.action||null},get blade(){return blade},keyboard,render};
+ function portrait(){
+  open();pick(crew.current);crew.magnify();
+ }
+ return {showcase,portrait,get active(){return active},get preview(){return preview?.action||null},get blade(){return blade},keyboard,render};
 }

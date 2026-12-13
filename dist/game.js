@@ -767,6 +767,7 @@ function syncLayout(){
 }
 show('loading',false);show('menu');
 if(['#motion','#effects','#hands','#fire'].includes(location.hash))armory.showcase(location.hash==='#effects',location.hash==='#hands',location.hash==='#fire');
+if(location.hash==='#crew')armory.portrait();
 if(location.hash==='#relay')document.querySelector('[data-mode="relay"]').click();
 if(location.hash==='#cpu')$('openLab').click();
 if(location.hash==='#armory'||location.hash==='#blades')$('openArmory').click();

@@ -44,10 +44,10 @@
 </main>
 <section id="armory" class="hidden" aria-label="무기고">
  <header><div class="brand">BREACH <em>/</em> <b>무기고</b></div>
-  <nav id="armTabs" aria-label="장비 분류"><button id="armWeapons" aria-pressed="true">총기 <small>08</small></button><button id="armBlades" aria-pressed="false">근접 무기 <small>03</small></button><button id="armItems" aria-pressed="false">투척 장비 <small>03</small></button></nav>
+  <nav id="armTabs" aria-label="장비 분류"><button id="armWeapons" aria-pressed="true">총기 <small>08</small></button><button id="armBlades" aria-pressed="false">근접 무기 <small>03</small></button><button id="armItems" aria-pressed="false">투척 장비 <small>03</small></button><button id="armCrew" aria-pressed="false">대원 <small>06</small></button></nav>
   <button id="armBack">로비로 돌아가기　<kbd>ESC</kbd></button></header>
  <div class="arm-layout">
-  <nav id="collection" aria-label="무기 목록"></nav>
+  <nav id="collection" aria-label="장비 및 대원 목록"></nav>
   <div class="studio">
    <div class="plaque" aria-live="polite">
     <div class="eyebrow"><i></i><span id="armClass"></span></div>
@@ -67,6 +67,7 @@
      <button id="armFire" hidden aria-pressed="false" title="사격 연출 보기 (T)">사격</button>
      <button id="armAction" aria-pressed="false">재장전</button>
     </div>
+    <div id="crewControls" role="group" aria-label="대원 동작" hidden><button id="crewRun" aria-pressed="false">달리기</button><button id="crewHold" aria-pressed="false">일시정지</button></div>
     <button id="armFx" hidden title="현재 맵에서 효과를 한 번 재생합니다 (F)">효과 미리보기</button>
     <button id="armReset">시점 초기화</button>
    </div>

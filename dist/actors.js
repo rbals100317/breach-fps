@@ -1022,21 +1022,42 @@ export function modelFactory(T,audit){
  const outlines=new Map();
  function silhouette(key){
   if(outlines.has(key))return outlines.get(key);
-  const {box,link,done}=batch(new T.Group()),w=WEAPONS[key],side=w.side;
+  const {box,link,done,sweep,shell}=batch(new T.Group()),w=WEAPONS[key],side=w.side;
   const tint=new T.Color(w.color).multiplyScalar(.54);
   const len={ar:.73,smg:.57,swift:.54,sniper:.95,nival:1.03,forge:.89,crown:.48,pistol:.41}[key];
   const center=side?-.26:-.16;
-  box(0,0,center,side?.068:.102,.109,side?.27:.54,0x313538);
-  box(0,.017,center,.107,.048,side?.22:.33,tint);
+  const span=side?.135:.27,thick=side?.078:.101;
+  sweep([0,.003,center+span],[0,.003,center-span],[
+   [0,.06,.069,.7],[.076,thick,.104],[.36,thick,.113],[.68,thick,.113],
+   [.89,thick*.957,.104],[1,thick*.844,.092]],0x313941,10,.39);
+  shell(0,.014,center,thick+.003,.047,span*1.53,.008,tint);
+  for(const sign of [-1,1]){
+   for(let i=0;i<3;i++)box(sign*(thick*.5+.002),.013,center+span*(.17+.19*i),.006,.037,.013,carbon,[-.41,0,0]);
+   box(sign*(thick*.5+.002),.015,center-.38*span,.006,.014,.051,black);
+  }
   box(0,-.071,-.135,.08,.137,.094,carbon,[.21,0,0]);
-  link([0,.015,-.323],[0,.015,-len],.046,.046,black);
+  sweep([0,.012,-.309],[0,.012,-len],[
+   [0,.044,.044],[.69,.034,.034],[.741,.029,.029],[.762,.045,.045],
+   [.96,.045,.045],[1,.041,.041]],black,12);
+  for(const t of [.79,.913]){
+   const z=-.309-t*(len-.309);
+   link([0,.012,z],[0,.012,z-.007],.048,.048,t>.8?steel:tint);
+  }
   if(side){
    if(key==='crown')link([0,0,-.185],[0,0,-.289],.127,.127,steel);
    box(0,-.075,-.291,.084,.103,.112,carbon);
   }else{
    const big=key==='forge',compact=key==='swift'||key==='smg';
    box(0,-.111,-.27,big?.174:.072,big?.23:compact?.194:.166,big?.186:.104,carbon,[-.167,0,0]);
-   box(0,.002,-.433,.091,.093,compact?.096:big?.396:.31,key==='nival'?tint:steel);
+   const front=compact?.468:big?.665:key==='nival'?.679:.58;
+   sweep([0,.004,-.289],[0,.004,-front],[[0,.09,.097],[.15,.099,.101],
+    [.73,.094,.091],[.97,.081,.082],[1,.064,.076]],key==='nival'?tint:steel,10,.59);
+   for(const side of [-1,1]){
+    for(let i=0;i<(compact?4:7);i++)box(side*.046,.017,-.333-(front-.373)*i/(compact?4:7),.009,.021,.015,black,[-.32,0,0]);
+    box(side*.041,-.016,-.294-(front-.294)*.47,.014,.012,(front-.294)*.81,tint);
+   }
+   box(0,.056,-.32,.065,.014,.317,carbon);
+   for(let j=0;j<8;j++)box(0,.067,-.296-.021*j,.069,.012,.01,steel);
    box(0,.067,-.16,.083,.047,.26,black);
    if(w.scope){
     const [,a,b,c]=modelFit[key].top,z=-.196;
@@ -1063,10 +1084,11 @@ export function modelFactory(T,audit){
    float speck=fract(sin(dot(floor(clothUV*730.),vec2(14.37,37.72)))*9513.73);
    outgoingLight*=1.+closeness*((speck-.5)*.19-.19*smoothstep(.44,.53,dye)+.13*smoothstep(.95,1.04,-dye));
    float fabricEdge=pow(max(0.,1.-abs(normal.z)),3.);
-   float enamel=smoothstep(.18,.291,max(diffuseColor.b,diffuseColor.r)-min(diffuseColor.b,diffuseColor.r));
+   float chroma=max(diffuseColor.b,diffuseColor.r)-min(diffuseColor.b,diffuseColor.r);
+   float enamel=smoothstep(.66,.88,chroma/max(.001,max(diffuseColor.b,diffuseColor.r)))*smoothstep(.109,.25,chroma);
    vec3 bounce=reflect(-normalize(vViewPosition),normal);
    outgoingLight+=vec3(.041,.058,.078)*fabricEdge;
-   outgoingLight+=vec3(.21,.265,.32)*enamel*pow(max(0.,dot(bounce,normalize(vec3(-.46,.53,.63)))),10.);
+   outgoingLight+=vec3(.139,.174,.211)*enamel*pow(max(0.,dot(bounce,normalize(vec3(-.46,.53,.63)))),10.);
    #include <opaque_fragment>
   `);
  };
@@ -1166,12 +1188,13 @@ export function modelFactory(T,audit){
    for(const k of [-1,1]){
     const angle=[0,-k*.19,-k*.122];
     h.oval(k*.042,.127,-.128,.068,.027,.021,shade,angle);
-    h.oval(k*.041,.127,-.137,.042,.012,.01,0xc9b6a2,angle);
-    h.oval(k*.041,.127,-.141,.013,.012,.009,0x281e17);
-    h.oval(k*.043,.13,-.145,.003,.003,.002,0xddd6cc);
-    h.link([k*.017,.141,-.141],[k*.059,.151,-.131],.009,.012,0x231b1b);
-    h.link([k*.059,.151,-.131],[k*.072,.144,-.121],.007,.009,0x271d19);
-    h.link([k*.015,.135,-.141],[k*.065,.134,-.134],.004,.004,0x49342a);
+    h.oval(k*.041,.127,-.137,.035,.009,.009,0xb09e8e,angle);
+    h.oval(k*.04,.127,-.141,.011,.009,.007,0x281e17);
+    h.oval(k*.042,.129,-.145,.002,.002,.001,0xddd6cc);
+    h.sweep([k*.018,.141,-.141],[k*.058,.147,-.132],[[0,.004,.006],[.21,.007,.008],[.78,.006,.007],[1,.004,.004]],0x332726,7);
+    h.link([k*.058,.147,-.132],[k*.071,.143,-.122],.004,.005,0x352823);
+    h.link([k*.022,.131,-.143],[k*.059,.133,-.138],.003,.003,0x44332d);
+    h.link([k*.022,.123,-.141],[k*.058,.123,-.136],.002,.003,shade);
    }
   }else{
    // Sculpted wrap-around visor with separate upper and lower tints.
@@ -1194,15 +1217,21 @@ export function modelFactory(T,audit){
    h.box(0,.209,-.135,.065,.039,.014,vest);
    h.box(0,.208,-.144,.041,.008,.005,band);
   }else if(hood){
+   const cover=ally?0x354755:0x675a4b;
    h.contour([[-.048,0,.054,.222,.158,.63],[.045,0,.054,.259,.178,.81,.07],
     [.15,0,.049,.251,.177,1,.06],[.216,0,.015,.253,.239,.87,.05],
-    [.263,0,.004,.229,.248,1,.04],[.29,0,.006,.156,.183]],suit,16,.84);
+    [.263,0,.004,.229,.248,1,.04],[.29,0,.006,.156,.183]],cover,16,.84);
    h.contour([[.159,0,-.012,.218,.257,.44],[.176,0,-.018,.242,.266,1,.043],
     [.23,0,-.011,.239,.266,.99,.044],[.277,0,.002,.192,.212],
-    [.298,0,.005,.081,.115]],suit,16);
+    [.298,0,.005,.081,.115]],cover,16);
+   h.contour([[.153,0,-.016,.219,.257,.77],[.16,0,-.018,.232,.268],[.167,0,-.018,.237,.26,.73]],vest,16);
    for(const k of [-1,1]){
-    h.sweep([k*.103,.034,-.033],[k*.096,.174,-.092],[[0,.057,.128],[.6,.051,.104],[1,.05,.09]],suit,10);
-    h.link([k*.088,.159,-.108],[k*.103,.05,-.097],.009,.011,trim);
+    h.sweep([k*.103,.034,-.033],[k*.096,.174,-.092],[[-.42,.073,.189,.64,.062],[.18,.06,.145,1,.081],[.6,.058,.127,1,.062],[1,.053,.093]],cover,10);
+    h.link([k*.071,.154,-.132],[k*.081,.106,-.135],.009,.011,vest);
+    h.link([k*.081,.106,-.135],[k*.091,.032,-.11],.011,.013,vest);
+    h.link([k*.091,.032,-.11],[k*.073,-.012,-.105],.01,.012,vest);
+    h.link([k*.009,.284,-.055],[k*.023,.257,-.101],.003,.003,trim);
+    h.link([k*.023,.257,-.101],[k*.027,.166,-.151],.003,.003,vest);
    }
   }else{
    h.contour([[.162,0,.012,.236,.272,.5],[.176,0,.012,.259,.302],
@@ -1311,7 +1340,7 @@ export function modelFactory(T,audit){
 
   const contact=new T.Mesh(new T.PlaneGeometry(1.26,.93),shadow);
   contact.rotation.x=-pi/2;contact.position.y=.014;g.add(contact);
-  const marker=new T.Mesh(new T.OctahedronGeometry(.084),friendMark);marker.position.y=2.114;g.add(marker);
+  const marker=new T.Mesh(new T.OctahedronGeometry(.084),friendMark);marker.name='Team marker';marker.position.y=2.114;g.add(marker);
   g.traverse(m=>{if(m.material===crowd)m.material=uniformFabric;});
   return g;
  }
