@@ -105,3 +105,68 @@ select:hover{border-color:#ffffff92}option{color:white;background:#151b23}
  .controls-grid{gap:9px 15px;padding-top:13px;margin-top:8px}
  .settings-note{padding-top:11px;margin:13px 0 0}
 }
+
+/* Equipment selection and model viewer */
+.setup-row{grid-template-columns:.8fr 1.08fr 1fr;gap:8px;margin:clamp(11px,2.35vh,24px) 0 10px}
+.setup-row label{min-width:0}
+.setup-row select{min-width:0;font:700 clamp(12px,1.1vw,15px) Arial,'Malgun Gothic',sans-serif;padding:0 8px;background-position:right 7px center}
+#openArmory{display:flex;align-items:center;gap:10px;background:#111b26cf;border:1px solid #ffffff45;color:#f3f6f9;width:100%;height:clamp(36px,5.8vh,52px);padding:0 15px;margin-bottom:clamp(12px,2.6vh,26px);font-weight:800;font-size:14px}
+#openArmory:hover{border-color:var(--gold);color:var(--gold)}
+#openArmory svg{width:21px;height:21px;stroke:var(--gold);stroke-width:1.65;fill:none}
+#openArmory b{margin-left:auto;font:500 25px Arial}#openArmory small{font-size:12px;color:#c5c8cd;font-weight:500}
+#armory{position:fixed;inset:0;user-select:none;display:grid;grid-template-rows:clamp(60px,10vh,108px) 1fr;padding:0 4.4vw 4vh;gap:3vh;--finish:var(--gold);color:#f0f2f4}
+#armory header,#armory footer,.arm-controls,.arm-layout button,#armData{display:flex;align-items:center}
+#armory header{justify-content:space-between;border-bottom:1px solid #ffffff29}
+#armory .brand{font-size:23px;color:var(--gold);gap:18px}
+#armory .brand em{font:400 23px Arial;color:#7590a3}
+#armory .brand b{font:800 17px 'Malgun Gothic',sans-serif;letter-spacing:-1px;color:white}
+#armBack,#armReset{background:#ffffff07;color:#dce5ee;padding:9px 15px;border:1px solid #ffffff38;font-size:13px}
+#armBack:hover,#armReset:hover{background:#ffffff12;color:#fff;border-color:var(--gold)}
+.arm-layout{display:grid;grid-template-columns:clamp(214px,20vw,326px) 1fr;gap:3vw;min-height:0}
+#collection{display:grid;grid-template-rows:repeat(8,1fr);gap:clamp(4px,.76vh,10px);overflow:auto}
+#collection button{color:#fafafa;gap:1.06vw;background:#1d2732bd;text-align:left;border:1px solid #ffffff1a;min-height:48px;padding:0 5%;position:relative}
+#collection button:hover{background:#313c47}
+#collection .weapon-icon{width:36%;height:auto;fill:#a8b6c0}
+#collection button[aria-pressed=true]{border-color:var(--finish);box-shadow:inset 3px 0 var(--finish);background:#293642}
+#collection button[aria-pressed=true] svg{fill:var(--finish)}
+#collection b{font:800 clamp(13px,1.2vw,20px) Arial;letter-spacing:.4px}
+#collection small{display:block;font-size:clamp(11px,.85vw,15px);margin-top:3px;color:#adb9c4}
+#collection i{visibility:hidden;position:absolute;top:5px;right:8px;color:var(--gold);font:900 12px Arial}
+#collection .equipped i{visibility:visible}
+.studio{position:relative;display:grid;grid-template-rows:auto 1fr auto auto;min-height:0}
+.plaque{padding-bottom:1.7vh}
+.plaque .eyebrow,.indices,#armFinish{color:var(--finish);font-size:clamp(11px,1.65vh,16px)}
+.plaque .eyebrow{letter-spacing:.4px}.plaque .eyebrow i{background:var(--finish)}
+.plaque h2{font:1000 italic clamp(32px,6.1vh,78px)/1 Arial;margin:6px 0;letter-spacing:-.033em}
+#armFinish{color:#a9b4be;font-weight:600}
+.indices{position:absolute;top:8px;right:0;font:bold 16px monospace;letter-spacing:1px}.indices span+span{color:#697b8b}
+#turntable{cursor:grab;touch-action:none;min-height:0;box-shadow:inset 0 0 0 1px #ffffff1a;position:relative}
+#turntable:active{cursor:grabbing}
+#turntable:before,#turntable:after{content:"";position:absolute;height:16px;width:16px;border:solid var(--finish)}
+#turntable:before{left:0;top:0;border-width:2px 0 0 2px}#turntable:after{bottom:0;right:0;border-width:0 2px 2px 0}
+.arm-controls{gap:16px;font-size:12px;color:#a6b4be;justify-content:space-between;padding:1.45vh 0}
+#armReset{padding:5px 10px;font-size:11px}
+#armory footer{border-top:1px solid #ffffff26;padding-top:2.5vh;gap:20px;justify-content:space-between}
+#armTag{font-weight:700;font-size:clamp(13px,1.06vw,18px)}
+#armData{gap:3.1vw;margin-top:1.5vh}
+#armData small{display:block;color:#acb7c3;font-size:11px;margin-bottom:3px}#armData strong{font-size:clamp(14px,1.33vw,23px)}
+#armEquip{width:29%;min-height:48px;font-size:16px}
+.shop-panel{width:min(890px,96vw);padding:clamp(18px,4vh,38px);max-height:95vh;overflow:auto}
+#shopItems{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.shop-item{min-width:0;margin:0;padding:clamp(8px,1.75vh,16px) 12px;gap:13px}
+.shop-item .weapon-icon{fill:var(--shade);width:22%;height:auto}
+.shop-item b{font-size:clamp(14px,1.25vw,19px)}.shop-item strong{font-size:17px;color:var(--gold)}.shop-item:disabled{opacity:.58}
+.shop-panel .panel-heading,.shop-balance{padding-bottom:10px;margin:0}
+.shop-panel h2{margin:6px 0}.shop-panel p{font-size:12px}
+#scope i{position:absolute;left:50%;top:50%;width:79vmin;height:79vmin;border-radius:100%;transform:translate(-50%,-50%);box-shadow:inset 0 0 3vmin 1.3vmin #000d,0 0 0 2px #ffffff12,0 0 0 6px #020405}
+#scope i:after,#scope i:before{position:absolute;content:"";left:50%;top:50%;transform:translate(-50%,-50%);height:1.1vmin;width:40vmin;background:repeating-linear-gradient(90deg,transparent 0 calc(4vmin - 1px),#0a0f12 calc(4vmin - 1px) 4vmin)}
+#scope i:after{transform:translate(-50%,-50%) rotate(90deg)}
+#scope.nival i{box-shadow:inset 0 0 4vmin 1.2vmin #1b3444dd,0 0 0 1px #dceef636,0 0 0 6px #020405}
+#scope.nival i:before{width:3.2vmin;height:3.2vmin;background:none;border-radius:50%;border:2px solid #cb6d39}
+#scope.nival div{background:#ff8e45;width:5px;height:5px;border-radius:50%}
+#scopeLabel{position:absolute;bottom:4vmin;left:50%;transform:translateX(-50%);font:600 12px monospace;letter-spacing:3px;color:#bbccd3}
+@media(min-width:900px){.map-caption{width:clamp(430px,43vw,795px)}}
+@media(max-height:690px){#openArmory{margin-bottom:12px}.setup-row{margin:10px 0}.menu-content{top:54%}#deploy{min-height:41px;height:46px}.shop-item{padding:7px 11px}.shop-panel p{margin:9px 0}.shop-panel .primary{min-height:42px}.shop-panel h2{font-size:22px}.shop-panel .eyebrow{display:none}}
+@media(max-width:845px){#collection button .weapon-icon{display:none}.arm-layout{grid-template-columns:146px 1fr}#collection button{padding-left:12px}.arm-controls{font-size:10px;gap:3px}.arm-controls span{max-width:67%}#armData{gap:1.6vw}#armEquip{font-size:12px;min-width:100px}#armory .brand{font-size:17px;gap:8px}#armBack{font-size:11px;padding:7px}.shop-item .weapon-icon{display:none}}
+@media(max-width:620px){.arm-layout{grid-template-columns:auto;grid-template-rows:auto 1fr}#collection{grid-template-columns:repeat(8,104px);grid-template-rows:56px}#armData{gap:3vw}.studio{min-height:280px}.arm-controls{font-size:9px}#armReset{padding:5px}#shopItems{grid-template-columns:1fr}#armory{overflow-y:auto}}
+

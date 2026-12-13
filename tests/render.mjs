@@ -52,7 +52,7 @@ try{
    assert.ok(calls<100&&triangles>2000);
   }
  }
- // Validate the menu, four first-person models and map changes through normal UI events.
+ // Validate the menu, eight models and map changes through normal UI events.
  // Drive fixed frames in CI so screenshots also work on a CPU-only runner.
  await page.evaluateOnNewDocument(()=>{
   const request=window.requestAnimationFrame.bind(window);
@@ -69,7 +69,7 @@ try{
  await page.goto(base);
  await page.waitForFunction(()=>!!window.breachDiagnostics);
  const snap=async label=>{
-  await page.evaluate(label=>window.stepGame(['rifle','pistol','smg','sniper','free'].includes(label)?3:1),label);
+  await page.evaluate(label=>window.stepGame(['rifle','pistol','smg','sniper','free','swift','nival','forge','crown'].includes(label)?3:1),label);
   console.log(label,await page.evaluate(()=>{const {mode,map,drawCalls,triangles,resources}=window.breachDiagnostics();return {mode,map,drawCalls,triangles,resources}}));
   await page.screenshot({path:'frames/'+label+'.jpg',quality:89});
  };
@@ -77,6 +77,19 @@ try{
  await page.setViewport({width:1024,height:600});
  await snap('compact');
  await page.setViewport({width:1152,height:648});
+ await page.click('#openArmory');
+ for(const key of ['ar','smg','swift','nival','forge','sniper','pistol','crown']){
+  await page.click('[data-gear="'+key+'"]');
+  await snap('studio-'+key);
+ }
+ await page.click('#armEquip');
+ await page.mouse.move(626,300);
+ await page.mouse.down();await page.mouse.move(550,350);await page.mouse.up();
+ await page.mouse.wheel({deltaY:-207});await snap('studio-detail');
+ assert.ok(await page.evaluate(()=>window.breachDiagnostics().armory));
+ await page.keyboard.press('Escape');
+ assert.equal(await page.$eval('#sidearm',el=>el.value),'crown');
+ await page.select('#sidearm','pistol');
  await page.click('[data-mode="tactical"]');
  await page.click('#deploy');
  await page.waitForFunction(()=>window.breachDiagnostics().phase==='buy');
@@ -106,6 +119,29 @@ try{
  await page.mouse.down();await page.evaluate(()=>window.stepGame(2));await page.mouse.up();
  assert.ok(await page.$eval('#mag',el=>Number(el.textContent)<30),'gameplay input should consume ammunition');
  await page.keyboard.press('r');await snap('reload');
+ await page.keyboard.press('Escape');
+ await page.waitForSelector('#pause',{visible:true,timeout:5000});
+ await page.click('#quit');
+ await page.select('#sidearm','crown');
+ for(const [map,key] of [['alpine','swift'],['solara','nival'],['port','forge']]){
+  await page.click('[data-map="'+map+'"]');await page.select('#loadout',key);
+  await page.click('#deploy');await snap(key);
+  assert.equal(await page.evaluate(()=>window.breachDiagnostics().gear),key);
+  if(key==='nival'){
+   await page.mouse.click(600,300,{button:'right'});await snap('nival-scope');
+   assert.equal(await page.$eval('#scope',el=>getComputedStyle(el).display),'block');
+  }
+  if(key==='swift'){
+   await page.keyboard.press('2');await snap('crown');
+   assert.equal(await page.evaluate(()=>window.breachDiagnostics().gear),'crown');
+   await page.keyboard.press('f');await page.evaluate(()=>window.stepGame(4));await snap('crown-inspect');
+   await page.keyboard.press('1');await page.evaluate(()=>window.stepGame(1));
+   assert.equal(await page.evaluate(()=>window.breachDiagnostics().gear),'swift');
+  }
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#pause',{visible:true,timeout:5000});
+  await page.click('#quit');
+ }
  await page.goto(base+'BREACH.html');
  await page.waitForFunction(()=>window.breachDiagnostics?.().mode==='lobby');
  await page.click('#settingsBtn');await page.select('#quality','low');await page.click('#closeSettings');
