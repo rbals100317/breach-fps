@@ -43,7 +43,8 @@ try{
   };
  },base);
  for(const id of ['solara','akari','port']){
-  for(const [label,view] of [['vista',null],['start',[-4.4,1.64,29,-4.4,1.64,0,75]],['street',[3.8,1.64,12,-4,1.64,-12,75]]]){
+  for(const [label,view] of [['vista',null],['start',[-4.4,1.64,29,-4.4,1.64,0,75]],['street',[3.8,1.64,12,-4,1.64,-12,75]],
+     ['stairs',id==='akari'?[19,2.4,1,27,1.55,-2,70]:id==='port'?[17,2.2,-10,28,1.2,-12,69]:[18.1,2.1,-12.5,27,1.52,-9,68]]]){
    const [calls,triangles,mem,frame]=await page.evaluate((id,view)=>window.preview(id,view),id,view);
    console.log(id,label,calls,triangles,mem);
    fs.writeFileSync('frames/'+id+'-'+label+'.jpg',Buffer.from(frame,'base64'));
@@ -79,6 +80,7 @@ try{
  await page.click('#deploy');
  await page.waitForFunction(()=>window.breachDiagnostics().phase==='buy');
  await snap('rifle');
+ await page.keyboard.press('f');await page.evaluate(()=>window.stepGame(4));await snap('inspect');
  await page.keyboard.press('2');await snap('pistol');
  await page.keyboard.press('b');await snap('shop');
  await page.click('[data-buy="smg"]');await page.click('#shopDone');await snap('smg');
@@ -92,10 +94,20 @@ try{
  await page.waitForSelector('#pause',{visible:true,timeout:5000});await page.click('#quit');
  await page.click('[data-map="port"]');await page.click('[data-mode="dm"]');await page.select('#loadout','ar');
  await page.click('#deploy');await snap('free');
+ const before=await page.evaluate(()=>window.breachDiagnostics().actors[0]);
+ await page.keyboard.down('w');await page.evaluate(()=>window.stepGame(3));await page.keyboard.up('w');
+ const after=await page.evaluate(()=>window.breachDiagnostics().actors[0]);
+ assert.ok(Math.hypot(before.x-after.x,before.z-after.z)>.15);
+ await page.mouse.down();await page.evaluate(()=>window.stepGame(2));await page.mouse.up();
+ assert.ok(await page.$eval('#mag',el=>Number(el.textContent)<30),'gameplay input should consume ammunition');
+ await page.keyboard.press('r');await snap('reload');
  await page.goto(base+'BREACH.html');
  await page.waitForFunction(()=>window.breachDiagnostics?.().mode==='lobby');
  await page.click('#settingsBtn');await page.select('#quality','low');await page.click('#closeSettings');
  await snap('low');
+ await page.click('#settingsBtn');await page.select('#quality','ultra');await page.select('#stats','on');await snap('settings');
+ await page.click('#closeSettings');await page.click('[data-map="solara"]');
+ await snap('ultra');
  assert.equal(errors.length,0);
 
 }finally{

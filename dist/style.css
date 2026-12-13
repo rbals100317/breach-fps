@@ -83,3 +83,9 @@ select:hover{border-color:#ffffff92}option{color:white;background:#151b23}
 #hint{bottom:13.5%}
 .hotkeys{opacity:.76}
 #notification{pointer-events:none}
+#fps{position:fixed;top:1px;right:1px;background:#0d1721d1;padding:4px 8px;font:700 11px monospace;color:#c9f1c0;z-index:15;pointer-events:none}
+.setting{padding:10px 0}
+.setting select{width:min(60%,245px);height:34px;padding-left:6px;font-size:13px}
+.setting input{width:50px}
+.settings-panel{scrollbar-width:thin;scrollbar-color:#657078 transparent}
+@media(max-width:560px){.controls-grid{grid-template-columns:1fr}.setting{gap:8px;font-size:12px}.setting label{min-width:84px}}

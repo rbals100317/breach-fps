@@ -100,6 +100,11 @@ export function createEnvironment(T,scene,level,renderer){
      'diffuseColor.rgb*=patina*(1.-baseDirt*.42);'+(type==='stone'?'diffuseColor.rgb*=.94+(grain.b-.5)*.91;':'')+
      (type==='plaster'?'float erosion=(1.-smoothstep(.00,.58,coarse.r+raw*.6+vSite.y*.066));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.19,.122)*(grain.b+.38),erosion*.75);':'')
    ));
+   if(type==='step')s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',level.sites.map(({x,z,name})=>{
+    const c=name==='A'?'vec3(.62,.092,.016)':'vec3(.012,.194,.271)';
+    const a='abs(length(vSite.xz-vec2('+x+'.0,'+z+'.0))-4.62)';
+    return 'outgoingLight=mix(outgoingLight,'+c+'*patina,1.-smoothstep(.052,.092,'+a+'));';
+   }).join('\n')+'\n#include <opaque_fragment>');
    if(night&&type==='ground')s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
     if(reflectOn>.5){
       vec2 tc=gl_FragCoord.xy/viewport;
@@ -115,7 +120,7 @@ export function createEnvironment(T,scene,level,renderer){
   };return material;
  }
  const geo={box:new T.BoxGeometry(),rod:new T.CylinderGeometry(.5,.5,1,10),drum:new T.CylinderGeometry(.5,.5,1,36),orb:new T.IcosahedronGeometry(.5,1),bush:new T.DodecahedronGeometry(.5,0),cone:new T.ConeGeometry(.5,1,12)};
- const styles={metal:weather(new T.MeshLambertMaterial(),'metal'),stone:weather(new T.MeshLambertMaterial(),'stone'),plaster:weather(new T.MeshLambertMaterial(),'plaster'),unlit:new T.MeshBasicMaterial(),far:new T.MeshLambertMaterial(),fine:new T.MeshLambertMaterial()};
+ const styles={step:weather(new T.MeshLambertMaterial(),'step'),metal:weather(new T.MeshLambertMaterial(),'metal'),stone:weather(new T.MeshLambertMaterial(),'stone'),plaster:weather(new T.MeshLambertMaterial(),'plaster'),unlit:new T.MeshBasicMaterial(),far:new T.MeshLambertMaterial(),fine:new T.MeshLambertMaterial()};
  const groups=new Map(),obj=new T.Object3D();
  function put(shape,x,y,z,w,h,d,color,type='metal',rotation=0){
   const id=shape+'-'+type;if(!groups.has(id))groups.set(id,{shape,type,items:[]});
@@ -475,7 +480,7 @@ export function createEnvironment(T,scene,level,renderer){
    if(Math.abs(x)<30&&Math.abs(z)<36)continue;
    cypress(x,0,z,5+random()*8);
   }
-  for(const [a,b] of [[[-6,6,4],[7.7,6.7,9]],[[7.8,6.44,2],[-6,5.9,-4]],[[8,6.1,11],[-8,6.8,15]],[[19,5.7,-21],[15,4.3,-5]],[[-20,4.2,7],[-12,7.8,18]],[[11,5.65,-18],[11,6,2]]]){
+  for(const [a,b] of [[[-6.06,6,4],[7.66,6.7,9]],[[7.76,6.44,2],[-6.04,5.9,-4]],[[8,6.1,11],[-8,6.8,15]],[[19,5.7,-21],[15,4.3,-5]],[[-20,4.2,7],[-12,7.8,18]],[[11,5.65,-18],[11,6,2]]]){
    cable(a,b,1.15,true);cable(a,b,.76);
   }
   for(const [x,z,s] of [[16,-40,13],[-27,-39,12],[22,50,13],[-39,1,11],[37,11,14]]){
@@ -736,7 +741,7 @@ export function createEnvironment(T,scene,level,renderer){
     if(z!==31)for(let i=0;i<4;i++)cable([x+i*.4-.6,9.58,z],[x+i*.4-.6,9.58,z+(z===-14?17:z===19?12:16)],1.12+i*.19);
    }
   }
-  for(const [a,b] of [[[-6,7,5],[6,6.4,-1]],[[-6,8,-8],[7,8.7,-7]],[[-15,8,6],[9,7,12]],[[-10,7,-19],[11,5.7,-22]]]){
+  for(const [a,b] of [[[-6.15,7,5],[6.15,6.4,-1]],[[-6.1,6.23,-8],[6.12,8.7,-7]],[[-15,8,6],[9,7,12]],[[-10,7,-19],[11,5.52,-22]]]){
    cable(a,b,1.2);cable(a,b,1.62);cable(a,b,.92,true);
   }
   for(let x of [-24,-10,5,20]){
@@ -856,7 +861,7 @@ export function createEnvironment(T,scene,level,renderer){
    for(const s of [-1,1]){
     block(u+W*.274*s,h/2,v,.047,h+.014,D+.039,0x464742);
     block(u,h/2,v+D*.274*s,W+.045,h+.016,.051,0x464742);
-    if(!wrap){
+    if(!wrap&&s===1){
      for(let l=1;l<7;l++)block(u,h*l/7,v,W+.008,.012,D+.008,0x534636,'fine');
     }
    }
@@ -935,8 +940,74 @@ export function createEnvironment(T,scene,level,renderer){
   for(const k of [-1,1])block(u+k*.79,y,b.z+b.d*.5+.23,.06,.075,.475,dark);
   badge(x,1.49,-33.765,3,2.52,0,name,'transparent',ink,'paint');
  }
+ // The same step volumes that block rays in the simulation are used for the meshes.
+ for(const t of level.stairs){
+  for(const [i,b] of t.steps.entries()){
+   const {x,z,w,h,d}=b;
+   block(x,h/2,z,w,h,d,old?0xbfa685:night?0x777b82:0x96999a,'step');
+   const edge=old?0xe5c799:i%2?0xceab5b:0xe0d299;
+   block(x-t.dir*(w/2-.036),h+.006,z,.078,.013,d,edge);
+   for(const r of [-1,1])block(x,h+.006,z+r*(d/2-.036),w,.014,.078,edge);
+   const m=new T.Mesh(geo.box,styles.metal);m.position.set(x,h/2,z);m.scale.set(w,h,d);m.updateMatrixWorld();solidsMeshes.push(m);
+  }
+  const last=t.steps.at(-1),c=last.z,H=last.h;
+  for(const offset of [-1,1]){
+   const z=c+offset*last.d*.32,k=27.72*t.dir;
+   if(!night){
+    block(t.dir*28.42,2.4,z,1,4.8,.41,old?stone:iron,'stone');
+    block(t.dir*28.42,4.85,z,1.21,.21,.67,old?0xa75d37:0x444e51);
+   }
+   block(k,H+1.96,z,.24,.37,.48,dark);
+   block(k-.092*t.dir,H+1.96,z,.101,.287,.36,0xfff5df,'unlit');
+   glow(k-.165*t.dir,H+1.96,z,1.12,0xffc378,.34);
+  }
+  if(port){
+   for(let d=-2;d<=2;d++){
+    block(last.x,H+.015,c+d*1.07,2.39,.027,.11,0xf3c55a);
+   }
+  }
+ }
+
  decor();
  flush();
+ // Moving details share one geometry per effect.
+ let flyby=null,droplets=null;
+ if(!night){
+  const positions=new Float32Array(10*2*3*3);
+  const g=new T.BufferGeometry();
+  flyby=new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage);g.setAttribute('position',flyby);
+  const birds=new T.Mesh(g,new T.MeshBasicMaterial({color:port?0xd8dee0:0x493d34,side:T.DoubleSide}));
+  birds.frustumCulled=false;root.add(birds);
+ }
+ if(old){
+  droplets=new T.InstancedMesh(new T.IcosahedronGeometry(.024,0),new T.MeshBasicMaterial({color:0xd7eff3}),84);
+  droplets.frustumCulled=false;root.add(droplets);
+ }
+ function animateDetails(elapsed){
+  if(flyby){
+   for(let k=0;k<10;k++){
+    const a=elapsed*.135+k*.048+k%2*.047,r=33+6*sin(k*11.32);
+    const x=cos(a)*r,y=13+k%3*1.4+sin(a*4+k)*.66,z=sin(a)*r;
+    const flap=.27*sin(elapsed*(5.8+k*.17)+k*2)*Math.max(0,cos(elapsed*.81+k));
+    for(let j=0;j<2;j++){
+     const i=k*6+j*3,s=(j?1:-1)*.55;
+     flyby.setXYZ(i,x+.13*sin(a),y,z-.13*cos(a));
+     flyby.setXYZ(i+1,x-.14*sin(a),y,z+.14*cos(a));
+     flyby.setXYZ(i+2,x+cos(a)*s,y+flap+.09,z+sin(a)*s);
+    }
+   }
+   flyby.needsUpdate=true;
+  }
+  if(droplets){
+   for(let k=0;k<84;k++){
+    const q=(elapsed*1.9+k*.618)%1,a=k*pi/6,r=.75+q*.69;
+    obj.position.set(r*cos(a),1.71+.67*q-1.37*q*q,2+r*sin(a));obj.rotation.set(0,a,0);obj.scale.set(1,1+q*.78,1);obj.updateMatrix();
+    droplets.setMatrixAt(k,obj.matrix);
+   }
+   droplets.instanceMatrix.needsUpdate=true;
+  }
+ }
+
  let rainfall=null;
  if(night){
   const g=new T.BufferGeometry(),pos=[];
@@ -1024,9 +1095,11 @@ export function createEnvironment(T,scene,level,renderer){
  }
  function render(camera,elapsed){
   sky.position.copy(camera.position);time.value=elapsed;
+  animateDetails(elapsed);
+  if(quality==='ultra')renderer.shadowMap.needsUpdate=true;
   renderer.getDrawingBufferSize(resolution);
   if(reflectOn.value){
-   const scale=quality==='ultra'?.72:.43;
+   const scale=quality==='ultra'?.71:.42;
    wet.setSize(Math.max(1,Math.floor(resolution.x*scale)),Math.max(1,Math.floor(resolution.y*scale)));
    mirror.copy(camera);mirror.position.y*=-1;
    mirror.rotation.set(-camera.rotation.x,camera.rotation.y,-camera.rotation.z,'YXZ');

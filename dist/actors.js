@@ -58,7 +58,7 @@ export function modelFactory(T){
    const g=new T.BufferGeometry();
    for(const [name,array] of [['position',pos],['normal',norm],['color',rgb]])g.setAttribute(name,new T.Float32BufferAttribute(array,3));
    g.setIndex(idx);g.computeBoundingSphere();
-   const mesh=new T.Mesh(g,mat);mesh.receiveShadow=mat===crowd;parent.add(mesh);return mesh;
+   const mesh=new T.Mesh(g,mat);mesh.receiveShadow=mat===crowd;mesh.castShadow=mat===crowd;parent.add(mesh);return mesh;
   }
   return {box,oval,shell,link,done};
  }

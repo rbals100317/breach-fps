@@ -62,10 +62,38 @@ export const LEVELS={
 export function locationName(map,p){
   const site=map.sites.find(s=>Math.hypot(p.x-s.x,p.z-s.z)<6);
   if(site)return map.ko+'  /  '+site.name+' 구역';
+  const flight=map.stairs.find(t=>p.x*t.dir>28-t.width&&p.z>t.minZ&&p.z<t.maxZ);
+  if(flight)return map.ko+'  /  '+flight.name;
   const areas={
     port:['남쪽 하역장','통관소','서쪽 부두','동쪽 부두','하역 통로'],
     akari:['남쪽 역전','전철 고가','등불 골목','게임 거리','중앙 교차로'],
     solara:['시장 입구','시계탑','서쪽 회랑','푸른 골목','분수 광장']
   };
   return map.ko+'  /  '+areas[map.id][p.z>21?0:p.z<-22?1:p.x<-14?2:p.x>14?3:4];
+}
+
+// All stair flights have three open approaches. Width and reach vary by district.
+// Each step is solid for rays, but climbable along any side for players and bots.
+const terraces={
+ solara:[[-1,-4.2,15.1,3.05,6,'서쪽 회랑'],[1,-17.2,-3.92,5.56,8,'동쪽 테라스']],
+ akari:[[1,-7.1,2.0,5.39,7,'동쪽 역 계단'],[1,-32,-19.8,6.12,8,'북쪽 옥상길'],[-1,-31,-21,5.84,7,'서쪽 역 계단']],
+ port:[[-1,-19.84,-5.15,5.74,8,'서쪽 하역대'],[1,-19.92,-1.94,5.72,8,'동쪽 하역대']]
+};
+for(const map of Object.values(LEVELS)){
+ map.stairs=terraces[map.id].map(([dir,minZ,maxZ,width,n,name])=>{
+  const rise=.135,run=.325;
+  const steps=Array.from({length:n},(_,j)=>{
+   const w=width-run*j;
+   return {type:'step',x:dir*(28-w/2),z:(maxZ+minZ)/2,w,d:maxZ-minZ-2*run*j,h:rise*(j+1)};
+  });
+  return {name,dir,width,minZ,maxZ,steps,run,rise};
+ });
+ map.occluders=map.solids.concat(...map.stairs.map(t=>t.steps));
+}
+export function groundY(level,x,z){
+ for(const t of level.stairs){
+  const depth=Math.min(t.width-(28-t.dir*x),z-t.minZ,t.maxZ-z);
+  if(depth>=0)return t.rise*Math.min(t.steps.length,1+Math.floor(depth/t.run));
+ }
+ return 0;
 }

@@ -1,4 +1,4 @@
-import {LEVELS} from './maps.js';
+import {LEVELS,groundY} from './maps.js';
 export const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const ARENA={minX:-28,maxX:28,minZ:-34,maxZ:34};
@@ -13,14 +13,14 @@ export const DIFFICULTIES={easy:{reaction:.65,accuracy:.39,damage:.65,speed:3.1}
 export function pointBlocked(x,z,r=.42,level=LEVELS.port){return level.solids.some(b=>Math.abs(x-b.x)<b.w/2+r&&Math.abs(z-b.z)<b.d/2+r);}
 export function lineBlocked(a,b,level=LEVELS.port){
  const dx=b.x-a.x,dz=b.z-a.z,dy=(b.y??1.35)-(a.y??1.35);
- return level.solids.some(o=>{let lo=0,hi=1;const ay=a.y??1.35;for(const [s,v,min,max] of [[a.x,dx,o.x-o.w/2,o.x+o.w/2],[a.z,dz,o.z-o.d/2,o.z+o.d/2],[ay,dy,0,o.h]]){if(Math.abs(v)<1e-8){if(s<min||s>max)return false;}else{let t1=(min-s)/v,t2=(max-s)/v;if(t1>t2)[t1,t2]=[t2,t1];lo=Math.max(lo,t1);hi=Math.min(hi,t2);if(lo>hi)return false;}}return hi>0&&lo<1;});
+ return level.occluders.some(o=>{let lo=0,hi=1;const ay=a.y??1.35;for(const [s,v,min,max] of [[a.x,dx,o.x-o.w/2,o.x+o.w/2],[a.z,dz,o.z-o.d/2,o.z+o.d/2],[ay,dy,0,o.h]]){if(Math.abs(v)<1e-8){if(s<min||s>max)return false;}else{let t1=(min-s)/v,t2=(max-s)/v;if(t1>t2)[t1,t2]=[t2,t1];lo=Math.max(lo,t1);hi=Math.min(hi,t2);if(lo>hi)return false;}}return hi>0&&lo<1;});
 }
 export function moveActor(a,dx,dz,level=LEVELS.port){
- const r=.36,feet=a.y||0;
+ const r=.36;
  const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.2));
  for(let n=0;n<steps;n++)for(const axis of ['x','z']){
   a[axis]+=(axis==='x'?dx:dz)/steps;
-  for(const b of level.solids){if(feet>=b.h-.02)continue;const px=b.x-b.w/2-r,qx=b.x+b.w/2+r,pz=b.z-b.d/2-r,qz=b.z+b.d/2+r;if(a.x>px&&a.x<qx&&a.z>pz&&a.z<qz){a[axis]=axis==='x'?(dx>0?px:qx):(dz>0?pz:qz);}}
+  for(const b of level.solids){const px=b.x-b.w/2-r,qx=b.x+b.w/2+r,pz=b.z-b.d/2-r,qz=b.z+b.d/2+r;if(a.x>px&&a.x<qx&&a.z>pz&&a.z<qz){a[axis]=axis==='x'?(dx>0?px:qx):(dz>0?pz:qz);}}
  }
  a.x=clamp(a.x,-27.6,27.6);a.z=clamp(a.z,-33.6,33.6);
 }
@@ -94,7 +94,7 @@ export class Match{
   if(this.mode==='dm'){
    const options=this.level.spawns.map(s=>({...s,safety:Math.min(...this.actors.filter(b=>b!==a&&b.alive).map(b=>dist(b,s)),90)+this.rng()*3}));options.sort((a,b)=>b.safety-a.safety);p=options[0];
   }else{const attacking=a.team===this.attackTeam,index=a.id%5;p={x:(index-2)*2.2,z:attacking?29:-29};}
-  Object.assign(a,{x:p.x,y:0,z:p.z,vy:0,yaw:p.yaw??(a.team!==this.attackTeam?Math.PI:0),health:100,alive:true,armor:this.mode==='dm'?100:a.armor,invulnerable:this.time+(this.mode==='dm'?2:0),reloadAt:0,fireAt:0,target:null,lastSeen:-99,seenFor:0,path:[],goal:null,action:0,routed:false,routeKey:null,thinkAt:this.time+this.rng()*.3});
+  Object.assign(a,{x:p.x,y:groundY(this.level,p.x,p.z),z:p.z,vy:0,airborne:false,yaw:p.yaw??(a.team!==this.attackTeam?Math.PI:0),health:100,alive:true,armor:this.mode==='dm'?100:a.armor,invulnerable:this.time+(this.mode==='dm'?2:0),reloadAt:0,fireAt:0,target:null,lastSeen:-99,seenFor:0,path:[],goal:null,action:0,routed:false,routeKey:null,thinkAt:this.time+this.rng()*.3});
   if(this.mode==='dm'){a.primary=this.player?.primary||'ar';a.slot=a.primary;}
   a.ammo={};for(const [key,w] of Object.entries(WEAPONS))a.ammo[key]={mag:w.mag,reserve:w.reserve};
   this.emit('spawn',{actor:a.id});
@@ -111,12 +111,16 @@ export class Match{
  damage(target,amount,attacker,head=false){if(!target.alive||this.time<target.invulnerable||this.phase!=='live')return false;if(this.mode==='tactical'&&target.team===attacker.team)return false;const absorbed=Math.min(target.armor,amount*.38);target.armor-=absorbed;target.health=Math.max(0,target.health-(amount-absorbed));this.emit('hit',{actor:target.id,attacker:attacker.id,head});if(target.health<=0){target.alive=false;target.deaths++;target.respawnAt=this.time+3;attacker.kills++;attacker.money=clamp(attacker.money+300,0,16000);this.emit('kill',{actor:target.id,attacker:attacker.id,head,weapon:attacker.slot});if(this.mode==='tactical'&&this.bomb.state==='carried'&&this.bomb.carrier===target.id){Object.assign(this.bomb,{state:'dropped',carrier:null,x:target.x,z:target.z,progress:0});this.emit('drop');}if(this.mode==='dm'&&attacker.kills>=this.fragLimit)this.endMatch(attacker.id);}return true;}
  endMatch(winner){this.phase='ended';this.result=winner;this.emit('matchEnd',{winner});}
  endRound(team,reason){if(this.phase==='roundEnd'||this.phase==='ended')return;this.score[team]++;this.phase='roundEnd';this.phaseTime=5;this.actors.forEach(a=>a.money=clamp(a.money+(a.team===team?3000:2100),0,16000));this.emit('roundEnd',{team,reason});}
+ nearObjective(a,radius=2.7){
+  const b=this.bomb;
+  return !!b&&dist(a,b)<radius&&!lineBlocked({x:a.x,y:a.y+1,z:a.z},{x:b.x,y:groundY(this.level,b.x,b.z)+.2,z:b.z},this.level);
+ }
  interact(a,active,dt){
   if(this.mode!=='tactical'||this.phase!=='live'||!a.alive)return;
   const b=this.bomb;
-  if(b.state==='dropped'&&a.team===this.attackTeam&&dist(a,b)<1.8){b.state='carried';b.carrier=a.id;this.emit('pickup',{actor:a.id});}
+  if(b.state==='dropped'&&a.team===this.attackTeam&&this.nearObjective(a,1.8)){b.state='carried';b.carrier=a.id;this.emit('pickup',{actor:a.id});}
   if(b.state==='carried'&&b.carrier===a.id){const site=this.level.sites.find(s=>dist(a,s)<4.7);if(active&&site){a.action+=dt;if(a.action>=3){Object.assign(b,{state:'planted',carrier:null,x:a.x,z:a.z,timer:40,site:site.name,progress:0});a.money+=300;a.action=0;this.emit('plant',{actor:a.id,site:site.name});}}else a.action=0;}
-  else if(b.state==='planted'&&a.team!==this.attackTeam){if(active&&dist(a,b)<2.7&&(b.defuser===null||b.defuser===a.id)){b.defuser=a.id;b.progress+=dt;if(b.progress>=6){b.state='defused';this.endRound(a.team,'폭탄 해체');}}else if(b.defuser===a.id){b.defuser=null;b.progress=0;}}
+  else if(b.state==='planted'&&a.team!==this.attackTeam){if(active&&this.nearObjective(a)&&(b.defuser===null||b.defuser===a.id)){b.defuser=a.id;b.progress+=dt;if(b.progress>=6){b.state='defused';this.endRound(a.team,'폭탄 해체');}}else if(b.defuser===a.id){b.defuser=null;b.progress=0;}}
  }
  update(dt,{interact=false}={}){
   if(this.phase==='ended')return;this.time+=dt;
@@ -133,7 +137,7 @@ export class Match{
   }
  }
  updateBots(dt){for(const a of this.actors){if(a.id===0||!a.alive||this.phase!=='live')continue;
-  if(this.time>=a.thinkAt){a.thinkAt=this.time+.16+this.rng()*.08;const enemies=this.actors.filter(b=>b.alive&&b.id!==a.id&&(this.mode==='dm'||b.team!==a.team));const visible=enemies.filter(b=>dist(a,b)<48&&!lineBlocked({x:a.x,z:a.z,y:1.45},{x:b.x,z:b.z,y:(b.y||0)+1.2-(b.crouch||0)*.55},this.level)).sort((b,c)=>dist(a,b)-dist(a,c));const target=visible[0]||null;if(a.target!==target?.id){a.seenFor=0;a.target=target?.id??null;}
+  if(this.time>=a.thinkAt){a.thinkAt=this.time+.16+this.rng()*.08;const enemies=this.actors.filter(b=>b.alive&&b.id!==a.id&&(this.mode==='dm'||b.team!==a.team));const visible=enemies.filter(b=>dist(a,b)<48&&!lineBlocked({x:a.x,z:a.z,y:a.y+1.45},{x:b.x,z:b.z,y:(b.y||0)+1.2-(b.crouch||0)*.55},this.level)).sort((b,c)=>dist(a,b)-dist(a,c));const target=visible[0]||null;if(a.target!==target?.id){a.seenFor=0;a.target=target?.id??null;}
    const carrier=this.bomb?.carrier===a.id;
    const rejoin=this.bomb?.state==='planted'&&a.team!==this.attackTeam;
    const recover=this.bomb?.state==='dropped'&&a.team===this.attackTeam;
@@ -160,7 +164,7 @@ export class Match{
    }
   }
   const target=a.target!==null?this.actors[a.target]:null;let moving=false;
-  const engaged=target?.alive&&!lineBlocked({x:a.x,y:1.45,z:a.z},{x:target.x,z:target.z,y:(target.y||0)+1.2-(target.crouch||0)*.55},this.level);
+  const engaged=target?.alive&&!lineBlocked({x:a.x,y:a.y+1.45,z:a.z},{x:target.x,z:target.z,y:(target.y||0)+1.2-(target.crouch||0)*.55},this.level);
   const acting=a.action>0||this.bomb?.defuser===a.id;
   if(engaged&&!acting){
    a.seenFor+=dt;const d=dist(a,target);a.yaw=Math.atan2(-(target.x-a.x),-(target.z-a.z));
@@ -173,10 +177,11 @@ export class Match{
    while(a.path.length&&dist(a,a.path[0])<.24)a.path.shift();
    const p=a.path[0];if(p){const d=dist(a,p);if(d>.1){const speed=this.cfg.speed*dt;const dx=(p.x-a.x)/d*Math.min(d,speed),dz=(p.z-a.z)/d*Math.min(d,speed);moveActor(a,dx,dz,this.level);if(!engaged)a.yaw=Math.atan2(-dx,-dz);moving=true;}}
   }
+  a.y=groundY(this.level,a.x,a.z);
   a.move=moving?this.cfg.speed:0;
   if(!a.ammo[a.slot].mag)this.reload(a);
   if(this.mode==='tactical'){
-   const b=this.bomb;const act=(b.state==='carried'&&b.carrier===a.id&&this.level.sites.some(s=>dist(a,s)<4.7))||(b.state==='planted'&&a.team!==this.attackTeam&&dist(a,b)<2.7);
+   const b=this.bomb;const act=(b.state==='carried'&&b.carrier===a.id&&this.level.sites.some(s=>dist(a,s)<4.7))||(b.state==='planted'&&a.team!==this.attackTeam&&this.nearObjective(a));
    // Commit to the objective even while enemies are nearby; other teammates cover.
    this.interact(a,act,dt);
   }

@@ -61,3 +61,35 @@ for(const map of Object.values(LEVELS)){
  });
 }
 
+test('A corner between a CPU and a planted objective blocks interaction',()=>{
+ const m=new Match({mode:'tactical',map:'port'});
+ m.phase='live';m.phaseTime=90;
+ const defender=m.actors[5];
+ Object.assign(defender,{x:-2.37,z:2.2});
+ Object.assign(m.bomb,{state:'planted',carrier:null,x:-3.5,z:3.55,timer:40});
+ assert.equal(m.nearObjective(defender),false);
+ m.interact(defender,true,6);
+ assert.equal(m.bomb.progress,0);
+ defender.z=3.66;
+ assert.equal(m.nearObjective(defender),true);
+});
+import {groundY} from '../dist/maps.js';
+for(const map of Object.values(LEVELS)){
+ test(map.id+' | steps are accessible, rise consistently and have matching ray volumes',()=>{
+  for(const stair of map.stairs){
+   const {dir,width,minZ,maxZ,rise,steps}=stair;
+   const z=(minZ+maxZ)/2;
+   let h=0;
+   for(let u=width+.08;u>.42;u-=.061){
+    const x=dir*(28-u);
+    assert.ok(!pointBlocked(x,z,.34,map));
+    const stepY=groundY(map,x,z);
+    assert.ok(stepY>=h&&stepY-h<=rise+.001);
+    const geom=Math.max(0,...steps.filter(b=>Math.abs(b.x-x)<=b.w/2).map(b=>b.h));
+    assert.ok(Math.abs(geom-stepY)<.001);
+    h=stepY;
+   }
+   assert.equal(h,steps.at(-1).h);
+  }
+ });
+}
