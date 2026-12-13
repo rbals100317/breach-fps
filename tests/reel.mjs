@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 // Export a short camera-space loop from the real gallery, without a second
 // renderer, prerecorded poses or debug state in the game. Each frame is
 // copied during the same turn as its WebGL draw.
-export async function captureReel(page){
- const output='frames/sequence';
+export async function captureReel(page,fire=false){
+ const output=fire?'frames/flair':'frames/sequence';
  fs.mkdirSync(output,{recursive:true});
  await page.select('#armSpeed','1');
  let frame=0;
- for(const [action,count] of [['armWalk',115],['armInspect',89]]){
+ for(const [action,count] of fire?[['armFire',43]]:[['armWalk',115],['armInspect',89]]){
   await page.click('#'+action);
   for(let j=0;j<count;j+=8){
    const frames=await page.evaluate(amount=>{
@@ -36,6 +36,6 @@ export async function captureReel(page){
    }
   }
  }
- assert.equal(frame,204);
+ assert.equal(frame,fire?43:204);
  console.log('Captured gallery frames',frame);
 }

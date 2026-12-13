@@ -42,7 +42,11 @@ try{
     const [kind,time,dim]=view[8];
     bursts.emit({kind,x:a,y:.18,z:c},0,dim);bursts.update(time);
    }
-   if(view?.[9]){
+   if(typeof view?.[9]==='number'){
+    const bot=kit.bot(view[9],false,[]);
+    bot.tick({alive:true,x:a,z:c,yaw:3.54,move:0},1,0);
+    scene.add(bot.g);cast.push(bot.g);
+   }else if(view?.[9]){
     for(const [i,off,yaw,move] of [[1,-1.13,2.55,1.6],[2,0,3.26,0],[3,1.16,3.92,3]]){
      const bot=kit.bot(i,i===2,[]);bot.tick({alive:true,x:a+off,z:c,yaw,move},1,0);
      scene.add(bot.g);cast.push(bot.g);
@@ -62,6 +66,8 @@ try{
  // Fixed-time in-world comparisons of the operators and all three VFX.
  for(const [label,view] of [
   ['crew',[3.6,1.03,9.35,3.6,1.01,6,39,0,null,true]],
+  ['hood',[3.6,1.57,7.47,3.6,1.51,6,28,0,null,1]],
+  ['cap',[3.6,1.57,7.47,3.6,1.51,6,28,0,null,3]],
   ['portrait',[3.6,1.56,7.65,3.6,1.47,6,30,0,null,true]]
  ]){
   const result=await page.evaluate(v=>window.preview('solara',v),view);
@@ -76,6 +82,13 @@ try{
  // Keep the full-size hero frames, then review wider map coverage
  // with a smaller drawing buffer on the software renderer.
  await page.setViewport({width:960,height:540});
+ await page.evaluate(()=>window.previewSize(896,448));
+ fs.mkdirSync('frames/blast',{recursive:true});
+ for(let i=0;i<43;i++){
+  const view=[4,1.47,18.76,4,1.48,12,49,0,i<3?null:['frag',(i-3)/25,true]];
+  const picture=await page.evaluate(v=>window.preview('port',v),view);
+  fs.writeFileSync('frames/blast/'+String(i).padStart(4,'0')+'.jpg',Buffer.from(picture[3],'base64'));
+ }
  await page.evaluate(()=>window.previewSize(960,540));
  for(const id of ['alpine','solara','akari','port']){
   for(const [label,view] of [...(id==='solara'?[['orchard',[26,1.64,-44,23,1.64,-20,75]]]:[]),...(id==='port'?[['smoke-test',[6,1.6,24,4,1.11,12,76,1]],['smoke-inside',[4,1.6,14,4,1.11,12,76,1]]]:[]),['vista',null],['start',[-4.4,1.64,46,-4.4,1.64,0,75]],['street',id==='alpine'?[2.62,1.66,5.12,-2.5,2,-19,72]:[3.8,1.64,12,-4,1.64,-12,75]],
@@ -204,7 +217,7 @@ try{
  await page.keyboard.down('w');await page.evaluate(()=>window.stepGame(3));await page.keyboard.up('w');
  const after=await page.evaluate(()=>window.breachDiagnostics().actors[0]);
  assert.ok(Math.hypot(before.x-after.x,before.z-after.z)>.15);
- await page.mouse.down();await page.evaluate(()=>window.stepGame(2));await page.mouse.up();
+ await page.mouse.down();await snap('live-shot');await page.evaluate(()=>window.stepGame(1));await page.mouse.up();
  assert.ok(await page.$eval('#mag',el=>Number(el.textContent)<30),'gameplay input should consume ammunition');
  await page.keyboard.press('r');await snap('reload');
  await page.evaluate(()=>window.stepGame(4));await snap('reload-raised');
@@ -343,6 +356,14 @@ try{
  assert.equal(await page.$eval('#armPause',el=>el.getAttribute('aria-label')),'재생');
  await page.click('#armBack');
  assert.equal(await page.evaluate(()=>window.breachDiagnostics().motion.preview),null);
+ await page.goto(base+'?qa=flare#fire');
+ await page.waitForFunction(()=>window.breachDiagnostics?.().motion.preview==='fire');
+ await snap('fire');
+ assert.equal(await page.$eval('#armFire',el=>el.getAttribute('aria-pressed')),'true');
+ await captureReel(page,true);
+ await page.keyboard.press('ArrowRight');await snap('fire-next');
+ assert.equal(await page.evaluate(()=>window.breachDiagnostics().motion.preview),'fire');
+ await page.click('#armBack');
  await page.goto(base+'?qa=hands#hands');
  await page.waitForFunction(()=>window.breachDiagnostics?.().motion.preview==='walk');
  await snap('hands');

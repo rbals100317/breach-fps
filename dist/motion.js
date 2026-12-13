@@ -1,3 +1,4 @@
+import {animatePulse} from './flair.js';
 import {walkDuration,applyInertia} from './hands.js';
 import {WEAPONS} from './core.js';
 import {BLADES,SWING_TIME} from './blades.js';
@@ -10,6 +11,7 @@ export const poseLength={
  forge:[.51,3.34],pistol:[.26,2.4],crown:[.33,2.94]
 };
 export function poseDuration(key,clip){
+ if(clip==='fire')return 1.7;
  if(clip==='walk')return walkDuration;
  if(clip==='draw')return poseLength[key][0];
  if(clip==='inspect')return poseLength[key][1];
@@ -279,13 +281,14 @@ export function placeGun(model,frame){
  g.rotation.set(.032*(1-zoom)+recoil*.062+d[3]+r[3]+f*i[3]+.2*jump*stride+.013*Math.cos(step*2)*walk,
   .112*(1-zoom)+d[4]+r[4]*weight+f*i[4]*(short?1.14:long?.94:.975)+.018*Math.sin(step)*walk+.281*sprint,
   -.082*(1-zoom)+d[5]*weight+r[5]+f*i[5]*(wheel?1.53:heavy?.72:1)+.028*Math.sin(step)*walk+.01*recoil-.16*sprint);
+ const pressure=animatePulse(model,frame);
  applyInertia(g,frame.hand,stride*(1-zoom)*(1-draw));
  const arrive=motionRamp(refill,.042,.202),leave=motionRamp(refill,.76,.93);
  const weightShift=arrive*(1-leave);
  const offscreen=motionRamp(refill,.234,.42)*(1-motionRamp(refill,.468,.68));
  const loosen=hump(refill,.025,.11,.21)+hump(refill,.747,.837,.952);
  const turn=hump(refill,.025,.205,.42)-hump(refill,.445,.675,.91);
- poseHands(weightShift,offscreen,loosen,turn,f*i[4],settle+walk*.27+f*.27,frame);
+ poseHands(weightShift,offscreen,loosen,turn,f*i[4],settle+walk*.27+f*.27+pressure,frame);
 
 }
 

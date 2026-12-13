@@ -408,3 +408,8 @@ select:hover{border-color:#ffffff92}option{color:white;background:#151b23}
 
 
 body:has(#armory:not(.hidden),#lab:not(.hidden),#results:not(.hidden)) #fps{display:none}
+
+#armFire[hidden]{display:none}
+#armClips{max-width:100%;flex-wrap:wrap}
+@media(max-width:1060px){.arm-controls:has(#timeline:not([hidden])){flex-wrap:wrap}#armory:not(.expanded) #timeline{flex-basis:100%}}
+@media(max-width:700px){#armClips button{font-size:10px;padding:6px}}

@@ -35,6 +35,9 @@ export async function reviewMotion(page,snap){
    await page.keyboard.press('w');assert.equal(await clip(),'walk');
    await seek(251,'walk-'+key);
   }
+  await page.keyboard.press('t');assert.equal(await clip(),'fire');
+  await seek(125,'fire-'+key);
+  if(key==='ar')await seek(221,'fire-smoke');
   await page.keyboard.press('r');
   assert.equal(await clip(),'reload');
   for(const t of key==='ar'||key==='forge'||key==='crown'?[108,217,294,439,595,676,823]:[212,315,481,686]){
