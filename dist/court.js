@@ -1,7 +1,7 @@
 import {targetRadius} from './practice.js';
 
 // A separate indoor arcade. All distances below are in scene space.
-export const COURT={eye:3.15,z:-8.65,depth:9.45};
+export const COURT={floor:-1.57,eye:3.15,z:-8.65,depth:9.45};
 export function createCourt(T){
  const room=new T.Scene(),lens=new T.PerspectiveCamera(65,1,.04,80);
  room.background=new T.Color(0x1a2838);room.fog=new T.FogExp2(0x324861,.023);
@@ -81,7 +81,7 @@ export function createCourt(T){
    c.fillStyle='#c7e9ec80';c.fillRect(755,530+i*106,26,59);
   }
  });
- panel(floor,0,-1.57,-2,26,26,-Math.PI/2);
+ panel(floor,0,COURT.floor,-2,26,26,-Math.PI/2);
  beam(0,8.87,-2,26,.35,26,navy);
  for(let i=0;i<7;i++){
   const z=-14+i*3.8;
@@ -179,5 +179,5 @@ export function createCourt(T){
   renderer.clear();renderer.render(room,lens);
   if(!deferTargets)drawTargets(renderer);
  }
- return {lens,draw,drawTargets,feedback,clear(){for(const r of ripples)r.visible=false;}};
+ return {room,lens,draw,drawTargets,feedback,clear(){for(const r of ripples)r.visible=false;}};
 }

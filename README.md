@@ -1,10 +1,19 @@
-# BREACH 5.7
+# BREACH 5.8
 
 **[게임 시작](https://rbals100317.github.io/breach-fps/)　·　[대원 6명](https://rbals100317.github.io/breach-fps/#crew)　·　[사격 모션](https://rbals100317.github.io/breach-fps/#fire)　·　[폭발 효과](https://rbals100317.github.io/breach-fps/#effects)　·　[단일 HTML 실행판](https://rbals100317.github.io/breach-fps/BREACH.html)**
 
 [3D 무기고](https://rbals100317.github.io/breach-fps/#armory)　·　[양손 모션](https://rbals100317.github.io/breach-fps/#hands)　·　[근접 무기](https://rbals100317.github.io/breach-fps/#blades)　·　[거점전](https://rbals100317.github.io/breach-fps/#relay)　·　[CPU 관찰](https://rbals100317.github.io/breach-fps/#cpu)
 
 네 개의 전장에서 CPU와 겨루는 브라우저용 3D FPS입니다. 데스크톱 Chrome 또는 Edge에서 마우스와 키보드로 플레이하세요. WebGL 2와 하드웨어 가속이 필요합니다. 단일 HTML 실행판을 파일로 저장하면 오프라인에서도 열 수 있습니다.
+
+## 5.8 · 발사음과 탄피음
+
+[**SPECTRE 소리 듣기**](https://rbals100317.github.io/breach-fps/#sound)에서 **소리 듣기**를 한 번 누르세요. 왼쪽 목록에서 다른 모델을 선택해 소리를 비교할 수 있습니다. 소리를 미리 들어도 현재 장비는 그대로 유지됩니다.
+
+- 게임용으로 직접 합성한 7종의 발사음에 짧은 타격음과 공간감을 더했습니다. SPECTRE는 깊은 저음과 긴 잔향이 특징이고, NIVAL-8은 첫 소리가 강한 뒤 더 빨리 잦아듭니다.
+- 경기와 [연습장](https://rbals100317.github.io/breach-fps/#range)에서 내 탄피가 바닥에 닿을 때 맑은 금속음이 들리고 다시 튈 때마다 작아집니다. CROWN-6의 탄피음은 경기와 무기고의 재장전 모션에 맞춰 재생됩니다.
+- 무기고 **사격**은 첫 재생에만 소리가 납니다. 소리를 다시 들으려면 버튼을 한 번 더 누르세요.
+- 설정에서 **전체 효과음**, **발사음**, **탄피음**을 각각 조절할 수 있습니다. 전체 음량은 이전 값을 유지하며 나머지 두 값은 전체 음량 안에서 조절됩니다. 모든 소리는 오프라인 실행판에서도 재생됩니다.
 
 ## 5.7 · 각성 스킨
 
@@ -271,6 +280,7 @@ npm start
 - `dist/gloves.js`는 1인칭 오른손의 관절과 장갑 표면을 만듭니다.
 - `dist/actors.js`가 캐릭터와 1인칭 모델을 생성합니다. `dist/blades.js`는 근접 무기의 형상과 재질을 만듭니다. `dist/armory.js`는 같은 모델을 무기고에 표시합니다.
 - `dist/motion.js`는 시간에 따른 1인칭 동작과 잔상을 계산합니다. 경기와 무기고 미리보기에서 사용합니다.
+- `dist/sound.js`는 발사음과 금속음의 합성, 스테레오 잔향, 음량 제한과 음원 재사용을 담당합니다.
 - `dist/game.js`가 입력과 HUD, 음향, 프레임별 움직임을 연결합니다.
 - `tests/`의 자동 검사는 이동 가능한 구역의 연결성, 계단 높이, CPU 경기, 투척 장비, 근접 공격과 전환, 라운드 규칙과 단일 HTML 빌드를 검증합니다. 모델 검사에서는 각 장식이 본체에 연결되어 있는지 확인합니다. 1인칭 카메라 검사에서는 기본 크기에서 CINDER가 조준점을 가리는지, 손목과 소매가 자연스럽게 이어지는지 확인합니다. 모션 검사에서는 시간대별 손 위치, 화면 경계, 동작 사이의 연속성과 기본 자세 복귀를 확인합니다. 7개 모델의 비율, 손가락 움직임, 일시정지 중 대원 교체, 탄피의 좌우 전환과 바닥 충돌, 반복 재생도 검사합니다. 별도의 Render test scenes 워크플로에서 Chrome으로 렌더링과 UI 입력을 확인할 수 있습니다.
 

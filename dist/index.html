@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="확장된 전장 4개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전과 거점전. 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 5.7 — Tactical FPS</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="확장된 전장 4개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전과 거점전. 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 5.8 — Tactical FPS</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
@@ -98,6 +98,10 @@
    </div>
    <footer>
     <div class="arm-meta"><span id="armTag"></span><div id="armData"></div></div>
+    <button id="armListen" hidden title="발사음과 탄피음 한 번 듣기">
+     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M2 10v4M7 6v12M12 2v20M17 8v8M22 10v4"/></svg>
+     <span>소리 듣기</span>
+    </button>
     <button id="armEquip" class="primary"></button>
    </footer>
   </div>
@@ -217,7 +221,10 @@
  <div id="reloadLabel" class="hidden">재장전 중 <span id="reloadFill"></span></div>
 </div>
 <div id="pause" class="overlay hidden"><section class="panel pause-panel"><div class="eyebrow">TAKE A BREATH</div><h2>잠시 정지</h2><p>준비되면 다시 전장으로 돌아가세요.</p><button id="resume" class="primary">계속 플레이</button><button id="pauseSettings" class="secondary">설정 · 조작법</button><button id="quit" class="text-button">로비로 돌아가기</button></section></div>
-<div id="settings" class="overlay hidden"><section class="panel settings-panel"><div class="panel-heading"><div><div class="eyebrow">YOUR SETUP</div><h2>설정 · 조작법</h2></div><button id="closeSettings" class="close" aria-label="설정 닫기">×</button></div><div class="setting"><label for="sensitivity">마우스 감도</label><input id="sensitivity" type="range" min="0.3" max="2" step="0.05" value="1"><output id="sensValue">1.00</output></div><div class="setting"><label for="volume">효과음</label><input id="volume" type="range" min="0" max="1" step="0.05" value=".6"><output id="volumeValue">60%</output></div><div class="setting"><label for="quality">그래픽</label><select id="quality"><option value="ultra">최고 · 고해상도 그림자와 반사</option><option value="high" selected>높음 · 그림자와 반사</option><option value="low">성능 · 그림자와 반사 끄기</option></select></div><div class="setting"><label for="fov">시야각</label><input id="fov" type="range" min="62" max="94" step="1" value="75"><output id="fovValue">75°</output></div>
+<div id="settings" class="overlay hidden"><section class="panel settings-panel"><div class="panel-heading"><div><div class="eyebrow">YOUR SETUP</div><h2>설정 · 조작법</h2></div><button id="closeSettings" class="close" aria-label="설정 닫기">×</button></div><div class="setting"><label for="sensitivity">마우스 감도</label><input id="sensitivity" type="range" min="0.3" max="2" step="0.05" value="1"><output id="sensValue">1.00</output></div><div class="setting"><label for="volume">전체 효과음</label><input id="volume" type="range" min="0" max="1" step="0.05" value=".6"><output id="volumeValue">60%</output></div>
+<div class="setting"><label for="shotVolume">발사음</label><input id="shotVolume" type="range" min="0" max="1" step="0.05" value="1"><output id="shotValue">100%</output></div>
+<div class="setting"><label for="brassVolume">탄피음</label><input id="brassVolume" type="range" min="0" max="1" step="0.05" value="1"><output id="brassValue">100%</output></div>
+<div class="setting"><label for="quality">그래픽</label><select id="quality"><option value="ultra">최고 · 고해상도 그림자와 반사</option><option value="high" selected>높음 · 그림자와 반사</option><option value="low">성능 · 그림자와 반사 끄기</option></select></div><div class="setting"><label for="fov">시야각</label><input id="fov" type="range" min="62" max="94" step="1" value="75"><output id="fovValue">75°</output></div>
 <div class="setting"><label for="handSide">주로 쓰는 손 · H</label><select id="handSide"><option value="right">오른손</option><option value="left">왼손</option></select></div>
 <div class="setting"><label for="movement">이동 시 흔들림</label><input id="movement" type="range" min="0" max="130" step="5" value="100"><output id="moveValue">100%</output></div>
 <div class="setting"><label for="modelSize">1인칭 모델 크기</label><input id="modelSize" type="range" min="80" max="115" step="1" value="100"><output id="sizeValue">100%</output></div>

@@ -2,6 +2,7 @@
 import {Match} from '../dist/core.js';
 import {summarizeMatch} from '../dist/record.js';
 import {captureReel} from './reel.mjs';
+import {reviewSound} from './sound-preview.mjs';
 import {reviewAwakening} from './awakening-preview.mjs';
 import {reviewPractice} from './range-preview.mjs';
 import {reviewMotion} from './preview.mjs';
@@ -137,6 +138,7 @@ try{
    assert.ok(Math.max(...corner)<48,'map colour spilled outside '+label+': '+corner);
   }
  };
+ await reviewSound(page,base,snap);
  await reviewAwakening(page,base,snap);
  await reviewPractice(page,base,snap);
  if(!galleryOnly){

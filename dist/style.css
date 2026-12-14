@@ -600,3 +600,15 @@ body:has(#armory:not(.hidden),#lab:not(.hidden),#results:not(.hidden)) #fps{disp
  #stagePanel [data-stage]{min-width:22px;padding-inline:3px}
 }
 @media(max-width:735px){#stageStrip .stage-head{display:none}#stagePanel{gap:3px}#stageStrip{padding:3px}.stage-tabs{gap:2px}}
+
+/* Sound audition and mix */
+#armListen[hidden]{display:none}
+#armListen{margin-left:auto;gap:9px;justify-content:center;min-height:48px;min-width:117px;padding:8px 15px;border:1px solid var(--finish);color:var(--finish);background:color-mix(in srgb,var(--finish) 7%,#101820);font-size:14px;font-weight:700;white-space:nowrap}
+#armListen svg{width:21px;height:21px}
+#armListen:hover,#armListen.sounding{background:var(--finish);color:#101820}
+#armListen.sounding svg{animation:listenPulse .34s ease alternate infinite}
+@keyframes listenPulse{to{transform:scaleY(.48)}}
+@media(prefers-reduced-motion:reduce){#armListen.sounding svg{animation:none}}
+@media(max-width:1100px){#armory footer{gap:11px}#armData{gap:2.1vw}#armListen{min-width:96px;font-size:12px;gap:6px;padding:6px 10px}}
+@media(max-width:780px){#armListen{min-width:43px;padding:6px}#armListen span{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}}
+#settings .settings-panel{overflow-y:auto;max-height:94vh}

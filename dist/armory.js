@@ -2,7 +2,7 @@ import {STEPS,COURT_STEPS,MATCH_STEPS,skinSigil} from './awakening.js';
 import {PRINTS} from './skins.js';
 import {castStudio} from './crew.js';
 import {createCasings} from './casings.js';
-import {pulsePreview} from './flair.js';
+import {pulsePreview,previewShots} from './flair.js';
 import {previewStride} from './hands.js';
 import {poseDuration,placeGun,frameMonitor} from './motion.js';
 import {BLADES,BLADE_KEYS} from './blades.js';
@@ -26,7 +26,7 @@ export function iconFor(key){
  return '<svg class="weapon-icon" viewBox="0 0 100 35" aria-hidden="true"><path fill-rule="evenodd" d="'+paths[key]+'"/></svg>';
 }
 
-export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange){
+export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx){
  const guns=[...PRIMARY,...SIDEARMS];
  const info={
   frag:{finish:'적갈색 · 오렌지',tag:'범위 안에서 체력이 줄어듭니다. 벽에 가려진 캐릭터는 영향을 받지 않아요.'},
@@ -98,7 +98,20 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange){
  // The preview has its own clock; seeking never touches the live match.
  let preview=null,closeRig,lastSwing=false;
  const take=new T.Group();scene.add(take);
- const brass=createCasings(T,take,6);
+ const brass=createCasings(T,take,6,fx.clink);
+ const hand=()=>$('handSide').value==='left'?-1:1;
+ const listen=$('armListen');
+ let listening;
+ function silence(){
+  clearTimeout(listening);listen.classList.remove('sounding');fx.clear();
+ }
+ listen.onclick=()=>{
+  if(!WEAPONS[selected])return;
+  stop();enlarge(false);
+  fx.start();fx.shot(selected);brass.sample(selected,hand());
+  listen.classList.add('sounding');
+  listening=setTimeout(()=>listen.classList.remove('sounding'),selected==='sniper'?1480:1250);
+ };
  const monitor=new T.PerspectiveCamera(54,1,.015,5);
  const mock={time:0,player:{alive:true,melee:true,blade:null,swungAt:-5}};
  function enlarge(on){
@@ -109,6 +122,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange){
  }
  $('armExpand').onclick=()=>enlarge(!ui.classList.contains('expanded'));
  function stop(){
+  silence();
   if(!preview)return;
   brass.clear();
   if(preview.model){preview.model.pulse(-1);take.remove(preview.model.g);}
@@ -121,11 +135,15 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange){
  function pause(on){
   if(!preview)return;
   if(!on&&preview.action==='effect'&&preview.elapsed>=preview.duration)preview.elapsed=0;
+  if(on)silence();
+  if(!on&&preview.paused&&preview.hasSound){
+   preview.audible=true;fx.start();
+  }
   preview.paused=on;
   $('armPause').textContent=on?'▶':'Ⅱ';
   $('armPause').setAttribute('aria-label',on?'재생':'일시정지');
  }
- function play(action){
+ function play(action,user=true){
   if(keys===crew.keys)return;
   const item=UTILITIES[selected];
   if(item)action='effect';
@@ -136,7 +154,9 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange){
   else if(knife){closeRig??=kit.bladeView(take);mock.player.blade=selected;}
   if(action==='swing')lastSwing=!lastSwing;
   const duration=item?{frag:2.18,flash:1.38,smoke:11}[selected]:poseDuration(selected,action);
-  preview={action,elapsed:0,last:null,model,duration};
+  const hasSound=action==='fire'||(selected==='crown'&&action==='reload');
+  preview={action,elapsed:0,last:null,model,duration,hasSound,audible:hasSound&&user};
+  if(preview.audible)fx.start();
   if(model)brass.prepare(model,action,duration,time=>placeGun(model,action==='fire'?
    {time,...pulsePreview(time,true)}:{time,refill:time/duration}));
   pivot.visible=false;
@@ -150,12 +170,18 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange){
  function stage(t){
   const p=preview,dt=p.last===null?0:Math.max(0,t-p.last);
   p.last=t;
+  const before=p.elapsed;
   if(!p.paused)p.elapsed+=dt*Number($('armSpeed').value);
+  if(p.audible&&p.elapsed>before){
+   if(p.action==='fire')for(const cue of previewShots)if(before<cue&&cue<=p.elapsed)fx.shot(selected);
+   brass.hear(before,p.elapsed,hand());
+  }
   if(p.action==='effect'&&p.elapsed>=p.duration&&!p.paused){
    p.elapsed=p.duration;pause(true);
   }
   if(p.elapsed>p.duration+.55){
-   p.elapsed=0;
+   // Repeat the visual reference silently unless the user replays it.
+   p.elapsed=0;p.audible=false;brass.hear(before,0,hand());
    if(p.action==='swing')lastSwing=!lastSwing;
    closeRig?.reset();
   }
@@ -200,7 +226,10 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange){
  $('armPause').onclick=()=>pause(!preview?.paused);
  $('armSeek').oninput=e=>{
   if(!preview)return;
-  pause(true);preview.elapsed=preview.duration*Number(e.target.value)/1000;
+  pause(true);
+  const seekTo=preview.duration*Number(e.target.value)/1000;
+  if(seekTo<preview.elapsed)brass.hear(preview.elapsed,seekTo,hand());
+  preview.elapsed=seekTo;
   closeRig?.reset();
  };
  function reset(){
@@ -337,7 +366,8 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange){
   $('armItems').setAttribute('aria-pressed',String(!!item));
   $('armBlades').setAttribute('aria-pressed',String(!!knife));
   $('armClips').hidden=character||!!item;
-  $('armFire').hidden=!WEAPONS[key];
+  listen.hidden=$('armFire').hidden=!WEAPONS[key];
+  listen.title=key==='crown'?'발사음 듣기 · 탄피음은 재장전에서 재생':'발사음과 탄피음 한 번 듣기';
   $('armFx').hidden=!item;
   $('armAction').textContent=knife?'공격':'재장전';
   $('armAction').title=knife?'공격 모션':'재장전 모션 (R)';
@@ -383,7 +413,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange){
   const alternate=lastSwing;
   pick(key);
   if(previous){
-   play(previous.action);
+   play(previous.action,previous.audible);
    lastSwing=alternate;
    preview.elapsed=previous.action==='effect'?Math.min(previous.elapsed,preview.duration):
     Math.min(1,previous.elapsed/previous.duration)*preview.duration;
@@ -444,7 +474,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange){
  node.ondblclick=e=>{if(!e.target.closest('button'))reset();};
  function keyboard(e){
   if(e.code==='Escape'){if(ui.classList.contains('expanded'))enlarge(false);else close();return;}
-  if(e.code==='Space'&&($('skinRack').contains(e.target)||$('stagePanel').contains(e.target)))return;
+  if(e.code==='Space'&&(e.target===listen||$('skinRack').contains(e.target)||$('stagePanel').contains(e.target)))return;
   if(keys===crew.keys)crew.keyboard(e);
   if(preview&&!e.repeat&&e.code==='KeyZ')$('armExpand').click();
   if(preview&&(e.code==='Period'||e.code==='Comma')){
@@ -495,17 +525,20 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange){
  function showcase(mode){
   // Use the same timeline and camera as the normal inspection. The
   // saved hand preference and the selected match loadout stay intact.
+  if(mode==='sound'){
+   open();pick('sniper');listen.focus({preventScroll:true});return;
+  }
   if(mode==='gloves'){
    open();pick(blade);play('inspect');
    preview.elapsed=preview.duration*.28;
    $('armSpeed').value='0.25';enlarge(true);pause(true);return;
   }
   if(mode==='casings'){
-   open();pick('ar');play('fire');
+   open();pick('ar');play('fire',false);
    preview.elapsed=.301;$('armSpeed').value='0.25';enlarge(true);pause(true);return;
   }
   if(mode==='fire'){
-   open();pick('ar');play('fire');
+   open();pick('ar');play('fire',false);
    preview.elapsed=.212;$('armSpeed').value='0.5';enlarge(true);return;
   }
   const effects=mode==='effects',hands=mode==='hands';

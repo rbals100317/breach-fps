@@ -1,3 +1,4 @@
+import {createCasings,projectBrass} from './casings.js';
 import {stageMeter} from './awakening.js';
 import {practiceRound,practiceRecords,EXERCISES} from './practice.js';
 import {createCourt,COURT} from './court.js';
@@ -5,11 +6,25 @@ import {PRINTS} from './skins.js';
 import {WEAPONS,clamp} from './core.js';
 import {placeGun} from './motion.js';
 
-export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone,chime){
+export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
  const meter=stageMeter($('rangeStage'),kit.skins,chime,true);
  const ui=$('practice'),field=$('rangePlay'),reticle=$('rangeReticle');
  const pointer=new T.Vector2(),beam=new T.Vector3(),held=new Set();
  const foreground=new T.Scene(),rig=new T.Group(),cam=new T.PerspectiveCamera(58,1,.015,5);
+ // The arcade uses a taller coordinate system than a match. Keep the
+ // projected origin and let the same casing pool land on the actual floor.
+ const spent=new T.Group(),origin=new T.Vector3(),flat={stairs:[],solids:[]};
+ spent.position.y=COURT.floor;
+ const casings=createCasings(T,spent,36,fx.clink);
+ function eject(){
+  const key=equipment.key,lens=court.lens;
+  if(key==='crown')return;
+  projectBrass(origin,equipment,cam,lens);
+  const scale=spent.scale.x;
+  origin.sub(lens.position).addScaledVector(lens.position,1/scale);
+  origin.y-=COURT.floor/scale;
+  casings.emit(key,origin,lens.quaternion,rig.scale.x,true);
+ }
  const keyLight=new T.DirectionalLight(0xffe7cb,3.3),rim=new T.DirectionalLight(0x88dfff,2);
  keyLight.position.set(-1,3,1);rim.position.set(.7,1,-2.1);
  foreground.add(new T.HemisphereLight(0xdff5ff,0x9eb2c1,2),keyLight,rim,rig);
@@ -65,16 +80,16 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone,ch
   if(!play)release();
  }
  function setup(){
-  meter.reset();panel('setup');chooseMode();court.clear();yaw=pitch=x=z=0;
+  casings.clear();fx.clear();meter.reset();panel('setup');chooseMode();court.clear();yaw=pitch=x=z=0;
   $('rangeGo').focus({preventScroll:true});
  }
  function open(key){
   if(screen!=='closed')return;
-  court??=createCourt(T);
+  if(!court){court=createCourt(T);court.room.add(spent);}
   $('rangeGear').value=WEAPONS[key]?key:$('loadout').value;show('menu',false);show('practice');setup();
  }
  function close(){
-  screen='closed';release();equipment?.g.removeFromParent();equipment=null;court.clear();
+  casings.clear();fx.clear();screen='closed';release();equipment?.g.removeFromParent();equipment=null;court.clear();
   show('practice',false);show('menu');$('openRange').focus({preventScroll:true});
  }
  function mark(px,py){
@@ -85,7 +100,7 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone,ch
   $('rangeTip').textContent=label().label+'　/　'+(mouseLook?'시점 회전':'커서 클릭')+'　·　R 재시작　·　ESC 일시정지';
  }
  function moveToPlay(){
-  audioStart();panel('play');field.focus({preventScroll:true});held.clear();
+  fx.start();panel('play');field.focus({preventScroll:true});held.clear();
   mark(innerWidth/2,innerHeight/2);
   mouseLook=false;wasLocked=false;
   if($('rangeControl').value==='look'&&field.requestPointerLock){
@@ -95,7 +110,7 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone,ch
   guide();hud();
  }
  function begin(){
-  meter.reset();chosen=$('rangeGear').value;
+  casings.clear();fx.clear();meter.reset();chosen=$('rangeGear').value;
   side=WEAPONS[chosen].side?$('loadout').value:$('sidearm').value;
   round=practiceRound({mode,duration:duration()});
   yaw=pitch=x=z=clock=burst=0;count=1.5;lastCue=-1;
@@ -118,7 +133,7 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone,ch
  }
  function pause(){
   if(screen!=='play')return;
-  round.pause();results(true);
+  fx.clear();round.pause();results(true);
  }
  function resume(){
   if(screen!=='paused')return;
@@ -140,6 +155,7 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone,ch
   const k=(COURT.z-lens.position.z)/beam.z;
   const result=round.tap(lens.position.x+beam.x*k,lens.position.y+beam.y*k-COURT.eye,width,height);
   age=0;burst=.38;
+  fx.shot(equipment.key);eject();
   if(result){
    court.feedback(result);
    tone(650+Math.min(12,state().combo)*39,.11,.087,'sine',790+state().combo%10*38);
@@ -235,6 +251,10 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone,ch
    lens.fov=Math.max(lens.fov,Math.atan(clearance/(COURT.depth+z))*360/Math.PI);
   }
   lens.updateProjectionMatrix();
+  if(playing){
+   spent.scale.setScalar((lens.position.y-COURT.floor)/1.65);
+   casings.advance(dt,flat);
+  }
   court.draw(renderer,s,width,height,playing?dt:0,cursor);
   if(ready||!equipment)return;
   cam.fov=2*Math.atan(Math.tan(29*Math.PI/180)*100/settings.modelSize)*180/Math.PI;
@@ -250,7 +270,7 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone,ch
  function snapshot(){
   if(screen==='closed')return null;
   const s=state(),lens=court.lens;
-  return {screen,stage:meter.level,phase:s.phase,mode,duration:s.duration,remaining:s.timeToGo,control:mouseLook?'look':'cursor',
+  return {screen,stage:meter.level,casings:casings.count,phase:s.phase,mode,duration:s.duration,remaining:s.timeToGo,control:mouseLook?'look':'cursor',
    score:s.score,shots:s.shots,hits:s.hits,streak:s.combo,elapsed:s.elapsed,best:records.best(mode,s.duration),
    gear:screen==='setup'?$('rangeGear').value:equipment.key,
    targets:s.targets.map(t=>{

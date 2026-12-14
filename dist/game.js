@@ -1,3 +1,4 @@
+import {fxCeiling,soundRack} from './sound.js';
 import {stageMeter,ringChime} from './awakening.js';
 import {shotTail,createLightTrails} from './flair.js';
 import {createCasings,projectBrass,brassRelease} from './casings.js';
@@ -34,11 +35,7 @@ scene.add(burstLight);
 const bursts=createBursts(THREE,scene,burstLight);
 const trails=createLightTrails(THREE,scene);
 const brassPoint=new THREE.Vector3(),spentBrass=new Map();
-const casings=createCasings(THREE,scene,96,size=>{
- const pitch=1460+size*19500;
- tone(pitch,.074,.022,'sine',pitch*.89);
- tone(pitch*1.51,.036,.013,'sine',pitch*1.39);
-});
+const casings=createCasings(THREE,scene,96,brassSound);
 const tracer=trails.trace;
 let tremor=0,shock=1;
 function blastWave(event){
@@ -62,7 +59,8 @@ function skinChime(id,stage){
  ringChime(audioCtx,master,id,stage);
 }
 const streakMeter=stageMeter($('gameStage'),modelKit.skins,skinChime);
-const armory=createArmory(THREE,renderer,modelKit,$,show,stageEffect,skinChime,key=>practice.open(key));
+const fxAudio={start:audioStart,shot:shotSound,clink:brassSound,clear:()=>rack?.clear()};
+const armory=createArmory(THREE,renderer,modelKit,$,show,stageEffect,skinChime,key=>practice.open(key),fxAudio);
 const observer=createObserver($,show,()=>({map:currentLevel.id,mode,difficulty:$('difficulty').value}));
 const mapList=['alpine','solara','akari','port'];
 let currentLevel=LEVELS.alpine,world,solidsMeshes=[],menuTime=0,viewAim=0,drawProgress=0,swayX=0,swayY=0;
@@ -157,8 +155,23 @@ function makeWeapon(key){
  model.pulse(-1);muzzleTimer=0;viewAim=0;drawProgress=1;stepMotion.reload=0;closeView.reset();
  viewRig.add(weaponGroup);
 }
-let audioCtx=null,master=null,noiseBuffer=null,volume=.6;
-function audioStart(){if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();master=audioCtx.createGain();master.gain.value=volume;master.connect(audioCtx.destination);noiseBuffer=audioCtx.createBuffer(1,audioCtx.sampleRate*.3,audioCtx.sampleRate);const d=noiseBuffer.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/d.length*8);}audioCtx.resume();}
+let audioCtx=null,master=null,noiseBuffer=null,volume=.6,rack=null;
+function audioStart(){
+ const Context=window.AudioContext||window.webkitAudioContext;
+ if(!Context)return;
+ if(!audioCtx){
+  try{audioCtx=new Context();}catch{return;}
+  master=audioCtx.createGain();master.gain.value=volume;
+  master.connect(fxCeiling(audioCtx)).connect(audioCtx.destination);
+  rack=soundRack(audioCtx,master);
+  rack.mix(settings.shotVolume,settings.brassVolume);
+  rack.warm();
+  noiseBuffer=audioCtx.createBuffer(1,audioCtx.sampleRate*.3,audioCtx.sampleRate);
+  const d=noiseBuffer.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/d.length*8);
+ }
+ if(audioCtx.state!=='running')audioCtx.resume().catch(()=>{});
+}
 function tone(freq,duration=.1,gain=.1,type='sine',end=freq){if(!audioCtx||audioCtx.state!=='running')return;const t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(Math.max(1,end),t+duration);g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(master);o.start();o.stop(t+duration);}
 const inspectBeats=[.17,.575,.817];
 function motionSound(event,key,beat=0){
@@ -200,29 +213,25 @@ function stepAudio(phase,pace,landing=false){
  src.start(when);src.stop(when+.165);
  tone(landing?109:78,.085*fall,.035*fall,'triangle',37);
 }
-function shotSound(key,distance=0){
- if(!audioCtx||audioCtx.state!=='running')return;
- const [speed,freq,cutoff,strength]=WEAPONS[key].audio;
- const gain=distance?clamp(1-distance/65,.05,.55):1;
- const source=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),g=audioCtx.createGain();
- source.buffer=noiseBuffer;source.playbackRate.value=speed*(.976+.048*Math.random());
- filter.type='lowpass';filter.frequency.value=cutoff;
- g.gain.value=strength*gain;source.connect(filter);filter.connect(g);g.connect(master);source.start();
- tone(freq,.12/speed,.23*gain,'triangle',38);tone(freq*2.2,.064,.054*gain,'square',84);
-}
+function shotSound(key,distance=0){rack?.shot(key,distance);}
+function brassSound(size,hit,speed,sign,delay=0){rack?.clink(size,hit,speed,sign,delay);}
 
 let match=null,mode='dm',paused=false,shopOpen=false,settingsOpen=false,settingsBack='menu',started=false,locked=false,dragLook=false,ads=false,yaw=0,pitch=0,velocity={x:0,z:0},crouch=0,matchConfig=null;
 let inspectUntil=0,inspection=0,stairEase=0,inspectStarted=-10,inspectBeat=0,otherSwing=false,inspectPhase=0;
 const wrists=handDynamics(),depart=handExit(THREE,viewRig);
 const stepMotion={phase:0,walk:0,run:0,inAir:false,land:-1,reload:0};
 let keys=new Set(),shooting=false,mousePressed=false,stepAccumulator=0,lastFrame=performance.now(),renderTime=0,hudAt=0;
-let settings={handSide:'right',movement:100,sensitivity:1,volume:.6,quality:'high',fov:75,modelSize:100,stats:'off',flare:'dim'};
+let settings={handSide:'right',movement:100,sensitivity:1,volume:.6,shotVolume:1,brassVolume:1,quality:'high',fov:75,modelSize:100,stats:'off',flare:'dim'};
 try{settings={...settings,...JSON.parse(localStorage.getItem('breach-settings')||'{}')};}catch{}
-const fields=['sensitivity','volume','quality','fov','modelSize','stats','flare','movement','handSide'];
+const fields=['sensitivity','volume','shotVolume','brassVolume','quality','fov','modelSize','stats','flare','movement','handSide'];
 for(const id of fields)$(id).value=settings[id];
 function setDisplay(){
  viewRig.scale.x=settings.handSide==='left'?-1:1;
- volume=Number(settings.volume);
+ for(const key of ['volume','shotVolume','brassVolume'])settings[key]=Number($(key).value);
+ volume=settings.volume;
+ rack?.mix(settings.shotVolume,settings.brassVolume);
+ $('shotValue').textContent=Math.round(settings.shotVolume*100)+'%';
+ $('brassValue').textContent=Math.round(settings.brassVolume*100)+'%';
  $('sensValue').textContent=Number(settings.sensitivity).toFixed(2);
  $('volumeValue').textContent=Math.round(volume*100)+'%';
  $('sizeValue').textContent=settings.modelSize+'%';
@@ -243,7 +252,7 @@ function applyQuality(){
 }
 setDisplay();
 selectMap(currentLevel.id);
-const practice=createPractice(THREE,renderer,modelKit,$,show,settings,audioStart,tone,skinChime);
+const practice=createPractice(THREE,renderer,modelKit,$,show,settings,fxAudio,tone,skinChime);
 for(const id of fields)$(id).oninput=()=>{
  const el=$(id);
  settings[id]=el.type==='range'?Number(el.value):el.value;
@@ -271,8 +280,8 @@ function release(){if(document.pointerLockElement)document.exitPointerLock();res
 function startGame(){streakMeter.reset();document.activeElement?.blur();matchConfig={mode,map:currentLevel.id,difficulty:$('difficulty').value,weapon:$('loadout').value,sidearm:$('sidearm').value,blade:armory.blade};match=new Match(matchConfig);showBladeSlot(match.player.blade);started=true;paused=false;stepAccumulator=0;noticeUntil=0;noticePriority=0;hitTime=0;hurtTime=0;ads=false;dragLook=false;camera.fov=settings.fov;hudAt=0;shopOpen=false;settingsOpen=false;clearBots();for(const a of match.actors)if(a.id)makeBot(a);yaw=match.player.yaw;pitch=0;stairEase=0;recoil=0;crouch=0;makeWeapon(match.player.slot);for(const id of ['menu','results','pause','shop','settings','death','scoreboard'])show(id,false);show('hud');$('feed').innerHTML='';resetInputs();capture();handleEvents();radarLevel=null;station.hud(match);
  if(mode==='relay')notice('5 대 5  ·  거점전','거점을 단독 점유하세요 · 초당 1점 · 100점 선승',3,'RELAY');
  if(mode==='dm')notice(currentLevel.ko+'  ·  개인전','먼저 20킬을 달성하세요',2,'DEATHMATCH');}
-function lobby(){streakMeter.reset();closeView.reset();started=false;paused=false;shopOpen=false;match=null;release();clearBots();bombModel.visible=false;for(const id of ['hud','results','pause','shop','settings','scoreboard'])show(id,false);show('menu');recap.update();}
-function pauseGame(){if(!started||match.phase==='ended'||shopOpen||settingsOpen)return;paused=true;release();show('pause');show('scoreboard',false);}
+function lobby(){fxAudio.clear();streakMeter.reset();closeView.reset();started=false;paused=false;shopOpen=false;match=null;release();clearBots();bombModel.visible=false;for(const id of ['hud','results','pause','shop','settings','scoreboard'])show(id,false);show('menu');recap.update();}
+function pauseGame(){if(!started||match.phase==='ended'||shopOpen||settingsOpen)return;paused=true;fxAudio.clear();release();show('pause');show('scoreboard',false);}
 function resume(){paused=false;show('pause',false);capture();}
 function toggleShop(open){if(open&&(!match||match.mode!=='tactical'||match.phase!=='buy')){if(match)notice('구매 시간이 아닙니다','다음 라운드 준비 시간에 B를 누르세요.',2);return;}shopOpen=open;show('shop',open);if(open){release();$('shopMessage').textContent='생존하면 구매한 장비를 다음 라운드에 가져갑니다.';drawShop();}else if(started&&!paused&&!settingsOpen)capture();}
 function drawShop(){
@@ -821,6 +830,7 @@ if(location.hash==='#relay')document.querySelector('[data-mode="relay"]').click(
 if(location.hash==='#cpu')$('openLab').click();
 if(location.hash==='#range'||location.hash==='#practice')$('openRange').click();
 if(['#armory','#skins','#blades'].includes(location.hash))$('openArmory').click();
+if(location.hash==='#sound')armory.showcase('sound');
 if(location.hash==='#awaken')armory.awaken();
 if(location.hash==='#blades')$('armBlades').click();
 requestAnimationFrame(animate);
