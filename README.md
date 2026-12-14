@@ -1,10 +1,36 @@
-# BREACH 6.0
+# BREACH 6.1 · ORBIT
 
 **[게임 시작](https://rbals100317.github.io/breach-fps/)　·　[대원 6명](https://rbals100317.github.io/breach-fps/#crew)　·　[사격 모션](https://rbals100317.github.io/breach-fps/#fire)　·　[폭발 효과](https://rbals100317.github.io/breach-fps/#effects)　·　[단일 HTML 실행판](https://rbals100317.github.io/breach-fps/BREACH.html)**
 
 [3D 무기고](https://rbals100317.github.io/breach-fps/#armory)　·　[양손 모션](https://rbals100317.github.io/breach-fps/#hands)　·　[근접 무기](https://rbals100317.github.io/breach-fps/#blades)　·　[거점전](https://rbals100317.github.io/breach-fps/#relay)　·　[CPU 관찰](https://rbals100317.github.io/breach-fps/#cpu)
 
-네 개의 전장에서 CPU와 겨루는 브라우저용 3D FPS입니다. 데스크톱 Chrome 또는 Edge에서 마우스와 키보드로 플레이하세요. WebGL 2와 하드웨어 가속이 필요합니다. 단일 HTML 실행판을 파일로 저장하면 오프라인에서도 열 수 있습니다.
+다섯 개의 전장에서 CPU와 겨루는 브라우저용 3D FPS입니다. 데스크톱 Chrome 또는 Edge에서 마우스와 키보드로 플레이하세요. WebGL 2와 하드웨어 가속이 필요합니다. 단일 HTML 실행판을 파일로 저장하면 오프라인에서도 열 수 있습니다.
+
+## 6.1 · 오비트와 코스 달리기
+
+[오비트 로비](https://rbals100317.github.io/breach-fps/#orbit)　·　[맵 투어](https://rbals100317.github.io/breach-fps/#tour-orbit)　·　[코스 달리기](https://rbals100317.github.io/breach-fps/#run-orbit)　·　[장갑 보기](https://rbals100317.github.io/breach-fps/#gloves)
+
+오비트는 바다 위에 세운 극지 관측소입니다. 회전하는 지구본을 중심으로 주황색 연구동과 푸른 관측동이 마주 봅니다. 수평선의 극광, 관측 돔과 위성 안테나가 구역마다 다른 실루엣을 만듭니다. 새로 방문하면 오비트가 열리고, 다음부터는 마지막으로 선택한 맵이 열립니다.
+
+- **맵 투어**에서 전장마다 네 장면을 따라가 보세요. 로비에서 T로 열고 ←와 →로 장면을, ↑와 ↓로 맵을 바꿉니다. Space로 정지하거나 재생하고 Esc로 돌아옵니다. 동작 줄이기를 켰거나 이동 시 흔들림이 0%면 정지 상태로 열립니다.
+- **코스 달리기**는 혼자 기록을 재는 모드입니다. 처음 움직이거나 점프하면 시간이 흐릅니다. 맵별로 10~13개 게이트를 순서대로 통과하세요. 점프 게이트에서는 공중에 있어야 하고 낮은 게이트에서는 앉거나 슬라이드해야 합니다. 완주 후 세 구간의 기록을 지난 최고 기록과 비교할 수 있습니다. 기록은 브라우저에 저장됩니다.
+- **이동**에 가속과 감속을 적용했습니다. W와 왼쪽 Shift로 달리다가 C 또는 왼쪽 Ctrl을 누르면 슬라이드합니다. 착지 직전에 입력한 점프는 최대 115ms 동안 기억합니다. 게임 상태는 초당 60회 계산하고 화면에 그릴 위치는 모니터 갱신에 맞춰 보간합니다.
+- **1인칭 동작**에서 손바닥과 손가락에 시간차를 두고 손목을 따라 소매가 움직이게 했습니다. 장갑은 차콜, 폴라, 엠버, 아이리스, 그로브 중에서 고르세요. H로 좌우를 바꿔 볼 수 있습니다. [대원 보기](https://rbals100317.github.io/breach-fps/#crew)에서 WASD로 이동 방향을 바꾸면 발과 상체의 움직임을 확인할 수 있습니다.
+- **환경**에 아카리의 심야 전철, 방파제의 이동식 크레인, 솔라라의 축제 깃발과 알파인의 역 시계를 추가했습니다. 플레이어가 밟은 눈에는 발자국이 찍히고 빗길에는 물결이 퍼집니다. 계단과 실내 통로에서도 발밑에 따라 소리가 달라집니다.
+
+| 코스 | 맵 투어 | 기록 도전 |
+| --- | --- | --- |
+| 오비트 | [극광 관측소](https://rbals100317.github.io/breach-fps/#tour-orbit) | [13개 게이트](https://rbals100317.github.io/breach-fps/#run-orbit) |
+| 알파인 | [케이블카 노선](https://rbals100317.github.io/breach-fps/#tour-alpine) | [11개 게이트](https://rbals100317.github.io/breach-fps/#run-alpine) |
+| 솔라라 | [구시가지 종탑](https://rbals100317.github.io/breach-fps/#tour-solara) | [10개 게이트](https://rbals100317.github.io/breach-fps/#run-solara) |
+| 아카리 | [야시장](https://rbals100317.github.io/breach-fps/#tour-akari) | [10개 게이트](https://rbals100317.github.io/breach-fps/#run-akari) |
+| 방파제 | [화물 부두](https://rbals100317.github.io/breach-fps/#tour-port) | [10개 게이트](https://rbals100317.github.io/breach-fps/#run-port) |
+
+### 제작에 참고한 자료
+
+- [Overwatch 1인칭 애니메이션 발표](https://gdcvault.com/play/1024319/Animation-Bootcamp-The-First-Person)와 [Black Ops 6 개발 노트](https://www.callofduty.com/uk/en/blog/2024/09/call-of-duty-black-ops-6-mp-road-to-launch)를 보고, 손의 실루엣과 동작의 시작과 끝이 시점에 따라 어떻게 달라지는지 검토했습니다.
+- [VALORANT 스플릿 제작기](https://playvalorant.com/en-gb/news/dev/the-creation-of-split/)와 [재질과 가독성에 관한 글](https://www.riotgames.com/en/news/valorant-shaders-and-gameplay-clarity)을 참고해 오비트의 동선을 먼저 검증하고 구역별 배색과 표지판을 설계했습니다.
+- [Mirror’s Edge Catalyst 개발 일지](https://www.ea.com/amp/news/dev-diary-social-play)의 기록 도전 방식을 참고해 BREACH의 다섯 전장에 각각 코스를 설계했습니다.
 
 ## 6.0 · 야간 반사와 빛 효과
 
@@ -217,7 +243,7 @@ CPU에게도 한 개씩 지급합니다. 폭파전과 거점전에서 같은 팀
 
 ## 전장
 
-네 맵 모두 기존 중앙 구역을 유지하고 외곽에 두 개의 실내 통로와 계단 두 곳, 개인전 출격 지점 여덟 곳을 추가했습니다. 맵 경계는 56 × 68에서 88 × 104로 넓어졌습니다.
+기존 네 맵은 중앙 구역을 유지하고 외곽에 두 개의 실내 통로와 계단 두 곳, 개인전 출격 지점 여덟 곳을 추가했습니다. 맵 경계는 56 × 68에서 88 × 104로 넓어졌습니다.
 
 | 맵 | 새 통로 | CPU 이동 가능 면적의 변화 | 개인전 출격 지점 |
 | --- | --- | --- | --- |
@@ -225,8 +251,9 @@ CPU에게도 한 개씩 지급합니다. 폭파전과 거점전에서 같은 팀
 | 아카리 | 극장 아케이드 · 북부 환승로 | 2,665 → 6,228 (2.34배) | 20곳 |
 | 솔라라 | 도예 회랑 · 오렌지 회랑 | 2,597 → 6,198 (2.39배) | 20곳 |
 | 방파제 | 세관 검사장 · 화물역 통로 | 2,791 → 6,507 (2.33배) | 19곳 |
+| 오비트 | 분광 통로 · 수신 통로 | 6,046 (신규) | 20곳 |
 
-면적은 벽과 장애물에서 CPU 이동 여유 폭을 제외한 NavMesh 바닥의 합계입니다. 같은 기준으로 3.0과 4.0을 비교했습니다.
+면적은 벽과 장애물에서 CPU 이동 여유 폭을 제외한 NavMesh 바닥의 합계입니다. 기존 맵은 같은 기준으로 3.0과 4.0을 비교했고 오비트는 6.1 기준입니다.
 
 | 알파인 | 아카리 |
 | --- | --- |
@@ -251,16 +278,19 @@ CPU에게도 한 개씩 지급합니다. 폭파전과 거점전에서 같은 팀
 | W A S D | 이동 | 마우스 | 시점 조절 |
 | 좌클릭 | 사격 또는 근접 공격 | 우클릭 | 조준 전환 |
 | Shift | 달리기 | Space | 점프 |
-| Ctrl 또는 C | 앉기 | E 길게 | 설치 또는 해체 |
+| 왼쪽 Ctrl 또는 C | 앉기, 달리던 중에는 슬라이드 | E 길게 | 설치 또는 해체 |
 | 1 또는 2 | 주무기 또는 보조무기 | R | 재장전 |
 | 3 / 4 / 5 | 수류탄 / 섬광탄 / 연막탄 선택 | 선택 후 좌클릭 / 우클릭 | 투척 / 취소 |
 | V | 직전 총기와 칼 전환 | 6 | 칼 꺼내기 |
 | F | 자세히 보기 | B | 구매 |
 | Tab | 점수판 | Esc | 일시정지 |
 | H | 주로 쓰는 손 전환 | F 두 번째 입력 | 자세히 보기 중단 |
+| T | 로비에서 맵 투어 | M | 코스 지도 표시 전환 |
+| G | 코스 최고 기록 경로 표시 전환 | R | 코스 재시작 |
 
 ## 그래픽
 
+- **자동**은 경기와 코스 달리기 중 60 FPS를 목표로 배경 해상도를 70%, 80%, 90%, 100% 중에서 고릅니다. 손과 HUD는 원래 표시 해상도를 유지합니다. 실제 프레임 속도는 기기와 장면에 따라 달라집니다.
 - **성능**은 렌더링 해상도를 낮추고 실시간 도로 반사, 화면 공간 음영, 그림자 맵을 끕니다.
 - **높음**은 정적 그림자와 화면 공간 음영, 아카리의 실시간 도로 반사를 사용합니다.
 - **최고**는 움직이는 캐릭터의 그림자와 고해상도 반사를 추가합니다.
@@ -290,7 +320,11 @@ npm start
 - `dist/effects.js`는 재사용 가능한 두 묶음의 입자로 불빛, 먼지, 불티, 섬광을 그립니다. 연막의 깊이와 명암은 `dist/environment.js`에서 처리합니다.
 - `dist/navigation.js`가 NavMesh와 A*, Funnel을 처리합니다. `dist/ai.js`는 봇의 판단과 이동을, `dist/observer.js`는 관찰 화면을 담당합니다.
 - `dist/environment.js`가 날씨, 재질, 광원과 후처리를 담당합니다. `dist/districts.js`와 `dist/props.js`는 통로와 지역별 소품을 만듭니다.
-- `dist/gloves.js`는 1인칭 오른손의 관절과 장갑 표면을 만듭니다.
+- `dist/gloves.js`와 `dist/palm.js`는 양손의 관절과 장갑을, `dist/textiles.js`는 장갑의 재질과 색을 관리합니다.
+- `dist/stride.js`는 경기, 연습장과 코스의 이동을 처리합니다. `dist/locomotion.js`는 대원의 걸음걸이를, `dist/footfalls.js`는 표면별 효과를 담당합니다.
+- `dist/orbit.js`와 `dist/landmarks.js`는 전장별 상징물을, `dist/tour.js`는 투어 카메라를 관리합니다.
+- `dist/trials.js`는 코스와 기록을 처리하고 `dist/track.js`는 경로와 게이트를 표시합니다. `dist/cartography.js`는 코스와 경기의 지도에 공통으로 쓰입니다.
+- `dist/visibility.js`가 카메라와 반사 화면에 보이는 구역을 선별합니다. `dist/resolution.js`는 자동 모드에서 배경 해상도를 조절합니다.
 - `dist/actors.js`가 캐릭터와 1인칭 모델을 생성합니다. `dist/blades.js`는 근접 무기의 형상과 재질을 만듭니다. `dist/armory.js`는 같은 모델을 무기고에 표시합니다.
 - `dist/motion.js`는 시간에 따른 1인칭 동작과 잔상을 계산합니다. 경기와 무기고 미리보기에서 사용합니다.
 - `dist/sound.js`는 발사음의 합성, 스테레오 잔향, 음량 제한과 음원 재사용을 담당합니다.
@@ -299,7 +333,9 @@ npm start
 
 ### CPU 경기 검증
 
-`npm run simulate`는 네 맵, 세 모드, 세 난이도를 조합하고 조합마다 다섯 개의 고정 난수 시드를 적용해 총 180경기를 진행합니다. 매초 60회 게임 상태를 갱신하고 진행 중인 경기에서 살아 있는 봇의 위치를 확인합니다.
+`npm run simulate`는 다섯 맵, 세 모드, 세 난이도를 조합하고 조합마다 다섯 개의 고정 난수 시드를 적용해 총 225경기를 진행합니다. 매초 60회 게임 상태를 갱신하고 진행 중인 경기에서 살아 있는 봇의 위치를 확인합니다.
+
+6.1에서 `node tests/season.mjs 10`으로 난수 시드를 조합마다 10개로 늘려 450경기를 진행했습니다. 모든 경기가 종료됐습니다. 위치 검사 47,226,320회에서 벽 침범과 겹침이 각각 0건이었습니다. 이동 정체 89건 중 87건은 1.25초 안에 풀렸습니다. 한 건은 경로를 다시 계산했고 한 건은 경기 단계가 바뀌었습니다.
 
 5.0에서는 180경기가 모두 끝났습니다. 데스매치 60경기 중 59경기가 20킬에 도달했고, 폭파전 60경기는 한 팀이 7승을 거뒀습니다. 거점전 60경기 중 51경기가 100점에 도달했습니다.
 

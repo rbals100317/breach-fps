@@ -102,6 +102,34 @@ for(const level of Object.values(LEVELS)){
   });
  }
 }
+// Replays of two corner cases seen during a season simulation. Freeze the
+// person occupying the portal and let the same steering code resolve it.
+for(const [map,start,peer,turn,end] of [
+ ['solara',[19.67,-1.97],[19.64,-2.69],[19.62,-2.38],[19.82,-11.04]],
+ ['alpine',[-13.71,-10.28],[-14.74,-10.17],[-16.62,-10.88],[-21.42,-14.64]]
+]){
+ for(const difficulty of ['easy','normal','hard'])test(map+' '+difficulty+' | walk around an occupied corner and rejoin the path',()=>{
+  const m=new Match({mode:'dm',map,difficulty,rng:seeded(1703)}),c=m.bots;
+  const [waiting,bot]=m.actors;
+  m.actors.forEach(a=>a.alive=a===waiting||a===bot);
+  Object.assign(bot,point(...start),{target:null,engaged:false});
+  Object.assign(waiting,point(...peer));
+  bot.path=[point(...turn),point(...end)];bot.goal=point(...end);c.think=()=>{};
+  for(let i=0;i<290;i++){
+   const prior=point(bot.x,bot.z);
+   m.time+=1/60;c.frame(1/60);
+   assert.ok(!pointBlocked(bot.x,bot.z,.35,m.level));
+   assert.ok(dist(bot,prior)<=(m.cfg.speed+2.25)/60+.001);
+   assert.ok(dist(waiting,bot)>.709);
+  }
+  // Faster runners already have enough momentum to clear the first
+  // corner in Alpine. Require the arc in both original failing cases.
+  if(map==='solara'||difficulty==='easy')assert.equal(c.stats.passes,1);
+  assert.equal(c.stats.stalls,0);
+  assert.ok(dist(bot,bot.goal)<.35);
+  assert.deepEqual(point(waiting.x,waiting.z),point(...peer));
+ });
+}
 test('stuck detection replans after a forced stop, without teleporting',()=>{
  const m=new Match({mode:'dm',map:'alpine',rng:seeded(86)});
  const bot=m.actors[1],c=m.bots;

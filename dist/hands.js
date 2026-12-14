@@ -44,7 +44,7 @@ export function handDynamics(){
 
 // A repeatable run, change of direction, leap and brake. Bake a lightweight
 // pose cache for scrubbing the same live springs backwards in the gallery.
-export const walkDuration=4.6;
+export const walkDuration=5.6;
 let walkCache;
 export function previewStride(seconds){
  const hz=120;
@@ -55,15 +55,17 @@ export function previewStride(seconds){
   const ramp=q=>Math.min(1,Math.max(0,q));
   for(let j=0;j<=Math.round(walkDuration*hz);j++){
    const t=j/hz;
-   const run=ramp((t-.57)*4)*ramp((3.04-t)*5);
+   const slip=ramp((t-3.89)*6)*ramp((4.73-t)*5);
+   const secondRun=ramp((t-3.35)*3.8)*ramp((4.13-t)*5);
+   const run=ramp((t-.57)*4)*ramp((3.04-t)*5)+secondRun;
    const air=t>=1.44&&t<2.16;
-   const bob=ramp((t-.12)*4)*ramp((3.7-t)*4)*(1-ramp((t-1.44)*6)*ramp((2.32-t)*6));
+   const bob=ramp((t-.12)*4)*ramp((4.19-t)*4)*(1-ramp((t-1.44)*6)*ramp((2.32-t)*6));
    const side=ramp((t-2.18)*5)*ramp((3.11-t)*6)-ramp((t-3)*6)*ramp((3.57-t)*5);
-   const front=ramp((t-.15)*4)*ramp((3.34-t)*4),up=6.1-17*(t-1.44);
+   const front=ramp((t-.15)*4)*ramp((3.34-t)*4)+ramp((t-3.24)*4)*ramp((4.66-t)*1.4),up=6.1-17*(t-1.44);
    const x=Math.sin(t*5)*.33*run-.83*side,y=air?-.35:Math.sin(t*8)*.17*bob;
-   const hand=driver.advance(1/hz,{front,side,x,y,air,up});
-   step+=(3.46+bob*(4.54+run*1.78))/hz;
-   walkCache.push({step,run,bob,hand:{...hand},jump:hand.height,swayX:0,swayY:0});
+   const hand=driver.advance(1/hz,{front,side,x,y,air,up,low:slip});
+   step+=bob*(8+run*1.78)/hz;
+   walkCache.push({step,run,bob,slide:slip,hand:{...hand},jump:hand.height,swayX:0,swayY:0});
   }
  }
  return walkCache[Math.max(0,Math.min(walkCache.length-1,Math.round(seconds*hz)))];

@@ -104,7 +104,10 @@ for(const level of Object.values(LEVELS)){
  test(level.id+' | new perimeter is playable, connected and represented in both modes',()=>{
   const nav=new NavGrid(level);
   const area=nav.nodes.reduce((sum,n)=>sum+(n.x1-n.x0)*(n.z1-n.z0),0);
-  assert.ok(area/originalArea[level.id]>2.3);
+  if(level.id==='orbit'){
+   // Built on the full playing field, with no previous smaller version.
+   assert.ok(area/(4*BOUNDS.x*BOUNDS.z)>.58);
+  }else assert.ok(area/originalArea[level.id]>2.3);
   assert.ok(level.galleries.length>=4);
   assert.equal(level.spawns.filter(p=>Math.abs(p.x)>28||Math.abs(p.z)>34).length,8);
   for(const s of level.spawns){

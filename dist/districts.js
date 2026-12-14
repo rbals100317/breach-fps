@@ -1,4 +1,5 @@
-// District-specific architectural kits. All static pieces go through the shared
+import {landmarks} from './landmarks.js';
+ // District-specific architectural kits. All static pieces go through the shared
 // instance batches. Covered routes use exactly the openings and heights in maps.js.
 export function districts({T,root,level,geo,styles,put,block,beam,badge,glow,faces,random,pick,cable,plant,texture}){
  const alpine=level.id==='alpine',port=level.id==='port',market=level.id==='akari',coast=level.id==='solara';
@@ -386,7 +387,7 @@ export function districts({T,root,level,geo,styles,put,block,beam,badge,glow,fac
    }
   }
   const y=x=>x<-51?17.21+(-51-x)*19.79/54:x>51?17.21+(x-51)*18.79/54:
-   17.21-3.28*(1-(x/51)**2);
+   17.21-1.08*(1-(x/51)**2);
   // Each cabin is two shared instance batches, for the outer frame and glass.
   const carKit=()=>{
    const g=new T.Group(),parts={metal:[],glass:[]},obj=new T.Object3D();
@@ -574,6 +575,7 @@ export function districts({T,root,level,geo,styles,put,block,beam,badge,glow,fac
  level.solids.filter(b=>b.type==='spire').forEach(spire);
 
  level.galleries.forEach(gallery);
+ anim.push(landmarks({T,root,level,geo,styles,block,put,beam,badge,glow,cable}));
  return elapsed=>{for(const f of anim)f(elapsed);};
 }
 

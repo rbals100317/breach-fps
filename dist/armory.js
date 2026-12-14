@@ -1,3 +1,4 @@
+import {gloveStyles} from './textiles.js';
 import {STEPS,COURT_STEPS,MATCH_STEPS,skinSigil} from './awakening.js';
 import {PRINTS} from './skins.js';
 import {castStudio} from './crew.js';
@@ -114,6 +115,25 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
  };
  const monitor=new T.PerspectiveCamera(54,1,.015,5);
  const mock={time:0,player:{alive:true,melee:true,blade:null,swungAt:-5}};
+ const wardrobe=$('gloveRack');
+ function refreshGloves(){
+  $('gloveName').textContent=kit.textiles.name;
+  for(const button of wardrobe.querySelectorAll('button')){
+   button.setAttribute('aria-pressed',String(button.dataset.glove===kit.textiles.style));
+  }
+ }
+ const swatch=c=>'#'+c.toString(16).padStart(6,'0');
+ for(const style of gloveStyles){
+  const b=document.createElement('button');
+  b.dataset.glove=style.id;b.title=style.name+' 장갑 적용';b.setAttribute('aria-label',b.title);
+  for(const key of ['carbon','panel','ink'])b.style.setProperty('--'+key,swatch(style[key]));
+  b.onclick=e=>{kit.textiles.choose(style.id);refreshGloves();if(e.detail)b.blur();};
+  wardrobe.appendChild(b);
+ }
+ refreshGloves();
+ $('tryGloves').onclick=()=>{
+  play('inspect');seek(preview.duration*(BLADES[selected]?.28:.418));pause(true);
+ };
  function enlarge(on){
   ui.classList.toggle('expanded',on);
   $('clipNav').hidden=!on||keys.length<2;
@@ -127,6 +147,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   brass.clear();
   if(preview.model){preview.model.pulse(-1);take.remove(preview.model.g);}
   closeRig?.reset();preview=null;pivot.visible=true;
+  wardrobe.hidden=true;$('tryGloves').hidden=!WEAPONS[selected]&&!BLADES[selected];
   for(const id of ['armDraw','armInspect','armAction','armWalk','armFire'])$(id).setAttribute('aria-pressed','false');
   $('armFx').textContent='효과 미리보기';
   ui.classList.remove('effect-view');
@@ -161,6 +182,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
    {time,...pulsePreview(time,true)}:{time,refill:time/duration}));
   pivot.visible=false;
   ui.classList.toggle('effect-view',!!item);
+  wardrobe.hidden=!!item;$('tryGloves').hidden=true;
   if(item)$('armFx').textContent='다시 재생';
   else $(action==='fire'?'armFire':action==='walk'?'armWalk':action==='inspect'?'armInspect':action==='draw'?'armDraw':'armAction').setAttribute('aria-pressed','true');
   $('armReset').textContent='3D 모델';
@@ -189,7 +211,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   $('armSeek').value=Math.round(1000*ratio);
   if(ui.classList.contains('expanded')){
    const beat=p.elapsed;
-   const caption=p.action==='walk'?(beat<.57?'걷기':beat<1.44?'달리기':beat<2.16?'점프':beat<2.38?'착지':beat<3.43?'방향 전환':'멈추기'):
+   const caption=p.action==='walk'?(beat<.57?'걷기':beat<1.44?'달리기':beat<2.16?'점프':beat<2.38?'착지':beat<3.43?'방향 전환':beat<3.96?'달리기':beat<4.69?'슬라이드':'멈추기'):
     ({fire:'사격',inspect:'자세히 보기',draw:'꺼내기',swing:'공격',reload:'재장전',effect:'효과'})[p.action];
    const text=$('armTitle').textContent+'  /  '+caption;
    if($('armBeat').textContent!==text)$('armBeat').textContent=text;
@@ -366,6 +388,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   $('armItems').setAttribute('aria-pressed',String(!!item));
   $('armBlades').setAttribute('aria-pressed',String(!!knife));
   $('armClips').hidden=character||!!item;
+  $('tryGloves').hidden=character||!!item||!!preview;
   listen.hidden=$('armFire').hidden=!WEAPONS[key];
   $('armFx').hidden=!item;
   $('armAction').textContent=knife?'공격':'재장전';
@@ -459,7 +482,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   save();pick(selected);
  };
  node.onpointerdown=e=>{
-  if(e.button!==0||preview||e.target.closest('#stagePanel'))return;
+  if(e.button!==0||preview||e.target.closest('#stagePanel, #gloveRack, #tryGloves'))return;
   node.setPointerCapture(e.pointerId);drag=e.pointerId;lastPos=[e.clientX,e.clientY];rotateIdle=false;
  };
  node.onpointermove=e=>{
@@ -473,7 +496,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
  node.ondblclick=e=>{if(!e.target.closest('button'))reset();};
  function keyboard(e){
   if(e.code==='Escape'){if(ui.classList.contains('expanded'))enlarge(false);else close();return;}
-  if(e.code==='Space'&&(e.target===listen||$('skinRack').contains(e.target)||$('stagePanel').contains(e.target)))return;
+  if(e.code==='Space'&&(e.target===listen||wardrobe.contains(e.target)||e.target===$('tryGloves')||$('skinRack').contains(e.target)||$('stagePanel').contains(e.target)))return;
   if(keys===crew.keys)crew.keyboard(e);
   if(preview&&!e.repeat&&e.code==='KeyZ')$('armExpand').click();
   if(preview&&(e.code==='Period'||e.code==='Comma')){

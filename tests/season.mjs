@@ -6,7 +6,7 @@ import {DIFFICULTIES,Match,pointBlocked} from '../dist/core.js';
 function rngFor(seed){return ()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);}
 const count=Number(process.argv[2]||5);
 assert.ok(Number.isSafeInteger(count)&&count>0&&count<=200);
-let matches=0,clips=0,stalls=0,overlaps=0,observations=0,totalRecovered=0,maxRecovery=0;
+let matches=0,clips=0,stalls=0,passes=0,overlaps=0,observations=0,totalRecovered=0,maxRecovery=0;
 const incomplete=[],table=[],throws={frag:0,flash:0,smoke:0};
 for(const level of Object.values(LEVELS)){
  for(const mode of ['dm','tactical','relay']){
@@ -65,7 +65,7 @@ for(const level of Object.values(LEVELS)){
     if(visited.has(level.galleries[1]))second++;
     if(visited.has(level.galleries[2]))west++;
     if(visited.has(level.galleries[3]))east++;
-    stalls+=m.bots.stats.stalls;
+    passes+=m.bots.stats.passes;stalls+=m.bots.stats.stalls;
     maxRecovery=Math.max(maxRecovery,m.bots.stats.maxRecovery);totalRecovered+=m.bots.stats.recovered;
     reroutes+=m.bots.stats.reroutes;recoveries+=m.bots.stats.recovered;
     elapsed+=m.time;done++;
@@ -76,7 +76,7 @@ for(const level of Object.values(LEVELS)){
  }
 }
 if(incomplete.length)console.log(JSON.stringify({incomplete}));
-console.log(JSON.stringify({matches,observations,clips,stalls,totalRecovered,maxRecovery,overlaps,throws}));
+console.log(JSON.stringify({matches,observations,clips,passes,stalls,totalRecovered,maxRecovery,overlaps,throws}));
 assert.equal(clips,0);
 
 assert.equal(overlaps,0);

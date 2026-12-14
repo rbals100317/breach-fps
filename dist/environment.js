@@ -1,9 +1,11 @@
+import {createSceneryCuller,createCrowdCuller} from './visibility.js';
 import {furnish} from './props.js';
 import {districts} from './districts.js';
+import {buildOrbit,orbitSky,paintOrbitDeck,paintOrbitSign} from './orbit.js';
 // Static scenery, procedurally weathered surfaces and local lighting.
 // The map data is the only source of collision shapes.
 export function createEnvironment(T,scene,level,renderer){
- const alpine=level.id==='alpine',night=level.id==='akari', old=level.id==='solara', port=level.id==='port';
+ const alpine=level.id==='alpine',night=level.id==='akari', old=level.id==='solara', port=level.id==='port',orbital=level.id==='orbit';
  const root=new T.Group(),solidsMeshes=[],textures=new Set();
  scene.add(root);
  let seed=night?71:old?214:986;
@@ -44,24 +46,25 @@ export function createEnvironment(T,scene,level,renderer){
   const map=texture(ctx,false);map.wrapS=map.wrapT=T.RepeatWrapping;return map;
  }
  const grain=surface();
- const skyColor=alpine?0xdbe8fa:night?0x677895:old?0xffdfb1:0xe5eff5;
- scene.background=col(skyColor);scene.fog=new T.FogExp2(skyColor,alpine?.0064:night?.016:old?.0105:.009);
- const ambient=new T.HemisphereLight(night?0xc0d6ff:0xe1efff,night?0x957775:old?0xe8b389:0xb6b2a5,alpine?1.89:night?1.42:1.91);
- const sun=new T.DirectionalLight(alpine?0xffe4c7:night?0xcce0ff:old?0xffe1ad:0xfff3da,alpine?2.09:night?1.24:old?3.33:3.1);
- sun.position.set(...(alpine?[-28,37,23]:old?[38,37,18]:night?[-23,63,22]:[-29,56,33])).multiplyScalar(1.62);
+ const skyColor=orbital?0xb2acd0:alpine?0xdbe8fa:night?0x677895:old?0xffdfb1:0xe5eff5;
+ scene.background=col(skyColor);scene.fog=new T.FogExp2(skyColor,orbital?.011:alpine?.0064:night?.016:old?.0105:.009);
+ const ambient=new T.HemisphereLight(orbital?0xb6dfff:night?0xc0d6ff:0xe1efff,orbital?0xa59cbd:night?0x957775:old?0xe8b389:0xb6b2a5,alpine?1.89:night?1.42:1.91);
+ const sun=new T.DirectionalLight(orbital?0xffc595:alpine?0xffe4c7:night?0xcce0ff:old?0xffe1ad:0xfff3da,orbital?2.5:alpine?2.09:night?1.24:old?3.33:3.1);
+ sun.position.set(...(orbital?[-46,34,-28]:alpine?[-28,37,23]:old?[38,37,18]:night?[-23,63,22]:[-29,56,33])).multiplyScalar(1.62);
  sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-70,right:70,bottom:-70,top:70,near:1,far:238});
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00018;sun.shadow.normalBias=.021;sun.shadow.radius=2;
  root.add(ambient,sun,sun.target);
  const time={value:0};
  const sky=new T.Mesh(new T.SphereGeometry(186,48,24),new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,
-  uniforms:{time,noiseMap:{value:grain},sunDir:{value:sun.position.clone().normalize()},topColor:{value:col(alpine?0x246598:night?0x101c3b:old?0x4887ad:0x1466a4)},horizon:{value:col(night?0x68758f:old?0xffdfb5:0xd1e9ee)}},
+  uniforms:{time,noiseMap:{value:grain},sunDir:{value:sun.position.clone().normalize()},topColor:{value:col(orbital?0x0b143a:alpine?0x246598:night?0x101c3b:old?0x4887ad:0x1466a4)},horizon:{value:col(orbital?0xf6ab9b:night?0x68758f:old?0xffdfb5:0xd1e9ee)}},
   vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:`
    varying vec3 d;uniform float time;uniform sampler2D noiseMap;uniform vec3 sunDir,topColor,horizon;
    void main(){
     vec3 v=normalize(d);float h=max(v.y,0.);float l=max(dot(v,sunDir),0.);
     vec3 sky=mix(horizon,topColor,pow(smoothstep(-.03,.82,h),.4));
+    `+(orbital?orbitSky:`
     vec2 wind=vec2(.00215,-.00062)*time;
     vec2 uv=v.xz/(h+.045)*vec2(.24,.39)+wind;
     float f=texture2D(noiseMap,uv*.11).r*.54+texture2D(noiseMap,uv*.39+wind*.17).r*.30+texture2D(noiseMap,uv*.95).r*.16;
@@ -70,11 +73,13 @@ export function createEnvironment(T,scene,level,renderer){
     sky=mix(sky,horizon*(1.30-.21*cloud),cloud*.84);
     sky+=horizon*rim*(.065+.19*pow(l,7.));
     sky+=horizon*(pow(l,10.)*.28+pow(l,90.)*.57+pow(l,1600.));
+    `)+`
     gl_FragColor=vec4(sky,1.);
     #include <colorspace_fragment>
    }`
  }));
- sky.renderOrder=-1;root.add(sky);
+ // Draw the opaque sky last so roofs and buildings reject hidden sky fragments.
+ sky.renderOrder=1000;root.add(sky);
  // Material detail uses world-space coordinates to keep one texel scale across walls of any size.
  const wet=new T.WebGLRenderTarget(1,1),mirror=new T.PerspectiveCamera(),resolution=new T.Vector2();
  const reflectOn={value:0},wetMatrix={value:new T.Matrix4()};
@@ -124,7 +129,7 @@ export function createEnvironment(T,scene,level,renderer){
     vec3 bounce=reflect(skyDir,wallDir);
     float grazing=pow(1.-abs(dot(skyDir,wallDir)),3.);
     float band=smoothstep(-.24,.34,bounce.y);
-    vec3 skyTint=${night?'vec3(.07,.156,.27)':old?'vec3(.56,.485,.39)':'vec3(.398,.548,.715)'};
+    vec3 skyTint=${orbital?'vec3(.21,.32,.58)':night?'vec3(.07,.156,.27)':old?'vec3(.56,.485,.39)':'vec3(.398,.548,.715)'};
     `+((type==='glass'||type==='window')?`
      vec2 p=vec2(atan(bounce.x,bounce.z)*1.54,bounce.y);
      float strip=floor(p.x*2.);
@@ -191,8 +196,17 @@ export function createEnvironment(T,scene,level,renderer){
  geo.bevel=bevel;
  for(const t of ['wood','timber','paint','glass','window'])styles[t]=weather(t==='window'?new T.MeshBasicMaterial():new T.MeshLambertMaterial(),t);
 
+ // Repeated hand-sized ornaments use separate meshes from rooftop domes.
+ // A market lantern used to cost 1,680 triangles even in the reflection.
+ geo.lamp=new T.SphereGeometry(.5,14,9);
+ geo.leaf=new T.IcosahedronGeometry(.5,0);
+ geo.tile=new T.CylinderGeometry(.5,.5,1,8);
  const groups=new Map(),obj=new T.Object3D();
  function put(shape,x,y,z,w,h,d,color,type='metal',rotation=0){
+  if(shape==='dome'&&w<.6)shape='lamp';
+  else if(shape==='bush'&&type==='fine'&&w<.79)shape='leaf';
+  else if(shape==='orb'&&type==='fine'&&w<.2)shape='leaf';
+  else if(shape==='rod'&&type==='fine'&&old&&w<.2)shape='tile';
   const id=shape+'-'+type;if(!groups.has(id))groups.set(id,{shape,type,items:[]});
   obj.position.set(x,y,z);obj.scale.set(w,h,d);
   if(typeof rotation==='number')obj.rotation.set(0,rotation,0);
@@ -229,7 +243,8 @@ export function createEnvironment(T,scene,level,renderer){
    const c=atlas;c.save();c.translate(X,Y);c.beginPath();c.rect(0,0,256,128);c.clip();
    c.fillStyle=bg;c.fillRect(0,0,256,128);
    c.fillStyle=c.strokeStyle=fg;c.textAlign='center';c.textBaseline='middle';
-   if(kind==='stack'){
+   if(kind==='orbit')paintOrbitSign(c,str,bg,fg);
+   else if(kind==='stack'){
     c.lineWidth=4;c.strokeRect(8,4,240,120);
     c.font='900 30px sans-serif';c.scale(6.5,1);
     [...str].forEach((v,i)=>c.fillText(v,19.7,9+110*(i+.5)/str.length,32));
@@ -318,12 +333,14 @@ export function createEnvironment(T,scene,level,renderer){
  }
  const halos=[];
  function glow(x,y,z,r,color,alpha=.55){halos.push([x,y,z,r,color,alpha]);}
+ const culling=createSceneryCuller(T),crowdCuller=createCrowdCuller(level);
  function flush(){
   for(const {shape,type,items} of groups.values()){
    const mesh=new T.InstancedMesh(geo[shape],styles[type],items.length);
    items.forEach(([m,c],i)=>{mesh.setMatrixAt(i,m);mesh.setColorAt(i,c);});
    mesh.castShadow=!['unlit','far'].includes(type);
    mesh.receiveShadow=type!=='unlit';mesh.computeBoundingSphere();root.add(mesh);
+   mesh.matrixAutoUpdate=false;culling.register(mesh);
   }
   groups.clear();
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));g.setIndex(indices);
@@ -346,7 +363,8 @@ export function createEnvironment(T,scene,level,renderer){
   c.scale(s,s);c.translate(54,54);
   function rect(x,z,w,d,color){c.fillStyle=color;c.fillRect(x-w/2,z-d/2,w,d);}
   rect(0,0,108,108,old?'#c2b095':night?'#414957':'#93918a');
-  if(old){
+  if(orbital)paintOrbitDeck(c,rect,level);
+  else if(old){
    for(let j=-54;j<54;j+=1.25){
     rect(0,j,108,.04,'#6459413b');
     for(let k=-45;k<45;k+=1.25)if(random()>.4)rect(k,j,1.25,1.25,'#563c2010');
@@ -383,7 +401,7 @@ export function createEnvironment(T,scene,level,renderer){
    for(let k=0;k<16;k++){x+=cos(theta+random()*2-1)*random()*.14;z+=sin(theta+random()*2-1)*.13;c.lineTo(x,z);}
    c.lineWidth=.016+random()*.016;c.strokeStyle='#30241847';c.stroke();
   }
-  if(!old)for(let k=0;k<62;k++){
+  if(!old&&!orbital)for(let k=0;k<62;k++){
    const x=random()*84-42,z=random()*100-50;
    c.save();c.translate(x,z);c.rotate(random()*.7-.35);
    for(let i=-1;i<=1;i+=2)for(let j=0;j<4;j++)rect(i*.85+j*.04,0,.032,random()*4+7,'#15171f32');
@@ -432,7 +450,7 @@ export function createEnvironment(T,scene,level,renderer){
    for(let j=0;j<16;j++){const r=pow(j/16,2)*1.35;
     rect(x,z,w+2*r,d+2*r,'#20160f16');
    }
-   if(!alpine&&b.type==='building')for(let i=0;i<115;i++){
+   if(!alpine&&!orbital&&b.type==='building')for(let i=0;i<115;i++){
     const a=random()*pi*2;
     const px=x+Math.sign(cos(a))*Math.min(1,Math.abs(cos(a))*1.47)*(w/2+random()*.95);
     const pz=z+Math.sign(sin(a))*Math.min(1,Math.abs(sin(a))*1.47)*(d/2+random()*.95);
@@ -446,7 +464,8 @@ export function createEnvironment(T,scene,level,renderer){
    c.font='900 3.8px Arial';c.textAlign='center';c.fillText(name,0,1.31);c.restore();
   }
   const mat=weather(new T.MeshLambertMaterial({map:texture(c)}),'ground');
-  const m=new T.Mesh(new T.PlaneGeometry(108,108,18,18),mat);m.rotation.x=-pi/2;m.receiveShadow=true;
+  if(orbital){mat.map.repeat.set(88/108,104/108);mat.map.offset.set(10/108,2/108);}
+  const m=new T.Mesh(new T.PlaneGeometry(orbital?88:108,orbital?104:108,18,18),mat);m.rotation.x=-pi/2;m.receiveShadow=true;
   root.add(m);m.updateMatrixWorld();solidsMeshes.push(m);return m;
  }
  const floor=terrain();
@@ -1111,12 +1130,12 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
    }
   }
  }
- if(!alpine)surround();
+ if(!alpine&&!orbital)surround();
  let number=0;
  for(const b of level.solids){
   const {x,z,w,d,h,type}=b;
   const m=new T.Mesh(geo.box,styles.metal);m.position.set(x,h/2,z);m.scale.set(w,h,d);m.updateMatrixWorld();solidsMeshes.push(m);
-  if(['van','market','vend','snowcat','spire'].includes(type)||alpine||type==='wing'||type==='wall'||type==='bowl')continue;
+  if(orbital||['van','market','vend','snowcat','spire'].includes(type)||alpine||type==='wing'||type==='wall'||type==='bowl')continue;
   if(type==='building'||type==='kiosk'){(old?house:night?shopfront:warehouse)(b,number++);}
   else if(type==='well')fountain(b);
   else if(type==='container')container(b);
@@ -1131,10 +1150,10 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   m.position.set(b.x,(b.h+b.bottom)*.5,b.z);m.scale.set(b.w,b.h-b.bottom,b.d);
   m.updateMatrixWorld();solidsMeshes.push(m);
  }
- furnish({level,block,put,faces,beam,glow,badge});
- const tickDistrict=districts({T,root,level,geo,styles,put,block,beam,badge,glow,faces,random,pick,cable,plant,texture});
+ if(!orbital)furnish({level,block,put,faces,beam,glow,badge});
+ const tickDistrict=(orbital?buildOrbit:districts)({T,root,level,geo,styles,put,block,beam,badge,glow,faces,random,pick,cable,plant,texture});
  // Map-specific wayfinding stencils, mounted on real façades.
- for(let i=0;i<level.sites.length;i++){
+ if(!orbital)for(let i=0;i<level.sites.length;i++){
   const {x,z,name}=level.sites[i],a=x<0?pi/2:-pi/2;
   const ink=i?'#174c5c':'#b6351c';
   const flight=level.stairs.find(t=>t.dir===Math.sign(x)&&z>t.minZ&&z<t.maxZ);
@@ -1153,8 +1172,8 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
  for(const t of level.stairs){
   for(const [i,b] of t.steps.entries()){
    const {x,z,w,h,d}=b;
-   block(x,h/2,z,w,h,d,old?0xbfa685:night?0x777b82:0x96999a,'step');
-   const edge=old?0xe5c799:i%2?0xceab5b:0xe0d299;
+   block(x,h/2,z,w,h,d,orbital?0x72809c:old?0xbfa685:night?0x777b82:0x96999a,'step');
+   const edge=orbital?(i%3?0xb2bdcb:0x8ee3e4):old?0xe5c799:i%2?0xceab5b:0xe0d299;
    block(x-t.dir*(w/2-.036),h+.006,z,.078,.013,d,edge);
    for(const r of [-1,1])block(x,h+.006,z+r*(d/2-.036),w,.014,.078,edge);
    const m=new T.Mesh(geo.box,styles.metal);m.position.set(x,h/2,z);m.scale.set(w,h,d);m.updateMatrixWorld();solidsMeshes.push(m);
@@ -1162,6 +1181,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   const last=t.steps.at(-1),c=last.z,H=last.h;
   for(const offset of [-1,1]){
    const z=c+offset*last.d*.32,k=43.72*t.dir;
+   if(orbital)continue;
    if(!night){
     block(t.dir*44.42,2.4,z,1,4.8,.41,old?stone:iron,'stone');
     block(t.dir*44.42,4.85,z,1.21,.21,.67,old?0xa75d37:0x444e51);
@@ -1177,11 +1197,11 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   }
  }
 
- if(!alpine)decor();
+ if(!alpine&&!orbital)decor();
  flush();
  // Moving details share one geometry per effect.
  let flyby=null,droplets=null;
- if(!night&&!alpine){
+ if(!night&&!alpine&&!orbital){
   const positions=new Float32Array(10*2*3*3);
   const g=new T.BufferGeometry();
   flyby=new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage);g.setAttribute('position',flyby);
@@ -1376,8 +1396,11 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   }
 
   vec3 positionAt(vec2 uv){
-   vec4 p=projInv*vec4(vec3(uv,texture2D(depth,uv).r)*2.-1.,1.);
-   return p.xyz/p.w;
+   // Perspective views only. Skip zero terms of the inverse projection on
+   // every depth tap, retaining the camera's off-centre frustum offset.
+   vec2 ray=(uv*2.-1.)*vec2(projInv[0].x,projInv[1].y)+projInv[3].xy;
+   float inverseW=projInv[2].w*(texture2D(depth,uv).r*2.-1.)+projInv[3].w;
+   return vec3(ray,projInv[3].z)/inverseW;
   }
   vec3 closest(vec3 a,vec3 b){return dot(a,a)<dot(b,b)?a:b;}
   void main(){
@@ -1446,7 +1469,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
  }
 
  let quality='high',configured=false,lastShadow=-Infinity;
- const mirrorFrame=reflectionSchedule(T);
+ const mirrorFrame=reflectionSchedule(T),minSize=new T.Vector2(1,1);
  function configure(q){
   mirrorFrame.reset();lastShadow=-Infinity;
   if(configured&&q===quality)return;
@@ -1463,13 +1486,15 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   for(const m of Object.values(styles))m.needsUpdate=true;
   floor.material.needsUpdate=true;
  }
- function render(camera,elapsed,clouds=[]){
+ function render(camera,elapsed,clouds=[],renderScale=1,models=null){
   sky.position.copy(camera.position);time.value=elapsed;
   animateDetails(elapsed);tickDistrict(elapsed);
   if(quality==='ultra'&&(elapsed<lastShadow||elapsed-lastShadow>=1/30-1e-6)){
    renderer.shadowMap.needsUpdate=true;lastShadow=elapsed;
   }
   renderer.getDrawingBufferSize(resolution);
+  if(renderScale<1)resolution.multiplyScalar(renderScale).floor().max(minSize);
+  let reflect=false;
   if(reflectOn.value){
    const scale=quality==='ultra'?.71:.42;
    const width=Math.max(1,Math.floor(resolution.x*scale)),height=Math.max(1,Math.floor(resolution.y*scale));
@@ -1477,15 +1502,26 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
     wet.setSize(width,height);
     mirror.copy(camera);mirror.position.y*=-1;
     mirror.rotation.set(-camera.rotation.x,camera.rotation.y,-camera.rotation.z,'YXZ');
-    floor.visible=false;rainfall.visible=false;
-    renderer.setRenderTarget(wet);renderer.clear();renderer.render(scene,mirror);
-    wetMatrix.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
-    renderer.setRenderTarget(null);floor.visible=true;rainfall.visible=true;
+    reflect=true;
    }
   }
+  culling.update(camera,reflect?mirror:null,renderer.shadowMap.enabled&&renderer.shadowMap.needsUpdate);
+  if(reflect){
+   floor.visible=false;rainfall.visible=false;
+   renderer.setRenderTarget(wet);renderer.clear();renderer.render(scene,mirror);
+   wetMatrix.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
+   renderer.setRenderTarget(null);floor.visible=true;rainfall.visible=true;
+  }
   const count=visibleClouds(camera,clouds);
-  if(quality==='low'&&!count){renderer.clear();renderer.render(scene,camera);}
-  else shaded(camera);
+  // Mirrors see the entire cast above. Leave a pending shadow pass intact.
+  const filter=models&&!(renderer.shadowMap.enabled&&renderer.shadowMap.needsUpdate);
+  if(filter)crowdCuller.mask(camera.position,models);
+  try{
+   if(quality==='low'&&!count){renderer.clear();renderer.render(scene,camera);}
+   else shaded(camera);
+  }finally{
+   if(filter)crowdCuller.restore();
+  }
  }
  function dispose(){
   scene.remove(root);quad.geometry.dispose();post.dispose();shadeTarget.dispose();wet.dispose();sun.shadow.dispose();

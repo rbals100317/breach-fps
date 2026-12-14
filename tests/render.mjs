@@ -14,7 +14,7 @@ import {once} from 'node:events';
 import assert from 'node:assert/strict';
 const host=spawn(process.execPath,['server.mjs']);
 await once(host.stdout,'data');
-// Replays can be recorded independently from the four-map gameplay pass.
+// Replays can be recorded independently from the five-map gameplay pass.
 const renderSet=process.argv[2]||'studio';
 const galleryOnly=renderSet==='studio',recordClips=renderSet!=='smoke';
 const errors=[];
@@ -97,12 +97,12 @@ try{
   fs.writeFileSync('frames/blast/'+String(i).padStart(4,'0')+'.jpg',Buffer.from(picture[3],'base64'));
  }
  await page.evaluate(()=>window.previewSize(960,540));
- if(!galleryOnly)for(const id of ['alpine','solara','akari','port']){
+ if(!galleryOnly)for(const id of ['alpine','solara','akari','port','orbit']){
   for(const [label,view] of [...(id==='solara'?[['orchard',[26,1.64,-44,23,1.64,-20,75]]]:[]),...(id==='port'?[['smoke-test',[6,1.6,24,4,1.11,12,76,1]],['smoke-inside',[4,1.6,14,4,1.11,12,76,1]]]:[]),['vista',null],['start',[-4.4,1.64,46,-4.4,1.64,0,75]],['street',id==='alpine'?[2.62,1.66,5.12,-2.5,2,-19,72]:[3.8,1.64,12,-4,1.64,-12,75]],
-     ['gallery',id==='alpine'?[-1.75,1.66,.89,3,1.8,-9,75]:id==='port'?[-5,1.63,-4.65,-17,2,-5.9,72]:id==='solara'?[-4.25,1.64,-1.63,-13.6,1.84,-.22,71]:[-3,1.65,3.76,-14,1.87,2.6,72]],
-     ['landmark',id==='alpine'?[-8.42,1.62,7.91,-13,1.223,4.2,62]:id==='port'?[14.9,1.54,28.3,10,1.21,24,60]:id==='akari'?[-.62,1.59,-3.12,2.8,1.23,-7.13,62]:[-.5,1.69,24.5,3,1.14,20,68]],
-     ['outer',id==='alpine'?[-19,1.71,-35,-10,3.5,-43,76]:id==='akari'?[40,1.72,5,30,4,-3,74]:id==='port'?[40,1.62,1,32,3.6,10,75]:[-22,1.7,46,-33,4,39,70]],
-     ['stairs',id==='alpine'?[41,2.95,-3,29,2.2,-12,72]:id==='akari'?[41,2.7,-6,32,2,11,70]:id==='port'?[-41,2.9,-10,-26,1.4,-7,69]:[-42,2.45,9,-32,1.52,22,68]]]){
+     ['gallery',id==='orbit'?[-3.7,1.6,3,-22,1.95,3,73]:id==='alpine'?[-1.75,1.66,.89,3,1.8,-9,75]:id==='port'?[-5,1.63,-4.65,-17,2,-5.9,72]:id==='solara'?[-4.25,1.64,-1.63,-13.6,1.84,-.22,71]:[-3,1.65,3.76,-14,1.87,2.6,72]],
+     ['landmark',id==='orbit'?[4,2.56,10,0,4.32,0,68]:id==='alpine'?[-8.42,1.62,7.91,-13,1.223,4.2,62]:id==='port'?[14.9,1.54,28.3,10,1.21,24,60]:id==='akari'?[-.62,1.59,-3.12,2.8,1.23,-7.13,62]:[-.5,1.69,24.5,3,1.14,20,68]],
+     ['outer',id==='orbit'?[26,1.64,-28,33,3.7,-8,72]:id==='alpine'?[-19,1.71,-35,-10,3.5,-43,76]:id==='akari'?[40,1.72,5,30,4,-3,74]:id==='port'?[40,1.62,1,32,3.6,10,75]:[-22,1.7,46,-33,4,39,70]],
+     ['stairs',id==='orbit'?[-41,2.76,-13,-19,2,-21,69]:id==='alpine'?[41,2.95,-3,29,2.2,-12,72]:id==='akari'?[41,2.7,-6,32,2,11,70]:id==='port'?[-41,2.9,-10,-26,1.4,-7,69]:[-42,2.45,9,-32,1.52,22,68]]]){
    const [calls,triangles,mem,frame]=await page.evaluate((id,view)=>window.preview(id,view),id,view);
    console.log(id,label,calls,triangles,mem);
    fs.writeFileSync('frames/'+id+'-'+label+'.jpg',Buffer.from(frame,'base64'));
@@ -145,6 +145,9 @@ try{
  await reviewPractice(page,base,snap);
  if(!galleryOnly){
  await snap('lobby');
+ assert.equal(await page.evaluate(()=>window.breachDiagnostics().map),'orbit');
+ assert.ok(await page.evaluate(()=>Array.from(document.querySelectorAll('[data-map] img')).filter(img=>img.naturalWidth>0).length===5));
+ await page.click('[data-map="alpine"]');
  await page.click('#openLab');
  await snap('lab-dm');
  const observe=()=>page.evaluate(()=>window.breachDiagnostics().observation);
@@ -418,6 +421,8 @@ try{
  }
  await page.keyboard.press('ArrowRight');
  assert.equal(await page.$eval('#armTitle',e=>e.textContent),'NOVA');
+ await page.keyboard.press('d');await page.evaluate(()=>window.stepGame(3));await snap('crew-strafe');
+ assert.match(await page.$eval('#crewDirection',e=>e.textContent),/오른쪽/);
  await page.keyboard.press('f');await page.evaluate(()=>window.stepGame(6));await snap('crew-helmet');
  await page.click('#armWeapons');assert.equal(await page.$eval('#loadout',el=>el.value),beforeChoice);
  await page.click('#armCrew');await page.click('#armBack');
@@ -468,6 +473,13 @@ try{
  assert.equal(await page.evaluate(()=>window.breachDiagnostics().motion.preview),'inspect');
  await page.$eval('#armSeek',el=>{el.value=610;el.dispatchEvent(new Event('input'));});
  await snap('gloves-roll');
+ const stamp=await page.$eval('#armSeek',e=>Number(e.value));
+ for(const id of ['polar','iris','ember','grove','charcoal']){
+  await page.click('[data-glove="'+id+'"]');
+  assert.equal(await page.evaluate(()=>window.breachDiagnostics().gloves),id);
+  assert.equal(await page.$eval('#armSeek',e=>Number(e.value)),stamp);
+  if(id==='polar')await snap('gloves-polar');
+ }
  await page.goto(base+'?qa=hands#hands');
  await page.waitForFunction(()=>window.breachDiagnostics?.().motion.preview==='walk');
  await snap('hands');
@@ -494,6 +506,28 @@ try{
  assert.equal(await page.$eval('#armPause',e=>e.getAttribute('aria-label')),'재생');
  await page.keyboard.press('Escape');
  assert.equal(await page.evaluate(()=>window.breachDiagnostics().armory),false);
+ await page.keyboard.press('t');
+ await page.waitForSelector('#tour',{visible:true});
+ await page.keyboard.press('ArrowRight');
+ const tourState=()=>page.evaluate(()=>window.breachDiagnostics().tour);
+ if(!(await tourState()).paused)await page.keyboard.press('Space');
+ await snap('tour-paused');
+ assert.deepEqual(await tourState(),{shot:1,time:0,paused:true});
+ await page.keyboard.press('Escape');
+ assert.equal(await tourState(),null);
+ await page.goto(base+'BREACH.html?qa=track#run-orbit');
+ await page.waitForFunction(()=>window.breachDiagnostics?.().course?.map==='orbit');
+ await snap('run-orbit');
+ const lap=()=>page.evaluate(()=>window.breachDiagnostics().course);
+ assert.equal((await lap()).frames,0);
+ await page.keyboard.down('Shift');await page.keyboard.down('w');
+ await page.evaluate(()=>window.stepGame(4,80));
+ await page.keyboard.press('c');await snap('run-slide');
+ assert.equal((await lap()).sliding,true);
+ await page.keyboard.up('w');await page.keyboard.up('Shift');
+ await page.keyboard.press('r');assert.equal((await lap()).frames,0);
+ await page.keyboard.press('Escape');await page.waitForSelector('#runLeave',{visible:true});
+ await page.click('#runLeave');assert.equal(await lap(),null);
  assert.equal(errors.length,0);
 
 }finally{

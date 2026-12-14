@@ -95,7 +95,7 @@ export class BotDirector {
  constructor(match,{lineBlocked,moveActor,weapons}){
   this.match=match;this.blocked=lineBlocked;this.moveActor=moveActor;this.weapons=weapons;
   this.boards=new Map();this.tree=makeTree();
-  this.stats={decisions:0,avoidance:0,stalls:0,recovered:0,reroutes:0,maxRecovery:0};
+  this.stats={decisions:0,avoidance:0,stalls:0,recovered:0,reroutes:0,passes:0,maxRecovery:0};
   const {level,nav}=match;
   this.points=[...level.spawns,...level.sites,
    ...level.galleries.map(g=>g.open),
@@ -110,7 +110,7 @@ export class BotDirector {
   Object.assign(bot,{
    board,priority:false,intent:'idle',corridor:[],velocityX:0,velocityZ:0,
    wishX:0,wishZ:0,lockedGoal:false,plannedAt:-1,decisionUntil:0,interest:null,
-   history:new Map(),unseen:new Map(),escapeUntil:0,stalls:0,probe:null,nextCheck:0,recoveryOrigin:null,
+   history:new Map(),unseen:new Map(),escapeUntil:0,nextPass:0,stalls:0,probe:null,nextCheck:0,recoveryOrigin:null,
    behaviorVersion:'',thinkAt:m.time+.018*bot.id,seenFor:0,replan:false,
    focusAt:-Infinity,lastGoal:null,transit:null
   });
@@ -369,6 +369,56 @@ export class BotDirector {
   bot.velocityX+=(vx*scale-bot.velocityX)*blend;
   bot.velocityZ+=(vz*scale-bot.velocityZ)*blend;
  }
+ // A stationary actor can occupy a portal that is valid on the static
+ // navmesh. Try two short arcs around it, then rejoin a clear segment of
+ // the existing path. The normal collision and speed limits still apply.
+ passWaitingPeer(bot,waypoint){
+  const m=this.match;
+  let peer,nearest=1.54;
+  for(const o of m.actors){
+   if(!o.alive||o===bot||Math.abs(o.wishX)+Math.abs(o.wishZ)>.22)continue;
+   const dx=o.x-bot.x,dz=o.z-bot.z;
+   if(dx*(waypoint.x-bot.x)+dz*(waypoint.z-bot.z)<=0)continue;
+   const gap=Math.hypot(dx,dz);
+   if(gap<nearest){peer=o;nearest=gap;}
+  }
+  if(!peer)return false;
+  const start=Math.atan2(bot.z-peer.z,bot.x-peer.x);
+  let best=null,cost=Infinity;
+  const clear=(a,b)=>{
+   if(Math.abs(b.x)>BOUNDS.x-.4||Math.abs(b.z)>BOUNDS.z-.4||!m.nav.clear(a,b,.359))return false;
+   const x=b.x-a.x,z=b.z-a.z,den=x*x+z*z;
+   if(den<.01)return false;
+   for(const o of m.actors){
+    if(!o.alive||o===bot||Math.abs(o.wishX)+Math.abs(o.wishZ)>.22)continue;
+    const dx=o.x-a.x,dz=o.z-a.z,t=bounded((dx*x+dz*z)/den,0,1);
+    if(Math.hypot(dx-t*x,dz-t*z)<Math.min(.89,Math.hypot(dx,dz)-.001))return false;
+   }
+   return true;
+  };
+  const end=Math.min(bot.path.length,3);
+  for(const side of [1,-1]){
+   let p=bot,length=0;
+   const via=[];
+   for(let i=1;i<=4;i++){
+    const a=start+side*i*.71;
+    const q={x:peer.x+1.12*Math.cos(a),z:peer.z+1.12*Math.sin(a)};
+    if(!clear(p,q))break;
+    via.push(q);length+=flatDistance(p,q);p=q;
+    for(let j=0;j<end;j++){
+     const join=bot.path[j];
+     if(flatDistance(join,peer)<.94||!clear(q,join))continue;
+     let score=length+flatDistance(q,join)+.05*i;
+     for(let k=j+1;k<end;k++)score+=flatDistance(bot.path[k-1],bot.path[k]);
+     if(score<cost){cost=score;best={via:via.slice(),j};}
+    }
+   }
+  }
+  if(!best)return false;
+  bot.path.splice(0,best.j,...best.via);
+  bot.probe=null;bot.nextPass=m.time+1.35;this.stats.passes++;
+  return true;
+ }
  // Check displacement AND reduction in distance to the next waypoint. Deliberate
  // stops and interactions are excluded. Recovery always goes through collision.
  checkProgress(bot){
@@ -387,6 +437,10 @@ export class BotDirector {
    bot.probe={...vec2(bot),time:m.time,d,waypoint:p};return;
   }
   const probe=bot.probe;
+  if(!probe.tried&&m.time>=bot.nextPass&&m.time-probe.time>.34&&probe.d-d<.255){
+   probe.tried=true;
+   if(this.passWaitingPeer(bot,p))return;
+  }
   if(m.time-probe.time<.84)return;
   bot.probe=null;
   if(probe.d-d>.245&&flatDistance(bot,probe)>.266){

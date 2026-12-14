@@ -71,7 +71,7 @@ export function createCloseMotion(){
   const {sin,cos}=Math,clip=closeClips[key];
   const focus=opts.focus??(t/poseLength[key][1])%1;
   const phase=Math.min(1,Math.max(0,age/SWING_TIME));
-  const run=opts.run||0,jump=opts.jump||0,step=opts.step??t*6.4;
+  const run=opts.run||0,jump=opts.jump||0,step=opts.step??t*6.4,slip=opts.slide||0;
   clip.draw(1-draw,d);clip.inspect(focus,a);
   clip.hits[opts.alternate?1:0](phase,b);
   // The match clock already damps inspection on interruption. Ease out of
@@ -88,6 +88,10 @@ export function createCloseMotion(){
    .23+.024*sin(t*3)+.57*d[3]+.82*a[3]*f+.67*b[3]+.055*move*sin(step)+jump*.31*travel,
    .59+.55*d[4]+.56*a[4]*f+.53*b[4]+.044*move*cos(step)+.21*run*travel,
    2.30+.48*d[5]+.14*a[5]*f+.63*b[5]-.055*move*sin(step)+(.22*run-.12*jump)*travel,'ZXY');
+  root.position.x+=.028*slip*travel;
+  root.position.y-=.036*slip*travel;
+  root.rotation.z+=.29*slip*travel;
+  root.rotation.y-=.13*slip*travel;
   applyInertia(root,opts.hand,travel);
   passive.phase=phase;passive.show=f;passive.focus=focus;
   passive.accent=hump(focus,.11,.44,.86)*f;
@@ -192,19 +196,30 @@ export function placeGun(model,frame){
  const short=w.side,long=w.scope,compact=profile==='compact',heavy=profile==='heavy',wheel=profile==='wheel';
  const f=look*(1-draw)*(1-zoom)*(1-motionRamp(refill,0,.145));
  const stride=(1-f*.79)*(1-.78*zoom)*(1-.62*hump(refill,0,.33,1));
- const walk=bob*stride,sprint=run*stride;
+ const walk=bob*stride,sprint=run*stride,slip=(frame.slide||0)*stride*(1-draw);
+ const swing=Math.sin(step-.31),beat=Math.cos(step*2-.42);
+ // A second harmonic makes toe-off and footfall different. Keep the
+ // postural lean out of the world camera, especially at reduced motion.
+ const drift=.0045*Math.sin(step*2+.24)*walk;
+ const carry=(short?.7:heavy?.89:1)*(1-draw);
  const x=(short?.152:long?.216:compact?.174:heavy?.218:.196)*(1-zoom);
- const y=(long?-.254:short?-.129:compact?-.204:heavy?-.243:-.211)*(1-zoom)-aim*zoom;
- const z=short?-.363:long?-.426:compact?-.378:heavy?-.449:-.399;
+ const y=(long?-.254:short?-.111:compact?-.204:heavy?-.243:-.211)*(1-zoom)-aim*zoom;
+ const z=short?-.392:long?-.426:compact?-.378:heavy?-.449:-.399;
  const settle=hump(refill,.636,.686,.735);
  g.position.set(
   x+d[0]+r[0]+f*i[0]*(short?.126:long?.062:.056)+swayX+.01*Math.sin(step)*walk-.013*sprint,
   y+d[1]+r[1]*rise+f*i[1]*(short?.096:long?.127:.123)+swayY+.002*Math.sin(time*2.4)+
-   .007*Math.cos(step*2)*walk-.026*sprint+.031*jump*stride,
+   .007*Math.cos(step*2)*walk-.026*sprint+(short?.009:.031)*jump*stride,
   z+d[2]+r[2]+.038*zoom+.034*recoil-f*i[2]*(short?.012:long?.166:.106)+.008*Math.cos(step)*walk-.018*sprint);
  g.rotation.set(.032*(1-zoom)+recoil*.062+d[3]+r[3]+f*i[3]+.2*jump*stride+.013*Math.cos(step*2)*walk,
   .112*(1-zoom)+d[4]+r[4]*weight+f*i[4]*(short?1.14:long?.94:.975)+.018*Math.sin(step)*walk+.281*sprint,
   -.082*(1-zoom)+d[5]*weight+r[5]+f*i[5]*(wheel?1.53:heavy?.72:1)+.028*Math.sin(step)*walk+.01*recoil-.16*sprint);
+ g.position.x+=carry*(drift+(.016*swing-.021)*sprint+.03*slip);
+ g.position.y+=carry*((.011*beat-.004)*sprint-.026*slip-.0025*Math.cos(step*4)*walk);
+ g.position.z+=carry*(.022*Math.cos(step-.27)*sprint+.026*slip);
+ g.rotation.y+=carry*(.044*swing*sprint-.117*slip);
+ g.rotation.z+=carry*(.068*swing*sprint+.296*slip-.012*beat*walk);
+ g.rotation.x+=carry*((.041*beat-.046)*sprint+.039*slip);
  const pressure=animatePulse(model,frame);
  applyInertia(g,frame.hand,stride*(1-zoom)*(1-draw));
  const arrive=motionRamp(refill,.042,.202),leave=motionRamp(refill,.76,.93);

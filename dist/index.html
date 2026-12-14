@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="확장된 전장 4개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전과 거점전. 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 6.0 — Tactical FPS</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="해상 관측소 오비트를 포함한 전장 5개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전과 거점전. 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 6.1 — ORBIT</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
@@ -31,17 +31,55 @@
   <button id="deploy" class="primary"><span class="play-triangle"></span> 경기 시작 <small>ENTER ↵</small></button>
  </section>
  <aside class="map-caption">
-  <div class="map-heading"><div aria-live="polite"><h2 id="mapName">SOLARA</h2><p id="mapWeather"></p></div>
-   <div class="pager"><span id="mapIndex"></span><button id="prevMap" aria-label="이전 맵">‹</button><button id="nextMap" aria-label="다음 맵">›</button></div>
+  <div class="map-heading"><div aria-live="polite"><div class="map-title"><h2 id="mapName">ORBIT</h2><button id="mapRun" title="선택한 맵에서 혼자 달리며 기록 측정"><svg width="17" height="17" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 17V3h13l-3 4 3 4H3M6 3v4h4V3M6 7H3m7 0h3m-3 0v4H6V7"/></svg>코스 달리기</button></div><p id="mapWeather"></p></div>
+   <div class="pager"><span id="mapIndex"></span><button id="mapTour" title="맵 투어 (T)" aria-label="맵 투어"><svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 1.6 14 8 3 14.4Z"/></svg><b>맵 투어</b></button><button id="prevMap" aria-label="이전 맵">‹</button><button id="nextMap" aria-label="다음 맵">›</button></div>
   </div>
   <div class="maps" role="group" aria-label="맵 선택">
    <button data-map="alpine"><img alt=""><span>알파인</span></button>
    <button data-map="solara"><img alt=""><span>솔라라</span></button>
    <button data-map="akari"><img alt=""><span>아카리</span></button>
    <button data-map="port"><img alt=""><span>방파제</span></button>
+   <button data-map="orbit"><img alt=""><span>오비트</span></button>
   </div>
  </aside>
 </main>
+<section id="tour" class="hidden" aria-label="맵 투어">
+ <div class="tour-head">
+  <div><span>BREACH</span> MAP TOUR</div>
+  <button id="tourSwitch" title="이전 맵 ↑ · 다음 맵 ↓">다음 맵 <svg viewBox="0 0 18 16" width="16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M1 5h14l-4-4m6 10H3l4 4"/></svg></button>
+  <button id="tourBack" title="로비로 돌아가기 (Esc)" aria-label="로비로 돌아가기">×</button>
+ </div>
+ <div class="tour-plate">
+  <div class="tour-label"><span id="tourIndex"></span><strong id="tourTitle"></strong></div>
+  <h2 id="tourMap"></h2>
+  <div class="tour-controls">
+   <button id="tourPrev" title="이전 장면 (←)" aria-label="이전 장면">‹</button>
+   <button id="tourPause" aria-label="일시 정지"><i></i></button>
+   <button id="tourNext" title="다음 장면 (→)" aria-label="다음 장면">›</button>
+   <div id="tourCuts" role="group" aria-label="장면 선택"><button><i></i></button><button><i></i></button><button><i></i></button><button><i></i></button></div>
+   <button id="tourRun">코스 달리기 <span>↗</span></button>
+  </div>
+ </div>
+</section>
+<section id="runHUD" class="hidden" aria-label="코스 달리기">
+ <div class="run-map"><small>MAP RUN　/　<b id="runMap"></b></small><span id="runDistrict"></span></div>
+ <div id="runRoute"><canvas id="runCompass" width="400" height="440" aria-label="이동 경로와 다음 게이트"></canvas><small><i></i>경로 <kbd>M</kbd></small></div>
+ <div class="run-meter"><div><span id="runTime">00:00.000</span><b id="runCount"></b></div><div id="runBars"></div><output id="runSplit" hidden></output></div>
+ <div class="run-best"><small>개인 최고</small><b id="runBest"></b><span id="runGhost" hidden></span></div>
+ <div id="runHint"><i id="runPointer"></i><b id="runTask"></b><span id="runDistance"></span></div>
+ <div class="run-gauge"><div><b id="runSpeed">0.0</b> m/s</div><i></i></div>
+ <div id="runIntro"><b>움직이면 기록 측정 시작</b><span>화살표를 따라 모든 게이트를 통과하세요.</span></div>
+ <div class="run-keys"><span>WASD 이동　마우스 / 방향키 시점　Shift 달리기　Space 점프　C / Ctrl 슬라이드　M 지도</span><b>R 재시작　Esc 메뉴</b></div>
+ <div id="runDialog" hidden>
+  <div role="dialog" aria-modal="true" aria-labelledby="runTitle">
+   <small id="runStatus"></small><h2 id="runTitle"></h2><b id="runScore"></b><p id="runNote"></p>
+   <div id="runSectors" hidden aria-label="구간별 기록"></div>
+   <button id="runResume" class="primary">계속 달리기</button>
+   <button id="runAgain">다시 도전　R</button>
+   <button id="runLeave">로비로 돌아가기</button>
+  </div>
+ </div>
+</section>
 <section id="armory" class="hidden" aria-label="무기고">
  <header><div class="brand">BREACH <em>/</em> <b>무기고</b></div>
   <nav id="armTabs" aria-label="장비 분류"><button id="armWeapons" aria-pressed="true">총기 <small>07</small></button><button id="armBlades" aria-pressed="false">근접 무기 <small>01</small></button><button id="armItems" aria-pressed="false">투척 장비 <small>03</small></button><button id="armCrew" aria-pressed="false">대원 <small>06</small></button></nav>
@@ -61,6 +99,10 @@
     </div>
    </div>
    <div id="turntable" aria-label="드래그로 모델 회전, 휠로 확대 및 축소">
+    <button id="tryGloves" hidden>장갑 보기　↗</button>
+    <div id="gloveRack" role="group" aria-label="장갑 디자인" hidden>
+     <span>장갑 <b id="gloveName" aria-live="polite"></b></span>
+    </div>
     <div id="stagePanel" hidden>
      <button id="startTrial" title="저장한 스킨을 바꾸지 않고 체험합니다" hidden>✦　각성 스킨 체험</button>
      <div id="stageStrip" hidden>
@@ -86,13 +128,13 @@
     <span id="studioHint">드래그 회전 · 휠 확대<span id="changeHint"> · ← → 장비 변경</span></span>
     <div id="timeline" hidden><button id="armPause" aria-label="일시정지">Ⅱ</button><input type="range" id="armSeek" aria-label="모션 탐색" min="0" max="1000" step="1" value="0"><output id="armSeconds">0.00s</output><select id="armSpeed" aria-label="재생 속도"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option></select><button id="armExpand" aria-pressed="false" title="확대 또는 축소 (Z)">확대</button></div>
     <div id="armClips" role="group" aria-label="1인칭 모션 미리보기">
-     <button id="armWalk" aria-pressed="false" title="달리기 · 점프 · 방향 전환 (W)">이동</button>
+     <button id="armWalk" aria-pressed="false" title="달리기 · 점프 · 방향 전환 · 슬라이드 (W)">이동</button>
      <button id="armDraw" aria-pressed="false">꺼내기</button>
      <button id="armInspect" aria-pressed="false" title="자세히 보기 (F)">자세히 보기</button>
      <button id="armFire" hidden aria-pressed="false" title="사격 연출 보기 (T)">사격</button>
      <button id="armAction" aria-pressed="false">재장전</button>
     </div>
-    <div id="crewControls" role="group" aria-label="대원 동작" hidden><button id="crewRun" aria-pressed="false">달리기</button><button id="crewHold" aria-pressed="false">일시정지</button></div>
+    <div id="crewControls" role="group" aria-label="대원 동작" hidden><button id="crewRun" aria-pressed="false">달리기</button><button id="crewDirection" title="이동 방향 전환 (W A S D)">앞으로</button><button id="crewHold" aria-pressed="false">일시정지</button></div>
     <button id="armFx" hidden title="현재 맵에서 효과를 한 번 재생합니다 (F)">효과 미리보기</button>
     <button id="armReset">시점 초기화</button>
    </div>
@@ -223,13 +265,13 @@
 <div id="pause" class="overlay hidden"><section class="panel pause-panel"><div class="eyebrow">TAKE A BREATH</div><h2>잠시 정지</h2><p>준비되면 다시 전장으로 돌아가세요.</p><button id="resume" class="primary">계속 플레이</button><button id="pauseSettings" class="secondary">설정 · 조작법</button><button id="quit" class="text-button">로비로 돌아가기</button></section></div>
 <div id="settings" class="overlay hidden"><section class="panel settings-panel"><div class="panel-heading"><div><div class="eyebrow">YOUR SETUP</div><h2>설정 · 조작법</h2></div><button id="closeSettings" class="close" aria-label="설정 닫기">×</button></div><div class="setting"><label for="sensitivity">마우스 감도</label><input id="sensitivity" type="range" min="0.3" max="2" step="0.05" value="1"><output id="sensValue">1.00</output></div><div class="setting"><label for="volume">전체 효과음</label><input id="volume" type="range" min="0" max="1" step="0.05" value=".6"><output id="volumeValue">60%</output></div>
 <div class="setting"><label for="shotVolume">발사음</label><input id="shotVolume" type="range" min="0" max="1" step="0.05" value="1"><output id="shotValue">100%</output></div>
-<div class="setting"><label for="quality">그래픽</label><select id="quality"><option value="ultra">최고 · 고해상도 그림자와 반사</option><option value="high" selected>높음 · 그림자와 반사</option><option value="low">성능 · 그림자와 반사 끄기</option></select></div><div class="setting"><label for="fov">시야각</label><input id="fov" type="range" min="62" max="94" step="1" value="75"><output id="fovValue">75°</output></div>
+<div class="setting"><label for="quality">그래픽</label><select id="quality"><option value="ultra">최고 · 고해상도 그림자와 반사</option><option value="high" selected>높음 · 그림자와 반사</option><option value="auto">자동 · 60 FPS 목표, 배경 해상도 조절</option><option value="low">성능 · 그림자와 반사 끄기</option></select></div><div class="setting"><label for="fov">시야각</label><input id="fov" type="range" min="62" max="94" step="1" value="75"><output id="fovValue">75°</output></div>
 <div class="setting"><label for="handSide">주로 쓰는 손 · H</label><select id="handSide"><option value="right">오른손</option><option value="left">왼손</option></select></div>
 <div class="setting"><label for="movement">이동 시 흔들림</label><input id="movement" type="range" min="0" max="130" step="5" value="100"><output id="moveValue">100%</output></div>
 <div class="setting"><label for="modelSize">1인칭 모델 크기</label><input id="modelSize" type="range" min="80" max="115" step="1" value="100"><output id="sizeValue">100%</output></div>
 <div class="setting"><label for="flare">사격 · 폭발 · 섬광 밝기</label><select id="flare"><option value="dim">어둡게 · 빛 자극 줄이기</option><option value="soft">밝게 · 부드러운 빛</option></select></div>
 <div class="setting"><label for="stats">성능 표시</label><select id="stats"><option value="off">끄기</option><option value="on">FPS · 해상도</option></select></div>
-<div class="controls-grid"><span><kbd>W A S D</kbd> 이동</span><span><kbd>마우스</kbd> 시점 이동</span><span><kbd>좌클릭</kbd> 사격 / 근접 공격</span><span><kbd>우클릭</kbd> 정조준</span><span><kbd>Space</kbd> 점프</span><span><kbd>Ctrl / C</kbd> 앉기</span><span><kbd>Shift</kbd> 달리기</span><span><kbd>R</kbd> 재장전</span><span><kbd>1 / 2</kbd> 주무기 / 보조무기</span><span><kbd>E 길게</kbd> 설치 / 해체</span><span><kbd>B</kbd> 구매 메뉴</span><span><kbd>Tab</kbd> 점수판</span><span><kbd>F</kbd> 무기 살펴보기</span><span><kbd>V</kbd> 총기 ↔ 칼 전환</span><span><kbd>6</kbd> 장착한 칼 꺼내기</span><span><kbd>3 / 4 / 5</kbd> 수류탄 / 섬광탄 / 연막탄</span><span><kbd>좌 / 우클릭</kbd> 투척 / 취소</span><span><kbd>Esc</kbd> 일시정지</span></div><p class="settings-note">투척 장비는 부활하거나 새 라운드를 시작할 때 한 개씩 지급됩니다.<br>폭파전은 준비 시간 12초 · 라운드 105초 · 설치 3초 · 해체 6초 · 폭발 40초.<br>6라운드 이후 공수를 교대합니다. 아군 피해는 없습니다.</p></section></div>
+<div class="controls-grid"><span><kbd>W A S D</kbd> 이동</span><span><kbd>마우스</kbd> 시점 이동</span><span><kbd>좌클릭</kbd> 사격 / 근접 공격</span><span><kbd>우클릭</kbd> 정조준</span><span><kbd>Space</kbd> 점프</span><span><kbd>Ctrl / C</kbd> 앉기</span><span><kbd>Shift</kbd> 달리기</span><span><kbd>달리며 C</kbd> 슬라이드</span><span><kbd>R</kbd> 재장전</span><span><kbd>1 / 2</kbd> 주무기 / 보조무기</span><span><kbd>E 길게</kbd> 설치 / 해체</span><span><kbd>B</kbd> 구매 메뉴</span><span><kbd>Tab</kbd> 점수판</span><span><kbd>F</kbd> 무기 살펴보기</span><span><kbd>V</kbd> 총기 ↔ 칼 전환</span><span><kbd>6</kbd> 장착한 칼 꺼내기</span><span><kbd>3 / 4 / 5</kbd> 수류탄 / 섬광탄 / 연막탄</span><span><kbd>좌 / 우클릭</kbd> 투척 / 취소</span><span><kbd>Esc</kbd> 일시정지</span></div><p class="settings-note">투척 장비는 부활하거나 새 라운드를 시작할 때 한 개씩 지급됩니다.<br>폭파전은 준비 시간 12초 · 라운드 105초 · 설치 3초 · 해체 6초 · 폭발 40초.<br>6라운드 이후 공수를 교대합니다. 아군 피해는 없습니다.</p></section></div>
 <div id="shop" class="overlay hidden"><section class="panel shop-panel"><div class="panel-heading"><div><div class="eyebrow">ROUND LOADOUT</div><h2>무기 구매</h2></div><button id="closeShop" class="close" aria-label="구매 메뉴 닫기">×</button></div><div class="shop-balance"><span id="shopTimer">준비 시간</span><b id="shopMoney">$4,000</b></div><div id="shopItems"></div><p id="shopMessage">구매한 무기는 생존하면 다음 라운드에도 유지됩니다.</p><button id="shopDone" class="primary">준비 완료</button></section></div>
 <div id="scoreboard" class="overlay hidden"><section class="panel board-panel"><div class="eyebrow">MATCH OVERVIEW</div><h2>스코어보드</h2><table><thead><tr><th>플레이어</th><th>처치</th><th>사망</th><th>K/D</th><th id="metric">피해량</th></tr></thead><tbody id="scoreRows"></tbody></table><p>Tab을 놓으면 닫힙니다.</p></section></div>
 <div id="results" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle">

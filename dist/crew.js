@@ -12,7 +12,14 @@ export function castStudio(T,kit,$,list,pick){
  const body={x:0,y:0,z:0,alive:true,move:0,yaw:0,slot:'ar'};
  // Use one animation clock for the turntable. Comparing outfits never
  // advances a live character or jumps to another part of a stride.
- const stride={speed:0,phase:0};
+ const stride={speed:0,phase:0,across:0,forward:1};
+ const directions=[
+  ['앞으로',0,1,'KeyW'],['오른쪽',1,0,'KeyD'],['뒤로',0,-1,'KeyS'],['왼쪽',-1,0,'KeyA']
+ ];
+ let direction=0;
+ function steer(which){
+  direction=which;moving=true;paused=false;controls();
+ }
  function icon(id,colour){
   const hood=id%3===1,cap=id%3===0;
   const hat=hood?'M8 26 12 12 20 6 29 4 38 6 46 13 51 31 47 43 39 46 44 24 36 16 22 16 15 25 20 47 12 42Z':
@@ -39,21 +46,24 @@ export function castStudio(T,kit,$,list,pick){
  function controls(){
   $('crewRun').setAttribute('aria-pressed',String(moving));
   $('crewRun').textContent=moving?'정지 자세':'달리기';
+  $('crewDirection').textContent=directions[direction][0]+'  ›';
+  $('crewDirection').setAttribute('aria-label','이동 방향 전환 · '+directions[direction][0]);
   $('crewHold').setAttribute('aria-pressed',String(paused));
   $('crewHold').textContent=paused?'재생':'일시정지';
   $('armEquip').textContent=close?'전신 보기':'얼굴 확대';
-  $('armData').innerHTML=[['← →','대원 변경'],['W',$('crewRun').textContent],['스페이스',$('crewHold').textContent],['F',$('armEquip').textContent]]
+  $('armData').innerHTML=[['← →','대원 변경'],['W A S D','이동 방향'],['스페이스',$('crewHold').textContent],['F',$('armEquip').textContent]]
    .map(([input,label])=>'<div><small>'+input+'</small><strong>'+label+'</strong></div>').join('');
  }
  function reset(){
   close=false;paused=false;moving=false;target=0;last=null;
-  stride.speed=stride.phase=clock=0;
+  stride.speed=stride.phase=clock=direction=stride.across=0;stride.forward=1;
   controls();
  }
  function magnify(){
   close=!close;target=close?1:0;controls();
  }
  $('crewRun').onclick=()=>{moving=!moving;paused=false;controls();};
+ $('crewDirection').onclick=()=>steer((direction+1)%4);
  $('crewHold').onclick=()=>{paused=!paused;controls();};
  function card(name,compare=false){
   key=name;
@@ -86,6 +96,8 @@ export function castStudio(T,kit,$,list,pick){
    clock+=dt;
    stride.speed=T.MathUtils.damp(stride.speed,moving?1:0,15,dt);
    stride.phase+=dt*stride.speed*10.4;
+   stride.across=T.MathUtils.damp(stride.across,directions[direction][1],15,dt);
+   stride.forward=T.MathUtils.damp(stride.forward,directions[direction][2],15,dt);
    item.rig.tick(body,dt,clock,stride);
   }
   focus=T.MathUtils.damp(focus,target,9,dt);
@@ -103,7 +115,11 @@ export function castStudio(T,kit,$,list,pick){
   if(e.code==='Space')e.preventDefault();
   if(e.repeat||e.target.tagName==='SELECT')return;
   if(e.code==='KeyF')magnify();
-  if(e.code==='KeyW')$('crewRun').click();
+  const next=directions.findIndex(row=>row[3]===e.code);
+  if(next>=0){
+   if(direction===next&&moving)$('crewRun').click();
+   else steer(next);
+  }
   if(e.code==='Space')$('crewHold').click();
  }
  return {keys,card,reset,magnify,draw,keyboard,get current(){return key}};

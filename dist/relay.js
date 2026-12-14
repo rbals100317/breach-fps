@@ -3,6 +3,7 @@ import {locationName} from './maps.js';
 // Each station is a completely open disc on the floor. The same definition
 // drives scoring, actor goals, the hologram, the radar and the CPU viewer.
 const stationLayout={
+ orbit:[[0,9],[-23,3],[23,-3]],
  alpine:[[-5.5,8],[-22,-1],[22,-2]],
  solara:[[-1,-4.5],[-23,-2],[22,5]],
  port:[[2,3.5],[-22.5,-9.5],[22.5,-6.5]],
