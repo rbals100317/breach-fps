@@ -1,3 +1,4 @@
+import {stageMeter,ringChime} from './awakening.js';
 import {shotTail,createLightTrails} from './flair.js';
 import {createCasings,projectBrass,brassRelease} from './casings.js';
 import {createRecap} from './record.js';
@@ -55,7 +56,13 @@ viewScene.add(viewAmbient,viewLight,rimLight,viewRig);
 const modelKit=modelFactory(THREE);
 const closeView=modelKit.bladeView(viewRig);
 const tokens3D=modelKit.utilityArt(scene,viewRig);
-const armory=createArmory(THREE,renderer,modelKit,$,show,stageEffect);
+function skinChime(id,stage){
+ if(!volume)return;
+ if(!audioCtx&&(window.AudioContext||window.webkitAudioContext))audioStart();
+ ringChime(audioCtx,master,id,stage);
+}
+const streakMeter=stageMeter($('gameStage'),modelKit.skins,skinChime);
+const armory=createArmory(THREE,renderer,modelKit,$,show,stageEffect,skinChime,key=>practice.open(key));
 const observer=createObserver($,show,()=>({map:currentLevel.id,mode,difficulty:$('difficulty').value}));
 const mapList=['alpine','solara','akari','port'];
 let currentLevel=LEVELS.alpine,world,solidsMeshes=[],menuTime=0,viewAim=0,drawProgress=0,swayX=0,swayY=0;
@@ -236,7 +243,7 @@ function applyQuality(){
 }
 setDisplay();
 selectMap(currentLevel.id);
-const practice=createPractice(THREE,renderer,modelKit,$,show,settings,audioStart,tone);
+const practice=createPractice(THREE,renderer,modelKit,$,show,settings,audioStart,tone,skinChime);
 for(const id of fields)$(id).oninput=()=>{
  const el=$(id);
  settings[id]=el.type==='range'?Number(el.value):el.value;
@@ -261,10 +268,10 @@ function resetInputs(){
 }
 function capture(){audioStart();try{const p=$('game').requestPointerLock();p?.catch(()=>{if(!match||!started)return;dragLook=true;notice('마우스를 움직여 시점을 조작하세요','이 브라우저에서는 마우스 고정이 제한됩니다.',5);});}catch{dragLook=true;}}
 function release(){if(document.pointerLockElement)document.exitPointerLock();resetInputs();}
-function startGame(){document.activeElement?.blur();matchConfig={mode,map:currentLevel.id,difficulty:$('difficulty').value,weapon:$('loadout').value,sidearm:$('sidearm').value,blade:armory.blade};match=new Match(matchConfig);showBladeSlot(match.player.blade);started=true;paused=false;stepAccumulator=0;noticeUntil=0;noticePriority=0;hitTime=0;hurtTime=0;ads=false;dragLook=false;camera.fov=settings.fov;hudAt=0;shopOpen=false;settingsOpen=false;clearBots();for(const a of match.actors)if(a.id)makeBot(a);yaw=match.player.yaw;pitch=0;stairEase=0;recoil=0;crouch=0;makeWeapon(match.player.slot);for(const id of ['menu','results','pause','shop','settings','death','scoreboard'])show(id,false);show('hud');$('feed').innerHTML='';resetInputs();capture();handleEvents();radarLevel=null;station.hud(match);
+function startGame(){streakMeter.reset();document.activeElement?.blur();matchConfig={mode,map:currentLevel.id,difficulty:$('difficulty').value,weapon:$('loadout').value,sidearm:$('sidearm').value,blade:armory.blade};match=new Match(matchConfig);showBladeSlot(match.player.blade);started=true;paused=false;stepAccumulator=0;noticeUntil=0;noticePriority=0;hitTime=0;hurtTime=0;ads=false;dragLook=false;camera.fov=settings.fov;hudAt=0;shopOpen=false;settingsOpen=false;clearBots();for(const a of match.actors)if(a.id)makeBot(a);yaw=match.player.yaw;pitch=0;stairEase=0;recoil=0;crouch=0;makeWeapon(match.player.slot);for(const id of ['menu','results','pause','shop','settings','death','scoreboard'])show(id,false);show('hud');$('feed').innerHTML='';resetInputs();capture();handleEvents();radarLevel=null;station.hud(match);
  if(mode==='relay')notice('5 대 5  ·  거점전','거점을 단독 점유하세요 · 초당 1점 · 100점 선승',3,'RELAY');
  if(mode==='dm')notice(currentLevel.ko+'  ·  개인전','먼저 20킬을 달성하세요',2,'DEATHMATCH');}
-function lobby(){closeView.reset();started=false;paused=false;shopOpen=false;match=null;release();clearBots();bombModel.visible=false;for(const id of ['hud','results','pause','shop','settings','scoreboard'])show(id,false);show('menu');recap.update();}
+function lobby(){streakMeter.reset();closeView.reset();started=false;paused=false;shopOpen=false;match=null;release();clearBots();bombModel.visible=false;for(const id of ['hud','results','pause','shop','settings','scoreboard'])show(id,false);show('menu');recap.update();}
 function pauseGame(){if(!started||match.phase==='ended'||shopOpen||settingsOpen)return;paused=true;release();show('pause');show('scoreboard',false);}
 function resume(){paused=false;show('pause',false);capture();}
 function toggleShop(open){if(open&&(!match||match.mode!=='tactical'||match.phase!=='buy')){if(match)notice('구매 시간이 아닙니다','다음 라운드 준비 시간에 B를 누르세요.',2);return;}shopOpen=open;show('shop',open);if(open){release();$('shopMessage').textContent='생존하면 구매한 장비를 다음 라운드에 가져갑니다.';drawShop();}else if(started&&!paused&&!settingsOpen)capture();}
@@ -641,7 +648,8 @@ function updateModels(dt){
  opts.jump+=.392*jolt*Math.sin(42*shock);
  opts.swayX+=.012*jolt*Math.sin(61*shock);
  opts.swayY-=.032*jolt*Math.sin(37*shock);
- modelKit.skins.frame(key,t,inspection*Math.sin(Math.PI*focus)+.44*Math.sin(Math.PI*drawProgress),inspection>.08);
+ const stage=streakMeter.sync(key,p.alive?p.streak:0,t);
+ modelKit.skins.frame(key,t,inspection*Math.sin(Math.PI*focus)+.44*Math.sin(Math.PI*drawProgress),inspection>.08,stage);
  if(weaponGroup.visible)placeGun(modelKit.equip(p.slot),opts);
  closeView.update(match,t,drawProgress,inspection,opts.bob,opts.swayX,opts.swayY,opts);
  tokens3D.update(match,dt,t,weaponGroup,opts);
@@ -813,10 +821,11 @@ if(location.hash==='#relay')document.querySelector('[data-mode="relay"]').click(
 if(location.hash==='#cpu')$('openLab').click();
 if(location.hash==='#range'||location.hash==='#practice')$('openRange').click();
 if(['#armory','#skins','#blades'].includes(location.hash))$('openArmory').click();
+if(location.hash==='#awaken')armory.awaken();
 if(location.hash==='#blades')$('armBlades').click();
 requestAnimationFrame(animate);
 // Read-only diagnostics for local QA; no gameplay controls are exposed.
-window.breachDiagnostics=()=>({ready:true,practice:practice.snapshot(),skinFX:modelKit.skins.effects(),dyes:Object.fromEntries([...Object.keys(WEAPONS),'edge'].map(k=>[k,modelKit.skins.dye(k)])),skins:Object.fromEntries([...Object.keys(WEAPONS),'edge'].map(key=>[key,modelKit.skins.get(key)])),gear:match?.player.melee?match.player.blade:match?.player.slot,blade:armory.blade,lastSwing:match?.player.swungAt,
+window.breachDiagnostics=()=>({ready:true,awakening:{trial:armory.trial,preview:armory.level,match:streakMeter.level},practice:practice.snapshot(),skinFX:modelKit.skins.effects(),dyes:Object.fromEntries([...Object.keys(WEAPONS),'edge'].map(k=>[k,modelKit.skins.dye(k)])),skins:Object.fromEntries([...Object.keys(WEAPONS),'edge'].map(key=>[key,modelKit.skins.get(key)])),gear:match?.player.melee?match.player.blade:match?.player.slot,blade:armory.blade,lastSwing:match?.player.swungAt,
  motion:{handSide:settings.handSide,focus:inspection,reload:stepMotion.reload,draw:drawProgress,alternate:otherSwing,preview:armory.preview,casings:armory.active?armory.casingCount:casings.count},
  utility:match?{held:match.player.held,stock:{...match.player.pack},casting:match.player.cast?.kind,
   flying:match.utility.flying.length,clouds:match.utility.clouds.length,dazzle:match.player.dazzle}:null,armory:armory.active,observation:observer.snapshot(),map:currentLevel.id,resources:{...renderer.info.memory},mode:match?.mode||'lobby',phase:match?.phase,round:match?.round,bomb:match?.bomb?{state:match.bomb.state,timer:match.bomb.timer}:null,actors:match?.actors.map(a=>({id:a.id,alive:a.alive,x:a.x,z:a.z,kills:a.kills,health:a.health})),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles});

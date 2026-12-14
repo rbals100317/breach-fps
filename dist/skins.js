@@ -1,3 +1,4 @@
+import {haloGeometry,haloMaterial} from './halo.js';
 import {PRINTS,inlaySheet,paintSwatch} from './inlays.js';
 import {crestGeometry} from './crests.js';
 export {PRINTS};
@@ -41,7 +42,7 @@ export function skinSelections(keys,storage){
 
 const paletteGLSL=`
  uniform vec3 coatInk,coatBase,coatMetal,coatGlow;
- uniform float coatKind,coatTime,coatCharge,coatMotion;
+ uniform float coatKind,coatTime,coatCharge,coatMotion,coatStage;
 `;
 // The glow is confined to the inlay. A still image keeps the same material
 // when the OS prefers reduced motion or the user disables animation.
@@ -92,6 +93,28 @@ const coatLights=`
  float lightPower=seam*(.37+travel*.94+coatCharge*.9)+glint*coatMotion;
  outgoingLight+=coatGlow*(lightPower+.12*coatCharge*paint.r)*coverage;
  outgoingLight+=coatMetal*(.055+.095*travel)*paint.g*coverage;
+ if(coatStage>.5){
+  // A travelling line stays in the object's coordinates across the gallery,
+  // the inspection animation and either first-person hand preference.
+  float trail=level*2.4+lane*.45;
+  if(coatKind<1.5)trail+=.38*abs(sin(lane*9.42))-.17*coatTime;
+  else if(coatKind<2.5)trail+=.54*sin(13.*lane-coatTime*1.4)+.12*cos(39.*lane+coatTime);
+  else if(coatKind<3.5)trail+=.42*clamp(16.*(lane-.34),0.,1.)-.51*clamp(14.*(lane-.72),0.,1.);
+  else if(coatKind<4.5)trail+=.36*cos(18.*lane+level*3.-coatTime*.82);
+  else if(coatKind<5.5)trail+=abs(fract(lane*7.)-.5)*1.51;
+  else trail+=.59*clamp(15.*(lane-.52),0.,1.)-.44*clamp(12.*(lane-.31),0.,1.);
+  float mark=abs(fract(trail)-.5);
+  float aa=min(.09,.5*fwidth(trail));
+  float line=1.-smoothstep(.006,.025+aa,mark);
+  float bloom=1.-smoothstep(.0,.18+aa,mark);
+  float wave=fract(lane*1.65+.10*level+coatTime*.32);
+  float runner=pow(max(0.,1.-abs(wave-.5)*2.),5.);
+  float wake=coatStage*.28*seam+paint.g*.22*travel;
+  if(coatStage>1.5)wake+=(.49*line+.096*bloom)*(.39+travel)+runner*.18;
+  if(coatStage>2.5)wake+=runner*(.23+.89*bloom)+.41*line+.055*paint.r;
+  outgoingLight+=coverage*coatGlow*wake;
+  outgoingLight+=vec3(.26)*line*runner*step(2.5,coatStage);
+ }
 `;
 function inlayProgram(mat,uniforms,edge){
  const compile=mat.onBeforeCompile,cacheId=mat.customProgramCacheKey();
@@ -199,7 +222,7 @@ function inspectGlimmers(T,edge,min,span,uniforms){
     vec2 yz=coatSpan.z*offset*(.45+.55*coatCharge);
     vec3 localPoint=vec3(x,yz.y,yz.x);
     gl_Position=projectionMatrix*modelViewMatrix*vec4(${edge?'localPoint':'localPoint.zyx'},1.);
-    spark=sin(f*3.141593)*coatCharge;
+    spark=sin(f*3.141593)*coatCharge*(1.+coatStage*.14);
     gl_PointSize=(9.+16.*position.y)*sqrt(max(spark,0.));
    }`,
   fragmentShader:paletteGLSL+`
@@ -224,6 +247,21 @@ function inspectGlimmers(T,edge,min,span,uniforms){
 export function createSkinRack(T,keys){
  let store;try{store=globalThis.localStorage;}catch{}
  const prefs=skinSelections(keys,store),sheets=new Map(),maps=new Map(),bindings=new Map();
+ // A gallery trial is transient. It cannot overwrite an equipped look on
+ // navigation, and never touches persistent storage until explicitly saved.
+ let trial;
+ const get=key=>trial&&trial.key===key?trial.id:prefs.get(key);
+ const dye=key=>trial&&trial.key===key?trial.v:prefs.dye(key);
+ function cancelTrial(){
+  if(!trial)return;
+  const key=trial.key;trial=null;bindings.get(key)?.apply();
+ }
+ function preview(key,id,v=0){
+  const skin=PRINTS.find(p=>p.id===id);
+  if(!keys.includes(key)||!skin||!Number.isInteger(v)||v<0||v>=Math.max(1,skin.dyes.length))return false;
+  if(trial&&trial.key!==key)cancelTrial();
+  trial={key,id,v};bindings.get(key)?.apply();return true;
+ }
  function sheet(id){
   if(!sheets.has(id))sheets.set(id,inlaySheet(id));
   return sheets.get(id);
@@ -249,14 +287,22 @@ export function createSkinRack(T,keys){
    if(!edge&&m.isMesh&&m.material.isMeshBasicMaterial&&m.material.map)m.name='Original stamp';
   });
   const uniforms={
-   coatMap:{value:null},coatTransform:{value:new T.Vector4(min,1/span,edge?11.9:span<.62?6.25:4.18,edge?0:.004)},
+   coatMap:{value:null},coatStage:{value:0},coatTransform:{value:new T.Vector4(min,1/span,edge?11.9:span<.62?6.25:4.18,edge?0:.004)},
    coatInk:{value:new T.Color()},coatBase:{value:new T.Color()},coatMetal:{value:new T.Color()},coatGlow:{value:new T.Color()},
    coatTime:{value:0},coatKind:{value:0},coatCharge:{value:0},coatMotion:{value:1}
   };
   for(const mat of pieces)inlayProgram(mat,uniforms,edge);
-  const mat=crestMaterial(T,uniforms);
-  let geo=null,active=null,glimmers;
+  const mat=crestMaterial(T,uniforms),haloMat=haloMaterial(T,edge,uniforms);
+  let geo=null,active=null,glimmers,halo;
+  function syncHalo(target){
+   target.getObjectByName('Stage halo')?.removeFromParent();
+   if(halo){
+    const jewel=new T.Mesh(halo,haloMat);jewel.name='Stage halo';
+    jewel.visible=uniforms.coatStage.value>0;target.add(jewel);
+   }
+  }
   function sync(target){
+   syncHalo(target);
    if(target!==display)target.getObjectByName('Inspect lights')?.removeFromParent();
    target.getObjectByName('Skin relief')?.removeFromParent();
    for(const child of target.children)if(child.name==='Original stamp')child.visible=!geo;
@@ -266,9 +312,9 @@ export function createSkinRack(T,keys){
    }
   }
   function apply(){
-   const id=prefs.get(key),on=id!=='stock',index=PRINTS.findIndex(p=>p.id===id);
+   const id=get(key),on=id!=='stock',index=PRINTS.findIndex(p=>p.id===id);
    if(on){
-    const colors=PRINTS[index].dyes[prefs.dye(key)].colors;
+    const colors=PRINTS[index].dyes[dye(key)].colors;
     ['coatInk','coatBase','coatMetal','coatGlow'].forEach((n,i)=>uniforms[n].value.set(colors[i]));
    }
    if(id===active)return;
@@ -276,12 +322,21 @@ export function createSkinRack(T,keys){
    uniforms.coatMap.value=on?texture(id):null;
    uniforms.coatKind.value=index;active=id;
    if(glimmers)glimmers.visible=false;
-   geo?.dispose();
+   geo?.dispose();halo?.dispose();halo=null;uniforms.coatStage.value=0;
    geo=on?crestGeometry(T,key,id,min,span):null;
    for(const obj of targets)sync(obj);
   }
-  function animate(time,charge,inspect){
+  function animate(time,charge,inspect,level){
    if(!geo)return;
+   if(level!==uniforms.coatStage.value){
+    uniforms.coatStage.value=level;
+    if(level&&!halo){
+     halo=haloGeometry(T,key,active,min,span);
+     for(const target of targets)syncHalo(target);
+    }else if(halo){
+     for(const target of targets)target.getObjectByName('Stage halo').visible=level>0;
+    }
+   }
    const fx=prefs.effects();
    const shine=fx&&inspect&&charge>.025;
    if(shine&&!glimmers){
@@ -295,11 +350,15 @@ export function createSkinRack(T,keys){
   bindings.set(key,{apply,animate,mirror(obj){targets.add(obj);sync(obj);}});apply();
  }
  function choose(key,id,all=false,v){
+  if(v===undefined&&id===get(key))v=dye(key);
   if(!prefs.set(key,id,all,v))return false;
+  if(all||trial?.key===key)trial=null;
   for(const [k,entry] of bindings)if(all||k===key)entry.apply();
   return true;
  }
  function mirror(key,obj){bindings.get(key)?.mirror(obj);}
- function frame(key,time,charge=0,inspect=false){bindings.get(key)?.animate(time,charge,inspect);}
- return {bind,choose,mirror,frame,get:prefs.get,dye:prefs.dye,effects:prefs.effects,swatch};
+ function frame(key,time,charge=0,inspect=false,level=0){
+  bindings.get(key)?.animate(time,charge,inspect,Number.isInteger(level)&&level>=1&&level<=3?level:0);
+ }
+ return {bind,choose,mirror,frame,get,dye,preview,cancelTrial,effects:prefs.effects,swatch};
 }

@@ -5,7 +5,7 @@ const exportMatch=source.match(/export\s*\{([^}]+)\};?\s*$/);
 if(!exportMatch)throw new Error('Three.js export format is not supported');
 const exports=exportMatch[1].split(',').map(item=>{const parts=item.trim().split(/\s+as\s+/);return parts.length===2?parts[1]+':'+parts[0]:parts[0];}).join(',');
 const three='const THREE=(()=>{'+source.slice(0,exportMatch.index)+'\nreturn {'+exports+'};})();';
-const bundle=['maps','relay','station','navigation','utility','ai','blades','core','hands','effects','flair','casings','motion','districts','props','environment','gloves','inlays','crests','skins','actors','posters','crew','armory','observer','record','practice','court','range','game'].map(file=>read('./dist/'+file+'.js')
+const bundle=['maps','relay','station','navigation','utility','ai','blades','core','hands','effects','flair','casings','motion','districts','props','environment','gloves','inlays','awakening','crests','halo','skins','actors','posters','crew','armory','observer','record','practice','court','range','game'].map(file=>read('./dist/'+file+'.js')
  .replace(/^import .*;\s*$/gm,'').replace(/^export \{[^}]+\};$/gm,'').replace(/^export /gm,'')).join('\n');
 const code='(()=>{\n'+three+'\n'+bundle+'\n})();';
 const html=read('./dist/index.html').replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+read('./dist/style.css')+'</style>').replace('<script type="module" src="./game.js"></script>',()=>'<script>'+code.replace(/<\/script/gi,'<\\/script')+'</script>');

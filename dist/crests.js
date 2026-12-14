@@ -11,8 +11,12 @@ const seats={
  crown: [.581,-.009,.035,.029,.73],
  edge:  [.506,.000,.007,.0155,.95]
 };
+export function crestSeat(key,minimum,span){
+ const [u,y,z,r,stretch]=seats[key];
+ return {center:minimum+u*span,y,z,r,stretch,lift:key==='ar'||key==='sniper'?.017:0};
+}
 export function crestGeometry(T,key,id,minimum,span){
- const [u,y,z,r,stretch]=seats[key],center=minimum+u*span,isEdge=key==='edge';
+ const {center,y,z,r,stretch,lift}=crestSeat(key,minimum,span),isEdge=key==='edge';
  const pos=[],role=[],axis=[],tau=2*Math.PI;
  // Local roles are ink, enamel, polished trim, light, crystal and pale metal.
  function face(p,q,s,tone){
@@ -26,9 +30,8 @@ export function crestGeometry(T,key,id,minimum,span){
     // A raised detail on the left face overlaps the medallion on these two
     // meshes. Seat the centre above it, taper the outer tips back to the
     // enamel and keep the bottom vertices anchored to the original surface.
-    const lift=side<0&&(key==='ar'||key==='sniper')?.017:0;
     const taper=Math.max(0,Math.min(1,(6.25-Math.abs(a))/3.25));
-    const depth=side*(z+c*r+(c<=-.2?0:lift*taper));
+    const depth=side*(z+c*r+(c<=-.2||side>0?0:lift*taper));
     if(isEdge)pos.push(along,level,depth);else pos.push(depth,level,along);
     role.push(tone);axis.push(a,b);
    }

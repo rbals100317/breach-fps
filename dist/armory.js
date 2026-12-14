@@ -1,3 +1,4 @@
+import {STEPS,COURT_STEPS,MATCH_STEPS,skinSigil} from './awakening.js';
 import {PRINTS} from './skins.js';
 import {castStudio} from './crew.js';
 import {createCasings} from './casings.js';
@@ -25,7 +26,7 @@ export function iconFor(key){
  return '<svg class="weapon-icon" viewBox="0 0 100 35" aria-hidden="true"><path fill-rule="evenodd" d="'+paths[key]+'"/></svg>';
 }
 
-export function createArmory(T,renderer,kit,$,show,stageEffect){
+export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange){
  const guns=[...PRIMARY,...SIDEARMS];
  const info={
   frag:{finish:'적갈색 · 오렌지',tag:'범위 안에서 체력이 줄어듭니다. 벽에 가려진 캐릭터는 영향을 받지 않아요.'},
@@ -175,7 +176,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   }
   const charge=p.action==='inspect'?Math.sin(ratio*Math.PI):p.action==='draw'?Math.sin(draw*Math.PI):
    p.action==='swing'?Math.sin(ratio*Math.PI):0;
-  kit.skins.frame(selected,p.elapsed,charge,!!inspect);
+  kit.skins.frame(selected,p.elapsed,charge,!!inspect,level);
   const walk=p.action==='walk'?previewStride(p.elapsed):null;
   if(p.model){
    const glint=p.action==='fire'?pulsePreview(p.elapsed,$('flare').value==='dim'):null;
@@ -213,6 +214,45 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  }
  const rack=$('skinList'),skinButtons=new Map();
  const dyeButtons=[...$('skinDyes').children];
+ let level=0,trial=false;
+ const stages=[...$('stagePanel').querySelectorAll('[data-stage]')];
+ function stageUI(){
+  const id=kit.skins.get(selected),stock=id==='stock',edge=selected===blade;
+  $('startTrial').hidden=false;
+  $('startTrial').textContent=trial?'취소':stock?'✦　각성 스킨 체험':'스킨 체험';
+  $('startTrial').title=trial?'체험을 끝내고 저장된 스킨으로 복귀':'저장한 스킨을 바꾸지 않고 체험합니다';
+  $('stageStrip').hidden=stock;
+  $('stageAction').hidden=!trial&&(stock||edge);
+  $('stageAction').textContent=trial?'이 장비에 저장':'연습장으로　↗';
+  $('stageAction').title=trial?'현재 스킨과 색상을 이 장비에 저장합니다':'현재 장비를 고른 상태로 연습장에 입장합니다';
+  $('stageSeal').innerHTML=skinSigil(id,level);
+  $('stageName').textContent=(trial?'스킨 체험':'각성 미리보기')+'　·　'+STEPS[level];
+  $('stageRule').textContent=level?'경기 '+MATCH_STEPS[level-1]+'연속 처치'+(edge?'':'　/　연습 '+COURT_STEPS[level-1]+'연속 성공'):'단계를 선택해 비교하세요';
+  for(const b of stages){
+   const n=Number(b.dataset.stage);
+   b.setAttribute('aria-pressed',String(n===level));
+   b.title=n?STEPS[n]+' 효과와 소리 미리보기':'기본 스킨 효과로 비교';
+  }
+  $('skinAll').textContent=trial?'전체에 저장':'전체에 적용';
+ }
+ function trySkin(){
+  trial=true;level=3;
+  const saved=kit.skins.get(selected);
+  kit.skins.preview(selected,saved==='stock'?'aurora':saved,kit.skins.dye(selected));
+  syncSkin();
+ }
+ function endTrial(){kit.skins.cancelTrial();trial=false;}
+ $('startTrial').onclick=()=>{if(trial){endTrial();level=0;syncSkin();}else trySkin();};
+ stages.forEach(b=>b.onclick=()=>{
+  level=Number(b.dataset.stage);stageUI();
+  if(level)chime(kit.skins.get(selected),level);
+ });
+ $('stageAction').onclick=()=>{
+  if(trial){
+   const id=kit.skins.get(selected),v=kit.skins.dye(selected);
+   if(kit.skins.choose(selected,id,false,v)){trial=false;syncSkin();$('stageName').textContent='저장 완료 ✓';}
+  }else if(WEAPONS[selected]){const key=selected;close();tryRange(key);}
+ };
  function syncSkin(){
   const current=PRINTS.find(s=>s.id===kit.skins.get(selected));
   const entry=WEAPONS[selected]||BLADES[selected],v=kit.skins.dye(selected),dye=current.dyes[v];
@@ -221,7 +261,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   background(light);
   $('skinName').textContent=current.label;
   $('armFinish').textContent=dye?current.finish+'　/　'+dye.name:entry.finish;
-  $('skinAll').textContent='전체에 적용';
+  stageUI();
   $('skinDyes').hidden=$('skinFX').hidden=!dye;
   $('skinFX').setAttribute('aria-pressed',String(fx));
   $('skinFX').textContent=fx?'빛 효과 켬':'빛 효과 끔';
@@ -246,14 +286,19 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   }
  }
  function selectSkin(id,all=false,v){
-  if(!kit.skins.choose(selected,id,all,v))return;
+  if(trial&&!all){
+   if(!kit.skins.preview(selected,id,v??(kit.skins.get(selected)===id?kit.skins.dye(selected):0)))return;
+  }else{
+   if(!kit.skins.choose(selected,id,all,v))return;
+   trial=false;
+  }
   syncSkin();
   if(all)$('skinAll').textContent='전체 적용 ✓';
  }
  dyeButtons.forEach((b,i)=>b.onclick=()=>selectSkin(kit.skins.get(selected),false,i));
  $('skinFX').onclick=()=>{kit.skins.effects(!kit.skins.effects());syncSkin();};
  function skinPanel(showPanel){
-  $('skinRack').hidden=!showPanel;
+  $('skinRack').hidden=$('stagePanel').hidden=!showPanel;
   if(!showPanel){background();return;}
   if(!skinButtons.size)for(const {id,label} of PRINTS){
    const b=document.createElement('button');
@@ -270,6 +315,14 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  function pick(key){
   stop();
   const item=UTILITIES[key],knife=BLADES[key],character=crew.keys.includes(key);
+  if(trial&&key!==selected){
+   kit.skins.cancelTrial();
+   if(item||character){trial=false;level=0;}
+   else{
+    const saved=kit.skins.get(key);
+    kit.skins.preview(key,saved==='stock'?'aurora':saved,kit.skins.dye(key));
+   }
+  }
   const comparing=character&&keys===crew.keys&&selected!==key;
   $('armCrew').setAttribute('aria-pressed',String(character));
   ui.classList.toggle('cast',character);
@@ -357,11 +410,11 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   list.appendChild(b);
  }
  function open(){
-  active=true;show('menu',false);show('armory');pick($('loadout').value);
+  level=0;active=true;show('menu',false);show('armory');pick($('loadout').value);
   $('armBack').focus({preventScroll:true});
  }
  function close(){
-  stop();
+  stop();endTrial();level=0;
   enlarge(false);active=false;drag=null;show('armory',false);show('menu');$('openArmory').focus({preventScroll:true});
  }
  $('openArmory').onclick=open;$('armBack').onclick=close;
@@ -377,7 +430,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   save();pick(selected);
  };
  node.onpointerdown=e=>{
-  if(e.button!==0||preview)return;
+  if(e.button!==0||preview||e.target.closest('#stagePanel'))return;
   node.setPointerCapture(e.pointerId);drag=e.pointerId;lastPos=[e.clientX,e.clientY];rotateIdle=false;
  };
  node.onpointermove=e=>{
@@ -391,7 +444,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  node.ondblclick=e=>{if(!e.target.closest('button'))reset();};
  function keyboard(e){
   if(e.code==='Escape'){if(ui.classList.contains('expanded'))enlarge(false);else close();return;}
-  if(e.code==='Space'&&$('skinRack').contains(e.target))return;
+  if(e.code==='Space'&&($('skinRack').contains(e.target)||$('stagePanel').contains(e.target)))return;
   if(keys===crew.keys)crew.keyboard(e);
   if(preview&&!e.repeat&&e.code==='KeyZ')$('armExpand').click();
   if(preview&&(e.code==='Period'||e.code==='Comma')){
@@ -431,7 +484,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   renderer.setScissor(rect.left,innerHeight-rect.bottom,w,h);
   renderer.setScissorTest(true);
   try{
-   if(!preview)kit.skins.frame(selected,t);
+   if(!preview)kit.skins.frame(selected,t,0,false,level);
    const lens=preview?stage(t):cam;
    if(lens)renderer.render(scene,lens);
   }finally{
@@ -463,5 +516,5 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  function portrait(){
   open();pick(crew.current);crew.magnify();
  }
- return {showcase,portrait,get selected(){return selected},get active(){return active},get preview(){return preview?.action||null},get casingCount(){return brass.count},get blade(){return blade},keyboard,render};
+ return {showcase,portrait,awaken(){open();trySkin();},get trial(){return trial;},get level(){return level;},get selected(){return selected},get active(){return active},get preview(){return preview?.action||null},get casingCount(){return brass.count},get blade(){return blade},keyboard,render};
 }

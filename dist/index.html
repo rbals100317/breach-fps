@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="확장된 전장 4개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전과 거점전. 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 5.6 — Tactical FPS</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="확장된 전장 4개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전과 거점전. 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 5.7 — Tactical FPS</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
@@ -27,7 +27,7 @@
    </button>
   </div>
   <div class="setup-row"><label>CPU 난이도<select id="difficulty"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label><label>주무기<select id="loadout"></select></label><label>보조무기<select id="sidearm"></select></label></div>
-  <button id="openArmory"><svg viewBox="0 0 24 24"><path d="M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5V14"/></svg> 무기고 <small>스킨 6종 · 색상 18종 · 대원 6</small><b>›</b></button>
+  <button id="openArmory"><svg viewBox="0 0 24 24"><path d="M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5V14"/></svg> 무기고 <small>각성 스킨 6종 · 색상 18종 · 대원 6</small><b>›</b></button>
   <button id="deploy" class="primary"><span class="play-triangle"></span> 경기 시작 <small>ENTER ↵</small></button>
  </section>
  <aside class="map-caption">
@@ -61,6 +61,20 @@
     </div>
    </div>
    <div id="turntable" aria-label="드래그로 모델 회전, 휠로 확대 및 축소">
+    <div id="stagePanel" hidden>
+     <button id="startTrial" title="저장한 스킨을 바꾸지 않고 체험합니다" hidden>✦　각성 스킨 체험</button>
+     <div id="stageStrip" hidden>
+      <span id="stageSeal" aria-hidden="true"></span>
+      <div class="stage-head"><b id="stageName"></b><small id="stageRule"></small></div>
+      <div class="stage-tabs" role="group" aria-label="각성 단계 미리보기">
+       <button data-stage="0">기본</button>
+       <button data-stage="1" aria-label="1단계 점화">Ⅰ</button>
+       <button data-stage="2" aria-label="2단계 공명">Ⅱ</button>
+       <button data-stage="3" aria-label="3단계 각성">Ⅲ</button>
+      </div>
+     </div>
+     <button id="stageAction" hidden></button>
+    </div>
     <div id="armLegend"><b id="armBeat"></b><small><span>H 좌우 전환　/　</span><span id="compareHint">← → 모델 비교　/　</span>스페이스 재생 · 정지　/　, . 한 프레임 이동</small></div>
     <div id="clipNav" hidden role="group" aria-label="같은 장면에서 모델 비교">
      <button id="clipPrev" aria-label="이전 모델" title="이전 모델 (←)">‹</button>
@@ -122,6 +136,7 @@
   <div class="range-tips" id="rangeTips"></div>
  </div>
  <div id="rangeLive" hidden>
+  <div class="stage-toast" id="rangeStage" role="status" hidden></div>
   <div id="rangeMeter">
    <div>점수<b id="rangeScore">0</b></div>
    <div class="timer" id="rangeClock">0:30</div>
@@ -181,6 +196,7 @@
  </div>
 </section>
 <div id="hud" class="hidden">
+ <div class="stage-toast" id="gameStage" role="status" hidden></div>
  <div id="dazzle"></div><div id="dazzleText" class="hidden">섬광 효과</div>
  <div id="packBar" aria-label="투척 장비와 근접 무기">
   <span id="pack-frag" style="--tint:#ff9b59"><kbd>3</kbd><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3m10-10 3-3"/></svg>수류탄</span>

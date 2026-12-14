@@ -1,10 +1,24 @@
-# BREACH 5.6
+# BREACH 5.7
 
 **[게임 시작](https://rbals100317.github.io/breach-fps/)　·　[대원 6명](https://rbals100317.github.io/breach-fps/#crew)　·　[사격 모션](https://rbals100317.github.io/breach-fps/#fire)　·　[폭발 효과](https://rbals100317.github.io/breach-fps/#effects)　·　[단일 HTML 실행판](https://rbals100317.github.io/breach-fps/BREACH.html)**
 
 [3D 무기고](https://rbals100317.github.io/breach-fps/#armory)　·　[양손 모션](https://rbals100317.github.io/breach-fps/#hands)　·　[근접 무기](https://rbals100317.github.io/breach-fps/#blades)　·　[거점전](https://rbals100317.github.io/breach-fps/#relay)　·　[CPU 관찰](https://rbals100317.github.io/breach-fps/#cpu)
 
 네 개의 전장에서 CPU와 겨루는 브라우저용 3D FPS입니다. 데스크톱 Chrome 또는 Edge에서 마우스와 키보드로 플레이하세요. WebGL 2와 하드웨어 가속이 필요합니다. 단일 HTML 실행판을 파일로 저장하면 오프라인에서도 열 수 있습니다.
+
+## 5.7 · 각성 스킨
+
+[**각성 스킨 체험**](https://rbals100317.github.io/breach-fps/#awaken)에서 스킨과 색상을 바꿔 보고, 기본과 Ⅰ · Ⅱ · Ⅲ 버튼으로 단계를 비교하세요. 장착한 스킨이 없으면 오로라가 먼저 보입니다. **이 장비에 저장** 또는 **전체에 저장**을 눌러야 체험한 선택이 남습니다. 취소하거나 무기고를 나가면 이전 선택이 유지됩니다.
+
+| 단계 | 경기 연속 처치 | 연습장 연속 성공 | 외형 |
+| --- | --- | --- | --- |
+| Ⅰ 점화 | 1 | 1 | 중앙 문양 주위에 빛이 켜집니다. |
+| Ⅱ 공명 | 2 | 3 | 입체 장식과 표면에 움직이는 무늬가 더해집니다. |
+| Ⅲ 각성 | 3 | 5 | 스킨마다 다른 바깥 장식이 펼쳐집니다. |
+
+- 각 단계에 도달하면 스킨 문양과 짧은 효과음이 나옵니다. 단계는 연속 기록을 따르며 점수, 판정, 장비 성능에는 영향을 주지 않습니다.
+- 무기고에서 저장한 총기를 고른 후 **연습장으로**를 누르면 해당 장비로 표적 연습을 시작할 수 있습니다. 미리보기 단계는 실제 경기에 이어지지 않습니다.
+- **빛 효과**를 끄면 움직이는 장식이 멈춥니다. 효과음은 게임 음량 설정을 따릅니다.
 
 ## 5.6 · 입체 스킨과 색상
 

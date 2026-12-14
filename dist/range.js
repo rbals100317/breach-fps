@@ -1,10 +1,12 @@
+import {stageMeter} from './awakening.js';
 import {practiceRound,practiceRecords,EXERCISES} from './practice.js';
 import {createCourt,COURT} from './court.js';
 import {PRINTS} from './skins.js';
 import {WEAPONS,clamp} from './core.js';
 import {placeGun} from './motion.js';
 
-export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone){
+export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone,chime){
+ const meter=stageMeter($('rangeStage'),kit.skins,chime,true);
  const ui=$('practice'),field=$('rangePlay'),reticle=$('rangeReticle');
  const pointer=new T.Vector2(),beam=new T.Vector3(),held=new Set();
  const foreground=new T.Scene(),rig=new T.Group(),cam=new T.PerspectiveCamera(58,1,.015,5);
@@ -63,13 +65,13 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone){
   if(!play)release();
  }
  function setup(){
-  panel('setup');chooseMode();court.clear();yaw=pitch=x=z=0;
+  meter.reset();panel('setup');chooseMode();court.clear();yaw=pitch=x=z=0;
   $('rangeGo').focus({preventScroll:true});
  }
- function open(){
+ function open(key){
   if(screen!=='closed')return;
   court??=createCourt(T);
-  $('rangeGear').value=$('loadout').value;show('menu',false);show('practice');setup();
+  $('rangeGear').value=WEAPONS[key]?key:$('loadout').value;show('menu',false);show('practice');setup();
  }
  function close(){
   screen='closed';release();equipment?.g.removeFromParent();equipment=null;court.clear();
@@ -93,7 +95,7 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone){
   guide();hud();
  }
  function begin(){
-  chosen=$('rangeGear').value;
+  meter.reset();chosen=$('rangeGear').value;
   side=WEAPONS[chosen].side?$('loadout').value:$('sidearm').value;
   round=practiceRound({mode,duration:duration()});
   yaw=pitch=x=z=clock=burst=0;count=1.5;lastCue=-1;
@@ -152,7 +154,7 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone){
   else if(screen==='setup')close();
   else setup();
  }
- $('openRange').onclick=open;
+ $('openRange').onclick=()=>open();
  $('rangeExit').onclick=()=>screen==='play'?pause():close();
  $('rangeGo').onclick=$('rangeRetry').onclick=begin;
  $('rangeEnd').onclick=()=>{round.finish();results(false);};
@@ -238,7 +240,8 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone){
   cam.fov=2*Math.atan(Math.tan(29*Math.PI/180)*100/settings.modelSize)*180/Math.PI;
   cam.aspect=aspect;cam.updateProjectionMatrix();
   rig.position.y=mouseLook?0:-.094;
-  kit.skins.frame(equipment.key,clock,burst/.38);
+  const stage=meter.sync(equipment.key,s.combo,s.elapsed);
+  kit.skins.frame(equipment.key,clock,burst/.38,false,stage);
   placeGun(equipment,{time:clock,shotAge:age,shotIndex:s.shots,dim:settings.flare==='dim',draw:1-progress,
    bob:held.size?.48:0,motion:settings.movement/100});
   renderer.clearDepth();renderer.render(foreground,cam);
@@ -247,7 +250,7 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone){
  function snapshot(){
   if(screen==='closed')return null;
   const s=state(),lens=court.lens;
-  return {screen,phase:s.phase,mode,duration:s.duration,remaining:s.timeToGo,control:mouseLook?'look':'cursor',
+  return {screen,stage:meter.level,phase:s.phase,mode,duration:s.duration,remaining:s.timeToGo,control:mouseLook?'look':'cursor',
    score:s.score,shots:s.shots,hits:s.hits,streak:s.combo,elapsed:s.elapsed,best:records.best(mode,s.duration),
    gear:screen==='setup'?$('rangeGear').value:equipment.key,
    targets:s.targets.map(t=>{
@@ -255,5 +258,5 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone){
     return [Math.round((p.x+1)*innerWidth/2),Math.round((1-p.y)*innerHeight/2)];
    })};
  }
- return {get active(){return screen!=='closed'},keyboard,render,snapshot};
+ return {open,get active(){return screen!=='closed'},keyboard,render,snapshot};
 }
