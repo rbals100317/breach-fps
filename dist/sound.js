@@ -75,35 +75,33 @@ export function renderReport(key,variation=0){
    out[i]=peak*Math.tanh(sample*1.13)*Math.min(1,(count-i-1)/650);
   }
  }
+ balanceAttack(key,stereo);
  return stereo;
 }
 
-// Inharmonic modes and contact noise. Short, uneven strikes inside each
-// impact suggest a thin metal object tipping and rattling against a surface.
-export function renderClink(variation=0){
- const rate=FX_RATE,out=new Float32Array(Math.ceil(.226*rate));
- const rand=fxRandom(8547381+variation*1267123);
- const pitch=(1+.068*rand())*fxTau/rate,second=Math.round(rate*(.017+.008*rand()));
- const modes=[[807,.14,.008],[1190,.17,.013],[1720,.18,.023],[2712,.22,.037],
-  [3045,.17,.028],[3920,.20,.032],[4644,.16,.024],[5793,.115,.021],[7580,.10,.013],[9368,.06,.011]];
- const chatter=second+Math.round(rate*(.034+.016*rand()));
- for(const [frequency,amp,decay] of modes){
-  const step=pitch*frequency*(1+rand()*.046),loss=Math.exp(-1/(decay*rate));
-  for(const [start,k] of [[0,1],[second,.65],[chatter,.33]]){
-   let level=amp*k*(1+.26*rand());
-   for(let i=start;i<out.length&&level>.00015;i++,level*=loss)out[i]+=level*Math.sin(step*(i-start));
+// Match the short attack and the full leading edge of all three takes
+// to the louder 5.8 levels. This is done once, before playback. Leave
+// the rest of the sample (especially the stereo echo) untouched.
+const attackLevels={
+ ar:[.361,.276],swift:[.325,.215],sniper:[.479,.439],nival:[.487,.402],
+ forge:[.392,.316],pistol:[.345,.242],crown:[.445,.370]
+};
+function balanceAttack(key,channels){
+ const [front,body]=attackLevels[key],split=.012*FX_RATE,end=.045*FX_RATE,blend=.002*FX_RATE;
+ let early=0,late=0;
+ for(const data of channels){
+  for(let i=0;i<split;i++)early+=data[i]**2;
+  for(let i=split;i<end;i++)late+=data[i]**2;
+ }
+ const a=front*Math.sqrt(2*split/early);
+ const b=Math.sqrt(2*(body**2*end-front**2*split)/late);
+ for(const data of channels){
+  for(let i=0;i<end+blend;i++){
+   const g=i<end?a+(b-a)*clamp((i-split)/blend+.5,0,1):b+(1-b)*(i-end)/blend;
+   const x=data[i]*g;
+   data[i]=Math.abs(x)<.92?x:Math.sign(x)*(.92+.045*Math.tanh((Math.abs(x)-.92)/.045));
   }
  }
- let low=0,body=0;
- for(let i=0;i<out.length;i++){
-  const n=rand();low+=.57*(n-low);body+=.25*(low-body);
-  const dt=i/rate;
-  const knock=Math.exp(-dt/.004)+(i>=second?.65*Math.exp((second-i)/(rate*.003)):0)+
-   (i>=chatter?.39*Math.exp((chatter-i)/(rate*.002)):0);
-  const grit=knock*(.63*(n-low)+.54*low+.35*body);
-  out[i]=Math.tanh(.53*out[i]+grit)*Math.min(1,i/4,(out.length-i-1)/200);
- }
- return out;
 }
 
 // Leave quiet sounds alone. The smooth ceiling also covers simultaneous
@@ -120,79 +118,88 @@ export function fxCeiling(ctx){
 export function soundRack(ctx,master){
  const jitter=fxRandom(344713);
  const samples=new Map(),voices=new Set(),turns=new Map();
- const reports=ctx.createGain(),metal=ctx.createGain();
- reports.connect(master);metal.connect(master);
- function mix(report,clink){
-  for(const [bus,value] of [[reports,report],[metal,clink]])bus.gain.value=clamp(value,0,1);
- }
+ const reports=ctx.createGain();
+ reports.connect(master);
+ let foreground=null,readyAt=0;
+ function mix(level){reports.gain.value=clamp(level,0,1);}
  function buffer(key,index){
   const id=key+index;
   if(!samples.has(id)){
-   const data=key==='metal'?[renderClink(index)]:renderReport(key,index);
-   const buf=ctx.createBuffer(data.length,data[0].length,FX_RATE);
+   const data=renderReport(key,index);
+   const buf=ctx.createBuffer(2,data[0].length,FX_RATE);
    data.forEach((channel,i)=>buf.getChannelData(i).set(channel));
    samples.set(id,buf);
   }
   return samples.get(id);
  }
- function warm(){
-  const keys=['metal',...Object.keys(acoustics)];
-  const queue=[0,1,2].flatMap(i=>keys.map(k=>[k,i])).concat([['metal',3],['metal',4]]);
+ function prime(){
+  // Open the output with silence on the user's gesture. Never ramp the
+  // master or consume a shot variation while the audio device starts up.
+  if(readyAt>ctx.currentTime)return;
+  readyAt=ctx.currentTime+.035;
+  const wake=ctx.createBufferSource();
+  wake.buffer=ctx.createBuffer(1,Math.ceil(.04*ctx.sampleRate),ctx.sampleRate);
+  wake.connect(master);wake.onended=()=>wake.disconnect();wake.start();
+ }
+ function warm(preferred){
+  const keys=Object.keys(acoustics).filter(k=>k!==preferred);
+  const takes=[0,1,2];
+  const queue=takes.flatMap(i=>keys.map(k=>[k,i]));
+  if(acoustics[preferred])queue.unshift(...takes.map(i=>[preferred,i]));
   const run=()=>{
    const entry=queue.shift();
    if(ctx.state==='closed'||!entry)return;
    buffer(...entry);if(queue.length)schedule();
   };
-  const schedule=()=>globalThis.requestIdleCallback?globalThis.requestIdleCallback(run,{timeout:400}):setTimeout(run,35);
+  const schedule=()=>globalThis.requestIdleCallback?globalThis.requestIdleCallback(run,{timeout:320}):setTimeout(run,25);
   schedule();
  }
- function release(v){
-  const now=ctx.currentTime;
-  v.env.gain.setTargetAtTime(0,now,.003);
-  v.source.stop(now+.016);voices.delete(v);
+ function release(v,at){
+  v.env.gain.setTargetAtTime(0,at,.002);
+  v.source.stop(at+.012);
  }
  function clear(){
-  for(const v of voices)release(v);
+  for(const v of voices)release(v,ctx.currentTime);
+  voices.clear();foreground=null;
  }
- function play(key,bus,gain,rate,pan,cutoff,delay,background=false){
-  if(!bus.gain.value||!master.gain.value||ctx.state==='closed')return;
+ function shot(key,distance=0,when=0){
+  if(!acoustics[key]||!reports.gain.value||!master.gain.value||ctx.state==='closed')return;
+  const far=distance>0;
   if(voices.size>=40){
    const oldest=Array.from(voices).find(v=>v.background);
-   if(!oldest&&background)return;
-   release(oldest||voices.values().next().value);
+   if(!oldest&&far)return;
+   const drop=oldest||voices.values().next().value;
+   release(drop,ctx.currentTime);voices.delete(drop);
   }
-  const index=turns.get(key)||0;
-  turns.set(key,(index+1)%(key==='metal'?5:3));
+  const take=(far?'cpu:':'local:')+key,index=turns.get(take)||0;
+  turns.set(take,(index+1)%3);
   const source=ctx.createBufferSource(),env=ctx.createGain();
   source.buffer=buffer(key,index);
-  source.playbackRate.value=rate;
-  env.gain.value=gain;
-  let end=source;
-  if(cutoff){
+  let at=Math.max(ctx.currentTime,when,readyAt);
+  if(far){
+   source.playbackRate.value=1+jitter()*.021;
+   env.gain.value=.39/(1+(distance/20)**2);
    const filter=ctx.createBiquadFilter();
-   filter.type='lowpass';filter.frequency.value=cutoff;filter.Q.value=-3;
-   end.connect(filter);end=filter;
+   filter.type='lowpass';filter.frequency.value=Math.max(950,7500/(1+distance/12));filter.Q.value=-3;
+   source.connect(filter);filter.connect(env);
+  }else{
+   // Retire only the previous local tail. On a slow render frame, two
+   // simulation ticks can arrive together. Keep their attacks distinct.
+   if(foreground){
+    at=Math.max(at,Math.min(foreground.at+.045,at+.075));
+    release(foreground,at);
+   }
+   env.gain.value=1;source.connect(env);
   }
-  if(pan&&ctx.createStereoPanner){
-   const stereo=ctx.createStereoPanner();stereo.pan.value=pan;
-   end.connect(stereo);end=stereo;
-  }
-  end.connect(env);env.connect(bus);
-  const voice={source,env,background};
+  env.connect(reports);
+  const voice={source,env,at,background:far};
   voices.add(voice);
-  source.onended=()=>{voices.delete(voice);source.disconnect();env.disconnect();};
-  source.start(ctx.currentTime+delay);
+  if(!far)foreground=voice;
+  source.onended=()=>{
+   if(voice===foreground)foreground=null;
+   voices.delete(voice);source.disconnect();env.disconnect();
+  };
+  source.start(at);
  }
- function shot(key,distance=0){
-  if(!acoustics[key])return;
-  const far=distance>0;
-  const gain=far?.39/(1+(distance/20)**2):1;
-  play(key,reports,gain,1+jitter()*.021,0,far?Math.max(950,7500/(1+distance/12)):0,0,far);
- }
- function clink(size,hit,speed,sign,delay=0){
-  const gain=[0,.31,.167,.087][hit]*clamp(Math.sqrt(speed/5),.64,1.1);
-  const rate=clamp(.047/size,.87,1.15)*(1+jitter()*.057);
-  play('metal',metal,gain,rate,sign*(.46+.115*jitter()),0,delay);
- }
- return {shot,clink,mix,clear,warm};
+ return {shot,mix,clear,warm,prime};
 }

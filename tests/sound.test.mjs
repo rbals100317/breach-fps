@@ -1,9 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import * as T from '../dist/vendor/three.module.js';
 import {WEAPONS} from '../dist/core.js';
-import {createCasings} from '../dist/casings.js';
-import {renderReport,renderClink,FX_RATE,soundRack,fxCeiling} from '../dist/sound.js';
+import {renderReport,FX_RATE,soundRack,fxCeiling} from '../dist/sound.js';
 
 function rms(signal,start,end,low=false){
  const from=Math.floor(start*FX_RATE),to=Math.floor(end*FX_RATE);
@@ -50,73 +48,74 @@ test('SPECTRE and NIVAL have more bass, longer stereo returns and stronger attac
  }
 });
 
-test('Metal samples change in tone and fade out while short impacts remain audible',()=>{
- const samples=Array.from({length:5},(_,i)=>renderClink(i));
- assert.equal(new Set(samples.map(a=>a[143])).size,5);
- for(const data of samples){
-  assert.ok(data.every(v=>Math.abs(v)<.85));
-  assert.ok(rms(data,0,.02)>.12&&rms(data,.15,.2)<.008);
+test('All three takes open at a matched level without muting the initial attack',()=>{
+ for(const key of Object.keys(WEAPONS)){
+  const levels=[0,1,2].map(n=>{
+   const pair=renderReport(key,n);
+   return [.012,.045].map(end=>10*Math.log10(pair.reduce((e,d)=>e+rms(d,0,end)**2,0)/2));
+  });
+  for(const ms of [0,1]){
+   const values=levels.map(l=>l[ms]);
+   assert.ok(Math.max(...values)-Math.min(...values)<.13,key+' '+values);
+   assert.ok(Math.min(...values)>-14);
+  }
  }
-});
-
-test('The listen button and studio use the same three contacts, timing and handedness as the floor',()=>{
- const calls=[],fx=createCasings(T,new T.Group(),8,(...args)=>calls.push(args));
- const flat={solids:[],stairs:[]};
- fx.sample('crown',1);assert.equal(calls.length,0);
- fx.sample('sniper',-1);
- const sample=calls.splice(0);
- assert.deepEqual(sample.map(c=>c[1]),[1,2,3]);
- assert.ok(sample.every(c=>c[3]===-1&&c[4]>.45&&c[4]<1.5));
- const times=[];
- fx.emit('sniper',new T.Vector3(0,1.43,0),null,-1,true);
- for(let frame=1;frame<=180;frame++){
-  fx.advance(1/120,flat);
-  if(calls.length>times.length)times.push(frame/120);
- }
- assert.equal(times.length,3);
- assert.ok(times.every((t,i)=>Math.abs(t-sample[i][4])<.04));
- calls.length=0;fx.clear();
- fx.emit('ar',new T.Vector3(0,1,0),null,1,false);
- for(let i=0;i<20;i++)fx.advance(.1,flat);
- assert.equal(calls.length,0);
- fx.prepare({key:'ar',g:new T.Group()},'fire',1.7,()=>{});
- fx.seek(.82);fx.seek(.5);fx.hear(.4,.4,1);assert.equal(calls.length,0);
- fx.hear(.4,1.24,1);assert.ok(calls.length>=1);
- const n=calls.length;fx.hear(1.24,0,1);assert.equal(calls.length,n);
- fx.hear(.4,1.24,1);assert.equal(calls.length,2*n);
 });
 
 function fakeContext(){
- const starts=[],stops=[],pans=[];
+ const starts=[],stops=[],fades=[];
  const node=()=>({connect:n=>n,disconnect(){}});
- const gain=()=>({...node(),gain:{value:1,setTargetAtTime(){}}});
+ const gain=()=>({...node(),gain:{value:1,setTargetAtTime:(target,time)=>fades.push([target,time])}});
  const context={
-  currentTime:2,createGain:gain,createWaveShaper:node,
-  createBuffer:(channels,n,rate)=>{assert.equal(rate,FX_RATE);return {channels,getChannelData:()=>new Float32Array(n)};},
-  createBufferSource:()=>({...node(),playbackRate:{},start(time){starts.push({time,buf:this.buffer});},stop(time){stops.push(time);}}),
-  createStereoPanner:()=>{const pan={};pans.push(pan);return {...node(),pan};},
+  currentTime:2,sampleRate:48000,createGain:gain,createWaveShaper:node,
+  createBuffer:(channels,n,rate)=>{
+   const data=Array.from({length:channels},()=>new Float32Array(n));
+   return {channels,rate,data,getChannelData:i=>data[i]};
+  },
+  createBufferSource:()=>({...node(),playbackRate:{value:1},start(time=0){starts.push({time,buf:this.buffer,source:this});},stop(time){stops.push({time,source:this});}}),
   createBiquadFilter:()=>({...node(),frequency:{},Q:{}})
  };
- return {context,starts,stops,pans};
+ return {context,starts,stops,fades};
 }
 
-test('Mix controls isolate the two buses, respect global mute, cap simultaneous voices and stop queued audio',()=>{
- const {context,starts,stops,pans}=fakeContext(),master=context.createGain();
+test('Cold output starts with silence and a full-level first report, with no separate contact samples',()=>{
+ const {context,starts}=fakeContext(),rack=soundRack(context,context.createGain());
+ rack.prime();rack.prime();rack.shot('ar');
+ assert.equal(starts.length,2);
+ assert.ok(starts[0].buf.data[0].every(n=>n===0));
+ assert.ok(starts[1].time>context.currentTime);
+ assert.equal(starts[1].buf.channels,2);
+ assert.deepEqual(starts[1].buf.data,renderReport('ar',0));
+ assert.equal(rack.clink,undefined);
+});
+
+test('A new player shot fades the previous local tail only. CPU shots do not change its take or level',()=>{
+ const {context,starts,stops,fades}=fakeContext(),rack=soundRack(context,context.createGain());
+ rack.shot('ar');rack.shot('ar',4);rack.shot('ar',14);assert.equal(stops.length,0);
+ context.currentTime+=.11;
+ rack.shot('ar');assert.equal(stops.length,1);
+ assert.equal(stops[0].source,starts[0].source);
+ assert.deepEqual(fades,[[0,context.currentTime]]);
+ assert.deepEqual(starts.at(-1).buf.data,renderReport('ar',1));
+ rack.shot('ar'); // Simulated catch-up tick on a slow frame.
+ assert.ok(starts.at(-1).time-context.currentTime>.04);
+ const old=starts[0].source;old.onended();
+ context.currentTime=3;rack.shot('ar');
+ assert.strictEqual(stops.at(-1).source,starts[4].source);
+});
+
+test('Master and shot mute suppress reports, polyphony is bounded and clear cancels pending audio',()=>{
+ const {context,starts,stops}=fakeContext(),master=context.createGain();
  const rack=soundRack(context,master);
- const metal=()=>rack.clink(.049,1,6,-1,.69);
- rack.mix(0,1);rack.shot('ar');metal();
- assert.equal(starts.length,1);assert.equal(starts[0].time,2.69);
- assert.equal(starts[0].buf.channels,1);assert.ok(pans[0].value<0);
- rack.mix(1,0);rack.shot('ar');metal();
- assert.equal(starts.length,2);assert.equal(starts[1].buf.channels,2);
- master.gain.value=0;rack.shot('ar');metal();assert.equal(starts.length,2);
- master.gain.value=.6;rack.mix(1,1);
+ rack.mix(0);rack.shot('ar');rack.shot('ar',10);assert.equal(starts.length,0);
+ rack.mix(1);master.gain.value=0;rack.shot('ar');assert.equal(starts.length,0);
+ master.gain.value=.6;
  for(let n=0;n<100;n++)rack.shot('ar',12);
  assert.ok(starts.length-stops.length<=40);
- assert.equal(new Set(starts.map(s=>s.buf)).size,4);
+ assert.equal(new Set(starts.map(s=>s.buf)).size,3);
  rack.clear();
  assert.equal(stops.length,starts.length);
- assert.ok(stops.every(t=>t<2.02));
+ assert.ok(stops.every(s=>s.time<2.02));
 });
 
 test('Shared output preserves silence and small signals, limits peaks symmetrically',()=>{

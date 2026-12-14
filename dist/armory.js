@@ -98,8 +98,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
  // The preview has its own clock; seeking never touches the live match.
  let preview=null,closeRig,lastSwing=false;
  const take=new T.Group();scene.add(take);
- const brass=createCasings(T,take,6,fx.clink);
- const hand=()=>$('handSide').value==='left'?-1:1;
+ const brass=createCasings(T,take,6);
  const listen=$('armListen');
  let listening;
  function silence(){
@@ -108,7 +107,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
  listen.onclick=()=>{
   if(!WEAPONS[selected])return;
   stop();enlarge(false);
-  fx.start();fx.shot(selected);brass.sample(selected,hand());
+  fx.start(selected);fx.shot(selected);
   listen.classList.add('sounding');
   listening=setTimeout(()=>listen.classList.remove('sounding'),selected==='sniper'?1480:1250);
  };
@@ -137,7 +136,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   if(!on&&preview.action==='effect'&&preview.elapsed>=preview.duration)preview.elapsed=0;
   if(on)silence();
   if(!on&&preview.paused&&preview.hasSound){
-   preview.audible=true;fx.start();
+   preview.audible=true;fx.start(selected);
   }
   preview.paused=on;
   $('armPause').textContent=on?'▶':'Ⅱ';
@@ -154,9 +153,9 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   else if(knife){closeRig??=kit.bladeView(take);mock.player.blade=selected;}
   if(action==='swing')lastSwing=!lastSwing;
   const duration=item?{frag:2.18,flash:1.38,smoke:11}[selected]:poseDuration(selected,action);
-  const hasSound=action==='fire'||(selected==='crown'&&action==='reload');
+  const hasSound=action==='fire';
   preview={action,elapsed:0,last:null,model,duration,hasSound,audible:hasSound&&user};
-  if(preview.audible)fx.start();
+  if(preview.audible)fx.start(selected);
   if(model)brass.prepare(model,action,duration,time=>placeGun(model,action==='fire'?
    {time,...pulsePreview(time,true)}:{time,refill:time/duration}));
   pivot.visible=false;
@@ -173,15 +172,14 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   const before=p.elapsed;
   if(!p.paused)p.elapsed+=dt*Number($('armSpeed').value);
   if(p.audible&&p.elapsed>before){
-   if(p.action==='fire')for(const cue of previewShots)if(before<cue&&cue<=p.elapsed)fx.shot(selected);
-   brass.hear(before,p.elapsed,hand());
+   for(const cue of previewShots)if(before<cue&&cue<=p.elapsed)fx.shot(selected);
   }
   if(p.action==='effect'&&p.elapsed>=p.duration&&!p.paused){
    p.elapsed=p.duration;pause(true);
   }
   if(p.elapsed>p.duration+.55){
    // Repeat the visual reference silently unless the user replays it.
-   p.elapsed=0;p.audible=false;brass.hear(before,0,hand());
+   p.elapsed=0;p.audible=false;
    if(p.action==='swing')lastSwing=!lastSwing;
    closeRig?.reset();
   }
@@ -230,7 +228,6 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
  };
  function seek(to){
   pause(true);
-  if(to<preview.elapsed)brass.hear(preview.elapsed,to,hand());
   preview.elapsed=to;
   closeRig?.reset();
  }
@@ -369,7 +366,6 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   $('armBlades').setAttribute('aria-pressed',String(!!knife));
   $('armClips').hidden=character||!!item;
   listen.hidden=$('armFire').hidden=!WEAPONS[key];
-  listen.title=key==='crown'?'발사음 듣기 · 탄피음은 재장전에서 재생':'발사음과 탄피음 한 번 듣기';
   $('armFx').hidden=!item;
   $('armAction').textContent=knife?'공격':'재장전';
   $('armAction').title=knife?'공격 모션':'재장전 모션 (R)';

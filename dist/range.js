@@ -15,7 +15,7 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
  // projected origin and let the same casing pool land on the actual floor.
  const spent=new T.Group(),origin=new T.Vector3(),flat={stairs:[],solids:[]};
  spent.position.y=COURT.floor;
- const casings=createCasings(T,spent,36,fx.clink);
+ const casings=createCasings(T,spent,36);
  function eject(){
   const key=equipment.key,lens=court.lens;
   if(key==='crown')return;
@@ -100,7 +100,7 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
   $('rangeTip').textContent=label().label+'　/　'+(mouseLook?'시점 회전':'커서 클릭')+'　·　R 재시작　·　ESC 일시정지';
  }
  function moveToPlay(){
-  fx.start();panel('play');field.focus({preventScroll:true});held.clear();
+  fx.start(equipment.key);panel('play');field.focus({preventScroll:true});held.clear();
   mark(innerWidth/2,innerHeight/2);
   mouseLook=false;wasLocked=false;
   if($('rangeControl').value==='look'&&field.requestPointerLock){

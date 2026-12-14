@@ -33,27 +33,50 @@ export async function reviewSound(page,base,snap){
     out.connect(fxCeiling(ctx)).connect(ctx.destination);
     const fx=soundRack(ctx,out);
     for(let i=0;i<stack;i++)fx.shot(key,i?i*2:0);
-    fx.clink(.049,1,6,1,.72);
    }
    const data=await ctx.startRendering();
    const left=data.getChannelData(0),right=data.getChannelData(1);
    const energy=(d,start,end)=>d.subarray(rate*start,rate*end).reduce((s,x)=>s+x*x,0);
    return {
-    first:energy(left,0,.1),peak:Math.max(...[left,right].map(d=>d.reduce((m,v)=>Math.max(m,Math.abs(v)),0))),
-    l:energy(left,.72,.82),r:energy(right,.72,.82)
+    first:energy(left,0,.1),peak:Math.max(...[left,right].map(d=>d.reduce((m,v)=>Math.max(m,Math.abs(v)),0)))
    };
   }
-  const delta={};
+  // Cold start through the actual Web Audio graph. Schedule six player
+  // events at the same times the 60 Hz game accepts them, including tails.
+  async function burst(key){
+   const rate=48000,interval=WEAPONS[key].rate;
+   const times=Array.from({length:6},(_,i)=>.035+Math.ceil(i*interval*60-1e-9)/60);
+   const ctx=new OfflineAudioContext(2,Math.ceil((times.at(-1)+.25)*rate),rate);
+   const out=ctx.createGain();out.gain.value=.6;
+   out.connect(fxCeiling(ctx)).connect(ctx.destination);
+   const fx=soundRack(ctx,out);fx.prime();
+   for(const t of times)fx.shot(key,0,t);
+   const data=await ctx.startRendering();
+   const channels=[data.getChannelData(0),data.getChannelData(1)];
+   const db=times.map(t=>{
+    const start=Math.round(rate*t),n=Math.round(rate*.045);
+    let sum=0;
+    for(const c of channels)for(let i=start;i<start+n;i++)sum+=c[i]*c[i];
+    return 10*Math.log10(sum/(2*n));
+   });
+   return {first:Number(db[0].toFixed(3)),third:Number(db[2].toFixed(3)),
+    spread:Number((Math.max(...db)-Math.min(...db)).toFixed(3))};
+  }
+  const delta={},levels={};
   for(const key of Object.keys(WEAPONS)){
    const ref=await render(key,true),current=await render(key);
+   levels[key]=await burst(key);
    delta[key]=Number((10*Math.log10(current.first/ref.first)).toFixed(1));
   }
-  const combined=await render('sniper',false,12),metal=await render('ar');
-  return {delta,peak:combined.peak,pan:metal.r/metal.l};
+  const combined=await render('sniper',false,12);
+  return {delta,peak:combined.peak,levels};
  },base);
- console.log('Sound comparison (first 100 ms dB, peak, pan)',JSON.stringify(metrics));
+ console.log('Sound comparison (legacy delta, peak, 45ms burst levels)',JSON.stringify(metrics));
  assert.ok(Object.values(metrics.delta).every(db=>db>1));
- assert.ok(metrics.peak<.94&&metrics.peak>.7&&metrics.pan>1.2);
+ assert.ok(metrics.peak<.94&&metrics.peak>.7);
+ for(const [key,l] of Object.entries(metrics.levels)){
+  assert.ok(l.first>-19&&l.spread<.2,key+' '+JSON.stringify(l));
+ }
 
  async function load(path){
   await page.goto(base+path);
@@ -62,7 +85,8 @@ export async function reviewSound(page,base,snap){
    window.sounds=[];
    const start=AudioBufferSourceNode.prototype.start;
    AudioBufferSourceNode.prototype.start=function(...args){
-    if(this.buffer?.sampleRate===32000)window.sounds.push(this.buffer.numberOfChannels);
+    if(this.buffer?.sampleRate===32000&&this.buffer.duration>.05&&this.playbackRate.value===1)
+     window.sounds.push(this.buffer.numberOfChannels);
     return start.apply(this,args);
    };
   });
@@ -74,21 +98,22 @@ export async function reviewSound(page,base,snap){
  await snap('sound-spectre');
  assert.equal(await page.$eval('#armTitle',e=>e.textContent),'SPECTRE');
  assert.deepEqual(await read(),[]);
- await page.click('#armListen');assert.deepEqual(await read(),[2,1,1,1]);
+ await page.click('#armListen');assert.deepEqual(await read(),[2]);
  await page.click('[data-gear="nival"]');await page.click('#armListen');
- assert.deepEqual(await read(),[2,1,1,1]);
+ assert.deepEqual(await read(),[2]);
  await page.click('#armFire');await step(4);assert.deepEqual(await read(),[2]);
  await page.click('#armPause');await step(3);assert.deepEqual(await read(),[]);
  await page.click('#armReset');
  await page.click('[data-gear="crown"]');await page.click('#armListen');assert.deepEqual(await read(),[2]);
- await page.click('#armAction');await step(19);
- assert.ok((await read()).includes(1));
+ await page.click('#armAction');await step(13);
+ assert.equal(await page.evaluate(()=>window.breachDiagnostics().motion.casings),6);
+ await step(8);assert.deepEqual(await read(),[]);
  await page.click('#armBack');await page.click('#settingsBtn');
- await adjust('shotVolume',0);await adjust('brassVolume',.75);
+ assert.equal(await page.$('#brassVolume'),null);await adjust('shotVolume',0);
  await snap('sound-mixer');await page.click('#closeSettings');
  await page.setViewport({width:1024,height:600});
  await load('BREACH.html?qa=sound#sound');await snap('sound-compact');
- await page.click('#armListen');assert.deepEqual(await read(),[1,1,1]);
+ await page.click('#armListen');assert.deepEqual(await read(),[]);
  await page.click('#armBack');await page.click('#settingsBtn');
  await adjust('volume',0);await adjust('shotVolume',1);
  await page.click('#closeSettings');await page.click('#openArmory');await page.click('#armListen');
@@ -100,7 +125,14 @@ export async function reviewSound(page,base,snap){
  await page.mouse.click(400,311);await step(2);
  assert.deepEqual(await read(),[2]);
  assert.equal(await page.evaluate(()=>window.breachDiagnostics().practice.casings),1);
- await step(14);assert.deepEqual(await read(),[1,1,1]);
+ await step(14);assert.deepEqual(await read(),[]);
+ await page.keyboard.press('Escape');await page.click('#rangeExit');
+ await page.click('[data-mode="dm"]');await page.click('#deploy');await step(3);
+ await read();await page.mouse.down();
+ assert.deepEqual(await read(),[2],'first local sound starts on the accepted input');
+ await step(4);await page.mouse.up();
+ assert.deepEqual(await read(),[2,2,2],'one sound for each subsequent shot');
+ await page.keyboard.press('Escape');await page.waitForSelector('#pause',{visible:true});await page.click('#quit');
  await page.evaluate(old=>old===null?localStorage.removeItem('breach-settings'):localStorage.setItem('breach-settings',old),before);
  await page.setViewport({width:1280,height:720});
 }

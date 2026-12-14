@@ -69,32 +69,17 @@ export function projectBrass(out,model,viewCamera,camera){
  return out.applyQuaternion(camera.quaternion).add(camera.position);
 }
 
-// The studio has no floor mesh. Solve the same fall and rebound as the
-// live simulation so its audio can also follow a scrubbed, slow-motion clip.
-export function brassCues(y,vy,size){
- const cues=[],g=11.6;
- let speed=Math.sqrt(vy*vy+2*g*Math.max(0,y-size*.185)),time=(vy+speed)/g;
- for(let hit=1;hit<=3;hit++){
-  cues.push({time,hit,speed});
-  speed*=.36;
-  if(speed<.36)break;
-  time+=2*speed/g;
- }
- return cues;
-}
-
-export function createCasings(T,parent,capacity=96,onContact){
+export function createCasings(T,parent,capacity=96){
  const mesh=brassMesh(T,capacity),pose=new T.Object3D(),target=new T.Vector3();
  parent.add(mesh);
  const slots=Array.from({length:capacity},()=>({
   p:new T.Vector3(),v:new T.Vector3(),r:new T.Vector3(),spin:new T.Vector3(),active:false
  }));
- let cursor=0,sequence=0,previewCount=0,elapsed=0;
- const lastPing=[-1,-1,-1,-1];
+ let cursor=0,sequence=0,previewCount=0;
  function launch(s,key,origin,q,sign,index,own){
   const wheel=key==='crown',n=index*7;
   const a=brassNoise(n),b=brassNoise(n+1),c=brassNoise(n+2),d=brassNoise(n+3);
-  s.active=true;s.own=own;s.sign=sign;s.asleep=false;s.age=0;s.hits=0;
+  s.active=true;s.asleep=false;s.age=0;s.hits=0;
   s.life=(own?4.3:2.4)+a*.74;
   s.size=(key==='forge'?.054:WEAPONS[key].side||key==='swift'?.041:.049)*(own?1:.92);
   s.p.copy(origin);
@@ -128,10 +113,6 @@ export function createCasings(T,parent,capacity=96,onContact){
   const base=floor+s.size*.185;
   if(p.y>base||v.y>0)return;
   p.y=base;s.hits++;
-  if(s.own&&elapsed-lastPing[s.hits]>(s.hits===1?.038:.065)){
-   lastPing[s.hits]=elapsed;
-   onContact?.(s.size,s.hits,-v.y,s.sign);
-  }
   v.y*=-.36;v.x*=.61;v.z*=.61;spin.multiplyScalar(.51);
   if(s.hits>=3||v.y<.36){
    r.set(0,r.y,Math.PI*.5);
@@ -149,7 +130,6 @@ export function createCasings(T,parent,capacity=96,onContact){
   if(n)mesh.instanceMatrix.needsUpdate=true;
  }
  function advance(dt,level){
-  elapsed+=dt;
   let n=0;
   for(const s of slots){
    if(!s.active)continue;
@@ -167,7 +147,7 @@ export function createCasings(T,parent,capacity=96,onContact){
  }
  function clear(){
   for(const s of slots)s.active=false;
-  cursor=sequence=previewCount=elapsed=0;lastPing.fill(-1);finish(0);
+  cursor=sequence=previewCount=0;finish(0);
  }
 
  // Cache the pose at each cue in the studio. Sampling by absolute time
@@ -184,31 +164,9 @@ export function createCasings(T,parent,capacity=96,onContact){
    const slot=slots[i];
    launch(slot,key,target,null,1,i+1,true);
    slot.cue=cue;
-   slot.contacts=brassCues(1.65+slot.p.y,slot.v.y,slot.size);
    slot.origin??=new T.Vector3();slot.origin.copy(slot.p);
    slot.angle??=new T.Vector3();slot.angle.copy(slot.r);
   }
- }
- function hear(from,to,sign){
-  for(let i=0;i<previewCount;i++){
-   const s=slots[i];
-   for(const {time,hit,speed} of s.contacts){
-    const cue=s.cue+time;
-    if(from<cue&&cue<=to&&cue-lastPing[hit]>.03){
-     lastPing[hit]=cue;onContact?.(s.size,hit,speed,sign);
-    }
-   }
-  }
-  if(to<from)lastPing.fill(-1);
- }
- function sample(key,sign){
-  if(key==='crown')return;
-  const s=slots[0];
-  launch(s,key,target.set(0,1.43,0),null,sign,1,true);
-  for(const {time,hit,speed} of brassCues(s.p.y,s.v.y,s.size)){
-   onContact?.(s.size,hit,speed,sign,time);
-  }
-  s.active=false;
  }
  function seek(t){
   let n=0;
@@ -221,5 +179,5 @@ export function createCasings(T,parent,capacity=96,onContact){
   }
   finish(n);
  }
- return {emit,advance,clear,prepare,seek,hear,sample,get count(){return mesh.count;}};
+ return {emit,advance,clear,prepare,seek,get count(){return mesh.count;}};
 }

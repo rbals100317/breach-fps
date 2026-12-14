@@ -70,3 +70,37 @@ test('all display meshes have finite geometry, valid shader attributes and a reu
  }finally{if(before)globalThis.document=before;else delete globalThis.document;}
 });
 
+
+test('5.9 sustains a small rate increase for every slot at the actual 60 Hz match clock',()=>{
+ const ticks58={ar:7,swift:4,sniper:69,nival:26,forge:7,pistol:15,crown:29};
+ for(const [key,w] of Object.entries(WEAPONS)){
+  const m=new Match(w.side?{sidearm:key}:{weapon:key});m.updateBots=()=>{};
+  if(w.side)m.selectWeapon(key);
+  const times=[];
+  for(let i=0;i<600&&times.length<w.mag;i++){
+   if(m.fire()){
+    times.push(i);
+    assert.equal(m.fire(),false);
+   }
+   m.update(1/60);
+  }
+  assert.equal(times.length,w.mag);
+  const speed=ticks58[key]*(times.length-1)/times.at(-1);
+  assert.ok(speed>1.035&&speed<1.06,key+' '+speed);
+  for(let n=1;n<times.length;n++){
+   const d=times[n]-n*w.rate*60;
+   assert.ok(d>=-1e-7&&d<1,key+' lost fractional timing');
+  }
+  assert.equal(m.events.filter(e=>e.type==='shot').length,w.mag);
+ }
+});
+
+test('A long pause or a slot change cannot bank an extra shot',()=>{
+ const m=new Match({weapon:'ar'});m.updateBots=()=>{};
+ assert.ok(m.fire());m.update(3);assert.ok(m.fire());
+ assert.equal(m.player.fireAt,3+WEAPONS.ar.rate);
+ assert.ok(m.selectWeapon('pistol'));assert.equal(m.fire(),false);
+ m.update(WEAPONS.ar.rate+.012);assert.ok(m.fire());
+ assert.equal(m.player.fireAt,m.time+WEAPONS.pistol.rate);
+ assert.equal(m.fire(),false);
+});

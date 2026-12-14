@@ -9,14 +9,17 @@ export const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const ARENA={minX:-BOUNDS.x,maxX:BOUNDS.x,minZ:-BOUNDS.z,maxZ:BOUNDS.z};
 export const SITES=LEVELS.port.sites,SOLIDS=LEVELS.port.solids,DM_SPAWNS=LEVELS.port.spawns;
 // Game balance and presentation data. Times are in simulation seconds.
+// At 60 Hz, 5.8 rounded each cooldown up to a whole tick. Use the
+// intervals players actually experienced as the baseline for a 5% increase.
+const shotInterval=ticks=>ticks/(60*1.05);
 export const WEAPONS={
- ar:{name:'AR-4',label:'돌격소총',damage:31,head:3.1,rate:.115,mag:30,reserve:120,reload:2.1,spread:.007,kick:.015,price:2700,auto:true,color:'#c0aa78',finish:'황동 · 흑연',tag:'안정적인 연속 사격',audio:[1,156,2800,.42]},
- swift:{name:'SWIFT-42',label:'기관단총',damage:18,head:2.75,rate:.066,mag:42,reserve:168,reload:1.92,spread:.013,kick:.012,price:1950,auto:true,color:'#e59356',finish:'앰버 · 슬레이트',tag:'빠른 연사와 넉넉한 탄창',audio:[1.48,229,4400,.305]},
- sniper:{name:'SPECTRE',label:'저격소총',damage:108,head:3,rate:1.15,mag:5,reserve:25,reload:2.8,spread:.002,kick:.055,price:4500,auto:false,color:'#a9bd86',finish:'포레스트 그린',tag:'고배율 단발',scope:24,audio:[.71,95,2260,.68]},
- nival:{name:'NIVAL-8',label:'반자동 저격총',damage:68,head:2.46,rate:.43,mag:8,reserve:48,reload:2.39,spread:.003,kick:.036,price:3750,auto:false,color:'#adc6dc',finish:'빙하 위장',tag:'넓은 조준 시야와 빠른 후속 사격',scope:35,audio:[.93,123,3160,.57]},
- forge:{name:'FORGE-72',label:'경기관총',damage:29,head:2.8,rate:.101,mag:72,reserve:216,reload:3.65,spread:.0098,kick:.019,price:3400,auto:true,color:'#cca65a',finish:'카키 · 황색 도장',tag:'장시간 연사와 긴 재장전',audio:[.82,102,2450,.54]},
- pistol:{name:'P12',label:'권총',damage:26,head:3.2,rate:.24,mag:12,reserve:72,reload:1.35,spread:.009,kick:.017,price:0,auto:false,color:'#acc2ce',finish:'새틴 실버',tag:'기본 보조무기',side:true,audio:[1.35,196,3480,.37]},
- crown:{name:'CROWN-6',label:'리볼버',damage:61,head:2.65,rate:.48,mag:6,reserve:36,reload:2.35,spread:.007,kick:.048,price:800,auto:false,color:'#d39c75',finish:'검푸른 강철 · 호두나무',tag:'한 발이 강한 6연발 보조무기',side:true,audio:[.86,136,3520,.61]}
+ ar:{name:'AR-4',label:'돌격소총',damage:31,head:3.1,rate:shotInterval(7),mag:30,reserve:120,reload:2.1,spread:.007,kick:.015,price:2700,auto:true,color:'#c0aa78',finish:'황동 · 흑연',tag:'안정적인 연속 사격',audio:[1,156,2800,.42]},
+ swift:{name:'SWIFT-42',label:'기관단총',damage:18,head:2.75,rate:shotInterval(4),mag:42,reserve:168,reload:1.92,spread:.013,kick:.012,price:1950,auto:true,color:'#e59356',finish:'앰버 · 슬레이트',tag:'빠른 연사와 넉넉한 탄창',audio:[1.48,229,4400,.305]},
+ sniper:{name:'SPECTRE',label:'저격소총',damage:108,head:3,rate:shotInterval(69),mag:5,reserve:25,reload:2.8,spread:.002,kick:.055,price:4500,auto:false,color:'#a9bd86',finish:'포레스트 그린',tag:'고배율 단발',scope:24,audio:[.71,95,2260,.68]},
+ nival:{name:'NIVAL-8',label:'반자동 저격총',damage:68,head:2.46,rate:shotInterval(26),mag:8,reserve:48,reload:2.39,spread:.003,kick:.036,price:3750,auto:false,color:'#adc6dc',finish:'빙하 위장',tag:'넓은 조준 시야와 빠른 후속 사격',scope:35,audio:[.93,123,3160,.57]},
+ forge:{name:'FORGE-72',label:'경기관총',damage:29,head:2.8,rate:shotInterval(7),mag:72,reserve:216,reload:3.65,spread:.0098,kick:.019,price:3400,auto:true,color:'#cca65a',finish:'카키 · 황색 도장',tag:'장시간 연사와 긴 재장전',audio:[.82,102,2450,.54]},
+ pistol:{name:'P12',label:'권총',damage:26,head:3.2,rate:shotInterval(15),mag:12,reserve:72,reload:1.35,spread:.009,kick:.017,price:0,auto:false,color:'#acc2ce',finish:'새틴 실버',tag:'기본 보조무기',side:true,audio:[1.35,196,3480,.37]},
+ crown:{name:'CROWN-6',label:'리볼버',damage:61,head:2.65,rate:shotInterval(29),mag:6,reserve:36,reload:2.35,spread:.007,kick:.048,price:800,auto:false,color:'#d39c75',finish:'검푸른 강철 · 호두나무',tag:'한 발이 강한 6연발 보조무기',side:true,audio:[.86,136,3520,.61]}
 };
 export const PRIMARY=Object.keys(WEAPONS).filter(k=>!WEAPONS[k].side);
 export const SIDEARMS=Object.keys(WEAPONS).filter(k=>WEAPONS[k].side);
@@ -95,7 +98,7 @@ export class Match{
    const options=this.level.spawns.map(s=>({...s,safety:Math.min(...this.actors.filter(b=>b!==a&&b.alive).map(b=>dist(b,s)),90)+this.rng()*3}));options.sort((a,b)=>b.safety-a.safety);p=options[0];
   }else if(this.relay)p=relayReturn(this,a);
   else{const attacking=a.team===this.attackTeam,index=a.id%5;p={x:(index-2)*2.2,z:attacking?BOUNDS.spawnZ:-BOUNDS.spawnZ};}
-  Object.assign(a,{x:p.x,y:groundY(this.level,p.x,p.z),z:p.z,vy:0,airborne:false,yaw:p.yaw??(a.team!==this.attackTeam?Math.PI:0),health:100,alive:true,armor:this.mode==='tactical'?a.armor:100,invulnerable:this.time+(this.mode==='tactical'?0:2),reloadAt:0,fireAt:0,target:null,lastSeen:-99,seenFor:0,path:[],goal:null,action:0,routeKey:null,thinkAt:this.time+this.rng()*.3});
+  Object.assign(a,{x:p.x,y:groundY(this.level,p.x,p.z),z:p.z,vy:0,airborne:false,yaw:p.yaw??(a.team!==this.attackTeam?Math.PI:0),health:100,alive:true,armor:this.mode==='tactical'?a.armor:100,invulnerable:this.time+(this.mode==='tactical'?0:2),reloadAt:0,fireAt:0,lastShotSlot:null,target:null,lastSeen:-99,seenFor:0,path:[],goal:null,action:0,routeKey:null,thinkAt:this.time+this.rng()*.3});
   if(this.mode!=='tactical'){
    if(a.cpu){
     const cycle=['ar','swift','nival','forge','sniper','crown','ar'];
@@ -144,7 +147,7 @@ export class Match{
   const p=this.player;
   if(!p.alive||p.cast||key!==p.primary&&key!==p.sidearm||key===p.slot&&!p.held&&!p.melee)return false;
   p.held=null;p.melee=false;
-  p.slot=key;p.reloadAt=0;return true;
+  p.slot=key;p.lastShotSlot=null;p.reloadAt=0;return true;
  }
  selectBlade(){
   const p=this.player;
@@ -156,7 +159,7 @@ export class Match{
   const p=this.player;
   if(!p.alive||!p.melee||p.held||p.cast||p.action||this.bomb?.defuser===p.id||
     this.phase!=='live'||this.time<p.fireAt||!Number.isFinite(pitch)||!Number.isFinite(yaw))return false;
-  p.swungAt=this.time;p.fireAt=this.time+SWING_TIME;p.invulnerable=0;p.lastSeen=this.time;
+  p.swungAt=this.time;p.lastShotSlot=null;p.fireAt=this.time+SWING_TIME;p.invulnerable=0;p.lastSeen=this.time;
   this.emit('swing',{actor:p.id,weapon:p.blade});
   const eye={x:p.x,y:p.y+1.57-(p.crouch||0)*.6,z:p.z};
   const dx=-Math.sin(yaw),dz=-Math.cos(yaw);
@@ -177,7 +180,17 @@ export class Match{
   return true;
  }
  reload(a=this.player){const w=WEAPONS[a.slot],ammo=a.ammo[a.slot];if(!a.alive||a.melee||a.held||a.cast||a.reloadAt||ammo.mag===w.mag||!ammo.reserve)return false;a.reloadAt=this.time+w.reload;this.emit('reload',{actor:a.id});return true;}
- fire(a=this.player){if(!a.alive||a.melee||a.held||a.cast||this.phase!=='live'||a.reloadAt||this.time<a.fireAt)return false;const w=WEAPONS[a.slot],ammo=a.ammo[a.slot];if(!ammo.mag){this.reload(a);return false;}ammo.mag--;a.fireAt=this.time+w.rate;a.invulnerable=0;a.lastSeen=this.time;this.emit('shot',{actor:a.id,weapon:a.slot});return true;}
+ fire(a=this.player){
+  if(!a.alive||a.melee||a.held||a.cast||this.phase!=='live'||a.reloadAt||this.time+1e-9<a.fireAt)return false;
+  const w=WEAPONS[a.slot],ammo=a.ammo[a.slot];
+  if(!ammo.mag){this.reload(a);return false;}
+  // Preserve only the fractional tick from the previous interval. Idle
+  // time cannot accumulate extra shots, even after a long frame or reload.
+  const carry=a.lastShotSlot===a.slot&&this.time-a.fireAt<1/60-1e-9;
+  a.fireAt=(carry?a.fireAt:this.time)+w.rate;
+  a.lastShotSlot=a.slot;ammo.mag--;a.invulnerable=0;a.lastSeen=this.time;
+  this.emit('shot',{actor:a.id,weapon:a.slot});return true;
+ }
  damage(target,amount,attacker,head=false,source=attacker.slot){
   if(!target.alive||this.time<target.invulnerable||this.phase!=='live')return false;
   if(target!==attacker&&target.team===attacker.team)return false;

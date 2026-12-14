@@ -70,7 +70,7 @@ test('Casing anchors keep the same projected position across zoom, FOV and hand 
  }
 });
 
-test('Brass spins, each rebound gets quieter, then it rests silently and expires',()=>{
+test('Brass still spins, rebounds, settles and expires without any sound events',()=>{
  const scene=new T.Scene(),pings=[];
  const fx=createCasings(T,scene,4,(size,hit,speed,sign)=>pings.push({hit,speed,sign})),mesh=scene.children[0];
  fx.emit('ar',new T.Vector3(0,1.3,0),null,1,true);
@@ -85,11 +85,9 @@ test('Brass spins, each rebound gets quieter, then it rests silently and expires
   if(p.y<prev.y)down=true;
   prev=p;
  }
- assert.ok(bounce&&prev.y<.013);assert.deepEqual(pings.map(p=>p.hit),[1,2,3]);
- assert.ok(pings[0].speed>pings[1].speed&&pings[1].speed>pings[2].speed);
- assert.ok(pings.every(p=>p.sign===1));
+ assert.ok(bounce&&prev.y<.013);assert.equal(pings.length,0);
  fx.advance(.32,plain);assert.deepEqual(prev,position(mesh));
- fx.advance(5,plain);assert.equal(fx.count,0);assert.equal(mesh.visible,false);assert.equal(pings.length,3);
+ fx.advance(5,plain);assert.equal(fx.count,0);assert.equal(mesh.visible,false);assert.equal(pings.length,0);
 });
 
 test('Mirrored bursts and sustained fire keep one bounded instance buffer',()=>{
