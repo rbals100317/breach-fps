@@ -46,7 +46,7 @@ export function createCourt(T){
   for(let y=28;y<860;y+=128){c.fillStyle='#738b9d33';c.fillRect(0,y,w,2);}
   c.textAlign='center';
   for(const sign of [-1,1]){
-   c.save();c.translate(1024+sign*739,305);c.transform(1,0,-.13,1,0,0);
+   c.save();c.translate(1024+sign*588,353);c.transform(1,0,-.13,1,0,0);
    c.fillStyle='#567380';c.font='900 196px Arial';c.fillText('0'+(sign<0?1:2),0,0);
    c.font='800 30px monospace';c.fillStyle='#97b1b9';c.fillText(sign<0?'WEST':'EAST',0,48);c.restore();
   }
@@ -137,7 +137,7 @@ export function createCourt(T){
   g.addColorStop(0,'#ff903ac9');g.addColorStop(.50,'#ff72387d');g.addColorStop(1,'#ff462400');
   c.fillStyle=g;c.fillRect(0,0,128,128);
  });
- const targets=[];
+ const targetLayer=new T.Scene(),targets=[];
  const face=new T.PlaneGeometry(targetRadius*2,targetRadius*2);
  const luminous=new T.MeshBasicMaterial({map:disk,transparent:true,depthWrite:false,fog:false});
  const halo=new T.SpriteMaterial({map:glow,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
@@ -146,11 +146,11 @@ export function createCourt(T){
   const node=new T.Group(),logo=new T.Mesh(face,luminous);
   const flare=new T.Sprite(halo);flare.scale.setScalar(2.27);flare.position.z=-.04;
   const timer=new T.Mesh(new T.RingGeometry(.526,.565,96,1,Math.PI/2),track);
-  node.add(flare,logo,timer);room.add(node);targets.push({node,timer});
+  node.add(flare,logo,timer);targetLayer.add(node);targets.push({node,timer});
  }
  const ripples=Array.from({length:7},()=>{
   const ring=new T.Mesh(new T.RingGeometry(.96,1,48),new T.MeshBasicMaterial({color:0xffe293,transparent:true,depthWrite:false}));
-  room.add(ring);ring.visible=false;return ring;
+  targetLayer.add(ring);ring.visible=false;return ring;
  });
  let at=0;
  function feedback(hit){
@@ -158,7 +158,11 @@ export function createCourt(T){
   ring.position.set(hit.x,COURT.eye+hit.y,COURT.z+.04);
   ring.userData.life=1;ring.visible=true;
  }
- function draw(renderer,state,halfWidth,halfHeight,dt){
+ // In cursor mode place the holograms last so models cannot hide a clickable disk.
+ function drawTargets(renderer){
+  renderer.clearDepth();renderer.render(targetLayer,lens);
+ }
+ function draw(renderer,state,halfWidth,halfHeight,dt,deferTargets=false){
   for(const [i,{node,timer}] of targets.entries()){
    const t=state.targets[i];
    node.visible=!!t;
@@ -173,6 +177,7 @@ export function createCourt(T){
    r.material.opacity=r.userData.life**2;r.visible=r.userData.life>0;
   }
   renderer.clear();renderer.render(room,lens);
+  if(!deferTargets)drawTargets(renderer);
  }
- return {lens,draw,feedback,clear(){for(const r of ripples)r.visible=false;}};
+ return {lens,draw,drawTargets,feedback,clear(){for(const r of ripples)r.visible=false;}};
 }

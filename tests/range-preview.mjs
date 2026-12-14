@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 export async function reviewPractice(page,base,snap){
  const read=()=>page.evaluate(()=>window.breachDiagnostics());
  const state=async()=>(await read()).practice;
+ const countdown=()=>page.$eval('#rangeCount',el=>el.textContent);
  const step=ms=>page.evaluate(delay=>window.stepGame(1,delay),ms);
  const load=async path=>{
   await page.goto(base+path);
@@ -32,9 +33,10 @@ export async function reviewPractice(page,base,snap){
  await page.select('#rangeControl','cursor');
  await page.click('#rangeGo');await step(1610);await snap('range-live');
  assert.equal((await state()).phase,'live');
+ assert.equal(await countdown(),'','stalled first frame must clear the countdown');
  await center(2);await snap('range-hit');
  assert.equal((await state()).hits,1);
- await page.keyboard.press('2');await snap('range-side');
+ await page.keyboard.press('2');await page.evaluate(()=>window.stepGame(4));await snap('range-side');
  assert.notEqual((await state()).gear,'ar');
  await page.keyboard.press('Escape');await snap('range-paused');
  assert.equal((await state()).screen,'paused');
@@ -63,9 +65,30 @@ export async function reviewPractice(page,base,snap){
  await page.click('#rangeGo');await step(1700);await snap('range-pulse');
  await center(0);assert.equal((await state()).hits,1);
  await step(1650);assert.equal((await state()).streak,0);
+ // Check normal countdown pacing and the default control, including browsers
+ // where a user gesture can acquire pointer lock.
+ await load('?qa=look#range');await step(100);
+ await page.click('#rangeGo');assert.equal(await countdown(),'3');
+ await step(560);assert.equal(await countdown(),'2');
+ await step(500);assert.equal(await countdown(),'1');
+ await step(510);await snap('range-look');
+ assert.equal(await countdown(),'');
+ const before=await state();
+ console.log('range-control',before.control);
+ if(before.control==='look'){
+  await page.mouse.down();await page.mouse.up();
+ }else await center(2);
+ assert.equal((await state()).hits,1);
+ await page.keyboard.down('d');await step(100);await page.keyboard.up('d');
+ assert.notEqual((await state()).targets[0][0],before.targets[0][0]);
+ await page.evaluate(()=>{if(document.pointerLockElement)document.exitPointerLock();});
  await load('?qa=skins#skins');await snap('skin-reload');
  assert.equal((await read()).skins.ar,'grid');
  assert.equal(await page.$eval('#skinName',el=>el.textContent),'레드라인');
+ const finish=()=>page.$eval('#armFinish',el=>el.textContent);
+ const gridFinish=await finish();await clickSkin('stock');
+ assert.notEqual(await finish(),gridFinish);
+ await clickSkin('grid');assert.equal(await finish(),gridFinish);
  await page.click('#armBack');await snap('skin-compact');
  await page.setViewport({width:1280,height:720});
  await load('?qa=again');

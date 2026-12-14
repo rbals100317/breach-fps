@@ -1,9 +1,10 @@
 // Local-space fabric prints for the player's collection. A finish only changes
 // materials. Collection copies and first-person models share the same material.
 export const PRINTS=[
- ['stock','기본','#d8e1e7'],['dawn','잔광','#ff9260'],['tide','청해','#73d5ff'],
- ['grid','레드라인','#ff6353'],['aurora','오로라','#c09aff'],['jade','비취','#62efc8'],['ghost','백야','#f7d743']
-].map(([id,label,tint])=>({id,label,tint}));
+ ['stock','기본','#d8e1e7'],['dawn','잔광','#ff9260','노을 · 산등성이'],['tide','청해','#73d5ff','물결 · 붉은 해'],
+ ['grid','레드라인','#ff6353','체커기 · 05'],['aurora','오로라','#c09aff','극광 · 별빛'],
+ ['jade','비취','#62efc8','옥빛 결정 · 금맥'],['ghost','백야','#f7d743','설원 · 노란 띠']
+].map(([id,label,tint,finish])=>({id,label,tint,finish}));
 const printKey='breach-skins-v1';
 export function skinSelections(keys,storage){
  const allowed=new Set(keys),known=new Set(PRINTS.map(row=>row.id));

@@ -15,7 +15,7 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone){
  const records=practiceRecords(storage);
  let screen='closed',mode='still',round,court,equipment,chosen,side;
  let yaw=0,pitch=0,x=0,z=0,width=6.6,height=2.44,age=-1,clock=0,count=0,burst=0;
- let mouseLook=false,wasLocked=false,previewClock=0,progress=0,lastCue=0;
+ let mouseLook=false,wasLocked=false,previewClock=0,progress=0,lastCue=-1;
  const state=()=>round.state;
  const label=()=>EXERCISES.find(m=>m.id===mode);
  const duration=()=>Number($('rangeTime').value);
@@ -95,7 +95,7 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone){
   chosen=$('rangeGear').value;
   side=WEAPONS[chosen].side?$('loadout').value:$('sidearm').value;
   round=practiceRound({mode,duration:duration()});
-  yaw=pitch=x=z=clock=burst=0;count=1.5;lastCue=0;
+  yaw=pitch=x=z=clock=burst=0;count=1.5;lastCue=-1;
   court.clear();change(chosen);moveToPlay();
   $('rangeCount').textContent='3';$('rangePop').textContent='';
  }
@@ -197,7 +197,7 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone){
   const aspect=innerWidth/innerHeight;
   if(ready){
    previewClock+=dt;
-   if(mode==='drift')s.targets.forEach((t,i)=>{t.x=.85*Math.sin(i*1.7+.54+previewClock*(.94+.15*i));});
+   if(mode==='drift')s.targets.forEach((t,i)=>{t.x=(i%2?-.85:.85)*Math.sin(i*1.7+.54+previewClock*(.94+.15*i));});
   }
   if(playing){
    if(count>0){
@@ -223,14 +223,16 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone){
   const half=Math.tan(lens.fov*Math.PI/360)*COURT.depth;
   width=Math.min(6.55,Math.max(2.45,half*aspect*.7));
   height=2.43;
-  lens.position.set(x,ready?1.81:COURT.eye,z+COURT.z+COURT.depth);
-  lens.rotation.set(pitch,yaw,0,'YXZ');lens.updateProjectionMatrix();
-  if(!mouseLook&&!ready){
-   // Preserve click access to the outer lanes in a narrow or zoomed window.
-   lens.fov=Math.max(lens.fov,Math.atan((width+Math.abs(x)+.77)/((COURT.depth+z)*aspect))*360/Math.PI);
-   lens.updateProjectionMatrix();
+  const cursor=!mouseLook&&!ready;
+  lens.position.set(x,ready?1.81:cursor?COURT.eye-.88:COURT.eye,z+COURT.z+COURT.depth);
+  lens.rotation.set(cursor?0:pitch,cursor?0:yaw,0,'YXZ');
+  if(cursor){
+   // Frame the clickable field above the hands and below the score clock.
+   const clearance=Math.max((width+Math.abs(x)+.77)/aspect,(height+.88+.6)/.68);
+   lens.fov=Math.max(lens.fov,Math.atan(clearance/(COURT.depth+z))*360/Math.PI);
   }
-  court.draw(renderer,s,width,height,playing?dt:0);
+  lens.updateProjectionMatrix();
+  court.draw(renderer,s,width,height,playing?dt:0,cursor);
   if(ready||!equipment)return;
   cam.fov=2*Math.atan(Math.tan(29*Math.PI/180)*100/settings.modelSize)*180/Math.PI;
   cam.aspect=aspect;cam.updateProjectionMatrix();
@@ -238,6 +240,7 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone){
   placeGun(equipment,{time:clock,shotAge:age,shotIndex:s.shots,dim:settings.flare==='dim',draw:1-progress,
    bob:held.size?.48:0,motion:settings.movement/100});
   renderer.clearDepth();renderer.render(foreground,cam);
+  if(cursor)court.drawTargets(renderer);
  }
  function snapshot(){
   if(screen==='closed')return null;

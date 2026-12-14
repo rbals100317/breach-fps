@@ -197,6 +197,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   const entry=WEAPONS[selected]||BLADES[selected];
   ui.style.setProperty('--finish',current.id==='stock'?entry.color:current.tint);
   $('skinName').textContent=current.label;
+  $('armFinish').textContent=current.finish||entry.finish;
   $('skinAll').textContent='전체에 적용';
   for(const [id,b] of skinButtons)b.setAttribute('aria-pressed',String(id===current.id));
  }
@@ -267,7 +268,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   $('armClass').textContent=slot+'　/　'+(item?w.name:w.label);
   $('armTitle').textContent=item?w.code:w.name;
   $('armTag').textContent=item?info[key].tag:w.tag;
-  $('armFinish').textContent=item?info[key].finish:w.finish;
+  if(item)$('armFinish').textContent=info[key].finish;
   $('armTotal').textContent=' / 0'+keys.length;
   $('armCount').textContent='0'+(keys.indexOf(key)+1);
   const rows=knife?[['전환','V'],['꺼내기','6'],['공격','좌클릭'],['살펴보기','F']]:item?[['선택',w.key+' 키'],['보유량','1개'],['던지기','좌클릭'],['취소','우클릭']]:[['탄창',w.mag+'발'],['예비탄',w.reserve+'발'],['재장전',w.reload.toFixed(2)+'초'],['구매가',w.price?'$'+w.price.toLocaleString():'기본']];
