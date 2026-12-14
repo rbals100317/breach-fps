@@ -1,3 +1,4 @@
+import {rightGloves} from './gloves.js';
 import {pulseArt} from './flair.js';
 import {applyInertia} from './hands.js';
 import {createCloseMotion,createRibbon,motionRamp} from './motion.js';
@@ -289,51 +290,12 @@ export function modelFactory(T,audit){
   ];
   part.sweep(a,b,rows.map(([t,x,z,l])=>[t,x*w,z*w,l]),c,10,.82);
  }
+ const makeRight=rightGloves(T,{group,batch,fabric,digitSection,leather,slate,welt,stitch,ochre});
  function hands(g,short,front,grip,key){
-  const main=batch(g,fabric),gZ=grip;
-  const right=animatedSleeve(g,v(.025,-.126,gZ+.032),.108,1,short);
-  main.contour([
-   [-.162,.019,gZ+.018,.057,.079,.67],[-.149,.019,gZ+.014,.086,.111],
-   [-.127,.013,gZ+.008,.101,.125],[-.101,.01,gZ,.107,.134],
-   [-.083,.012,gZ-.001,.098,.132],[-.065,.011,gZ+.008,.069,.102],
-   [-.055,.009,gZ+.021,.05,.073,.71]],leather,18,.77);
-  main.sweep([-.021,-.121,gZ+.023],[-.03,-.077,gZ+.007],
-   [[-.24,.027,.041],[.12,.052,.066],[.64,.055,.076],[1,.035,.064],[1.18,.021,.041]],slate);
-  main.shell(.053,-.104,gZ+.006,.021,.071,.082,.009,slate,[.16,0,.11]);
-  for(let k=0;k<3;k++){
-   const y=-.095-k*.023;
-   main.shell(.055,y,gZ-.031,.023,.02,.038,.006,leather,[0,.17,0]);
-   main.shell(.064,y+.001,gZ-.036,.008,.014,.026,.003,welt,[0,.17,0]);
-  }
-  main.done();
-  const curled=[];
-  for(let k=0;k<3;k++){
-   const base=group(g,-.032,-.094-k*.022,gZ+.027),digit=batch(base,fabric);
-   base.name='Near finger '+k;
-   base.scale.setScalar(1-.055*k);
-   digitSection(digit,[0,0,0],[-.006,0,-.055],.0255,slate);
-   digitSection(digit,[-.006,0,-.055],[.018,-.002,-.077],.025,leather,true);
-   digit.shell(-.016,.001,-.036,.007,.016,.033,.003,welt,[0,.12,0]);
-   for(let i=0;i<3;i++)digit.box(-.019,0,-.024-.006*i,.002,.014,.0017,leather);
-   digit.done();curled.push(base);
-  }
-  const near=group(g,-.037,-.069,gZ),joint=group(near,-.011,.013,-.048);
-  near.name='Near knuckle';joint.name='Near fingertip';
-  const first=batch(near,fabric),last=batch(joint,fabric);
-  digitSection(first,[0,0,0],[-.011,.013,-.048],.026,slate);
-  first.shell(-.017,.008,-.031,.009,.018,.023,.004,welt,[.18,.21,0]);
-  for(let j=0;j<3;j++)first.box(-.02+.001*j,.01-.001*j,-.037+j*.005,.004,.015,.0015,leather,[.18,.21,0]);
-  first.done();
-  digitSection(last,[0,0,0],[.004,.003,-.04],.025,leather,true);
-  last.shell(-.008,.003,-.029,.005,.016,.017,.002,slate,[.05,-.12,0]);last.done();
-  const nearThumb=group(g,-.023,-.095,gZ+.04),jointPad=batch(nearThumb,fabric);
-  nearThumb.name='Near thumb';
-  digitSection(jointPad,[0,0,0],[-.019,.024,-.018],.039,slate);
-  digitSection(jointPad,[-.019,.024,-.018],[-.024,.035,-.047],.033,leather,true);
-  jointPad.shell(-.036,.035,-.036,.009,.021,.016,.003,welt,[.25,.123,.06]);
-  jointPad.done();
+  const near=makeRight(g,'near',key,grip);
+  const right=animatedSleeve(g,near.wrist,.106,1,short);
   const offsetX=modelFit[key].body[0]*.052;
-  const home=short?v(-.051,-.115,gZ-.029):v(-.006-offsetX,-.066,front);
+  const home=short?v(-.054,-.139,grip-.042):v(-.006-offsetX,-.066,front);
   const center=v(0,0,0),palm=group(g),glove=batch(palm,fabric);
   palm.name='Support';
   glove.contour([[-.057,-.013,.03,.058,.073,.75],[-.046,-.012,.024,.083,.103],
@@ -342,24 +304,25 @@ export function modelFactory(T,audit){
    [.043,-.024,.019,.042,.044]],leather,18,.77);
   glove.sweep([-.03,-.037,.032],[-.035,.011,-.009],[
    [-.24,.027,.059],[.07,.039,.103],[.61,.047,.114],[1,.044,.113],[1.22,.032,.093,.87]],slate,16,.74);
-  glove.shell(-.052,-.001,.001,.018,.046,.099,.008,leather,[.08,.046,.08]);
+  glove.sweep([-.052,0,-.052],[-.052,-.002,.054],[
+   [0,.009,.026,.73],[.093,.018,.044],[.5,.019,.05],[.87,.017,.041],[1,.007,.021,.8]],leather,12,.69);
   for(let j=0;j<4;j++){
-   const z=-.039+j*.025,y=.006-.003*Math.abs(j-1);
-   glove.shell(-.059,y,z,.018,.036,.021,.006,slate,[.11,.08,.12]);
-   glove.shell(-.067,y+.003,z,.006,.026,.016,.003,welt,[.11,.08,.12]);
-   glove.box(-.07,y+.001,z,.002,.013,.002,leather,[.11,.08,.12]);
+   const z=-.038+j*.025,y=.005-.003*Math.abs(j-1);
+   glove.sweep([-.057,y-.019,z-.002],[-.06,y+.018,z+.002],[
+    [0,.007,.013,.77],[.18,.016,.021],[.58,.019,.022],[.89,.015,.019],[1,.006,.014,.73]],slate,12,.72);
+   for(const side of [-1,1])glove.oval(-.068,y+.002,z+side*.004,.002,.019,.002,welt,[.09,0,.09]);
   }
   // A raised leather surround with short stitches on the outer pad.
   for(let j=0;j<10;j++){
    const z=-.037+j*.009;
-   glove.box(-.062,-.02,z,.002,.0015,.005,stitch);
-   glove.box(-.064,.014,z,.002,.0014,.005,welt);
+   glove.box(-.060,-.019,z,.002,.0015,.005,stitch);
+   glove.box(-.061,.014,z,.002,.0014,.005,welt);
   }
   for(let i=0;i<2;i++)glove.box(-.061,-.014,.017+.01*i,.003,.012,.005,ochre,[-.46,0,0]);
   glove.done();
   const fingers=[];
   for(let j=0;j<4;j++){
-   const finger=group(palm,-.019,-.01,-.049+j*.025),tip=group(finger,.064,-.004,-.006);
+   const finger=group(palm,-.019,short?-.025:-.01,-.049+j*.025),tip=group(finger,.064,-.004,-.006);
    const pad=batch(finger,fabric),cap=batch(tip,fabric);
    finger.name='Support knuckle '+j;tip.name='Support tip '+j;
    finger.scale.set([.97,1,.96,.872][j],1,1);
@@ -371,7 +334,7 @@ export function modelFactory(T,audit){
    cap.shell(.03,.02,0,.007,.025,.018,.003,welt,[0,0,.1]);cap.done();
    fingers.push({finger,tip});
   }
-  const thumb=group(palm,-.031,.016,.033),pad=batch(thumb,fabric);
+  const thumb=group(palm,short?-.011:-.031,.016,short?-.03:.033),pad=batch(thumb,fabric);
   pad.sweep([0,-.008,.008],[.012,.042,-.034],[
    [-.12,.038,.049],[.03,.058,.069],[.22,.061,.069],[.5,.054,.059],[.68,.046,.042,.82],
    [.856,.044,.043],[1.03,.043,.043],[1.19,.027,.026]],slate,14);
@@ -384,7 +347,7 @@ export function modelFactory(T,audit){
    [[0,.008,.009],[.18,.017,.017],[.58,.014,.019],[.87,.012,.017],[1,.008,.009]],welt,10);
   for(let j=0;j<3;j++)cap.box(-.01+.0015*j,.007+.003*j,-.003-.005*j,.009,.017,.002,slate,[.41,-.1,-.52]);
   cap.done();
-  const wrist=v(0,0,0),offset=v(-.013,-.035,.046);
+  const wrist=v(0,0,0),offset=short?v(-.023,.028,.048):v(-.013,-.035,.046);
   const left=animatedSleeve(g,wrist,short?.103:.11,-1,short);
   const channel=g.getObjectByName('Inset');
   if(channel){
@@ -411,13 +374,25 @@ export function modelFactory(T,audit){
    const accent=check*motionRamp(focus,.441,.604)*(1-motionRamp(focus,.638,.866));
    const pulse=.36*weight+.32*settle+.23*lift+.54*accent;
    // The glove compresses in a short wave, then relaxes at the wrist.
-   for(let j=0;j<3;j++){
-    const flex=motionRamp(pulse,j*.05,.64+.06*j);
-    curled[j].rotation.set(-.029*flex*(j+1)+drift,.089*flex+.022*energy+.008*shift-.059*squeeze(frame,j*.012),-.041*flex);
+   for(let j=0;j<4;j++){
+    const {finger,tip,end}=near.fingers[j];
+    const flex=motionRamp(pulse,j*.046,.62+.063*j);
+    const ripple=squeeze(frame,j*.012);
+    const curl=.041*flex+.017*energy-.043*ripple+.006*shift;
+    if(j===0){
+     const raise=key==='forge'?.097:key==='swift'?.053:short?-.028:0;
+     finger.rotation.set(.008+.029*accent+.017*settle+drift-raise,.043*pulse+.034*swing,.299+.032*turn);
+     tip.rotation.x=.023+.041*accent+.016*weight;
+     end.rotation.x=.059+.046*lift-.043*turn+drift;
+    }else{
+     const wide=short||key==='forge';
+     finger.rotation.set(1.084+.011*j-(short?.008:0)+curl*.65+drift,.019*turn,.025*(2-j)-.019*flex);
+     tip.rotation.x=.767+.012*j+.21*curl-.008*turn;
+     end.rotation.x=1.125-.100*j-(wide?.192:0)-.32*curl+.016*ripple;
+    }
    }
-   near.rotation.set(-.088*accent+.026*settle+drift,.157*pulse+.034*swing,.036*turn);
-   joint.rotation.set(-.137*accent-.04*weight,.13*lift-.095*turn,drift);
-   nearThumb.rotation.set(.132*lift-.072*accent,.197*pulse+.046*bend,.089*settle+.114*turn+.048*squeeze(frame,.029));
+   near.thumb.rotation.set(.088*lift-.049*accent,.129*pulse+.046*bend,.072*settle+.093*turn+.048*squeeze(frame,.029));
+   near.distal.rotation.set(-.031*accent+.049*turn,.09*lift+.052*bend,.044*weight+drift);
    right((short?.232:.34)+.018*swing+.012*shift,-.47,-.045);
    palm.position.lerpVectors(home,center,weight);
    travel.set(-.092*slide,-.398*slide,.096*slide);
@@ -433,17 +408,17 @@ export function modelFactory(T,audit){
    palm.position.y-=relax*.045;
    palm.position.y+=.004*squeeze(frame,.023);
    if(channel)channel.position.copy(travel);
-   palm.rotation.set(.17*turn-.24*slide+.045*check+.18*lift+bend,.31*turn+.27*slide-.14*check+.2*lift,
-    (short?.21:0)+.17*weight+.26*relax-.15*check);
+   palm.rotation.set((short?1.38-.72*weight:0)+.17*turn-.24*slide+.045*check+.18*lift+bend,.31*turn+.27*slide-.14*check+.2*lift,
+    (short?.029:0)+.17*weight+.26*relax-.15*check);
    for(let j=0;j<4;j++){
     const {finger,tip}=fingers[j];
     const release=motionRamp(open,.06*j,.75+.067*j);
     const lag=motionRamp(open,.048+.075*j,.821+.053*j);
     const ripple=sin(4.7*time-j*.52)*.013+.051*squeeze(frame,.025+j*.011);
     finger.rotation.set(.067*release*(j-1.5),.018*(j-1.5)*release,-.48*release+.035*energy+ripple-.024*shift);
-    tip.rotation.z=(short?0:.115)*(1-release)*(1-weight)-.67*lag-.068*lift+ripple+.04*energy;
+    tip.rotation.z=(short?-.72:.115)*(1-release)*(1-weight)-.67*lag-.068*lift+ripple+.04*energy;
    }
-   thumb.rotation.set(-.26*open+.086*check+drift,.32*open-.026*energy,.16*open-.03*energy+bend);
+   thumb.rotation.set((short?-1.865+.73*weight:0)-.26*open+.086*check+drift,.32*open-.026*energy,.16*open-.03*energy+bend);
    end.rotation.set(.218*open-.063*lift,.32*lift+drift,.174*check-.098*relax);
    wrist.copy(offset).applyQuaternion(palm.quaternion).add(palm.position);
    left(-.31-.06*slide-.03*swing-.021*shift,-.46,-.04);
@@ -1493,29 +1468,8 @@ export function modelFactory(T,audit){
 
  function utilityArt(scene,viewScene){
   const grip=group(viewScene),pool=new Map(),held=new Map();
-  const {contour,shell,done}=batch(grip,fabric);
-  const sleeve=animatedSleeve(grip,v(.061,-.091,.022),.107,1),glove=leather;
-  contour([[-.116,.061,.018,.061,.069,.66],[-.098,.062,.013,.082,.093],
-   [-.068,.063,.004,.089,.115],[-.035,.067,.001,.088,.112],
-   [-.011,.071,-.002,.081,.093],[.01,.072,-.003,.055,.067,.83]],glove,16);
-  shell(.1,-.046,-.003,.028,.081,.061,.011,slate,[.19,0,-.14]);
-  for(let i=0;i<2;i++)shell(.114,-.049+.012*i,.006,.006,.006,.035,.002,ochre,[.54,0,-.14]);
-  done();grip.visible=false;
-  const digits=[];
-  for(let j=0;j<4;j++){
-   const joint=group(grip,.086,-.004-.025*j,-.008),digit=batch(joint,fabric);
-   joint.name='Item finger '+j;
-   const a=[0,0,0],b=[-.027,.016,-.043],c=[-.072,.018,-.061],d=[-.104,.014,-.05];
-   digitSection(digit,a,b,.027,slate);
-   digitSection(digit,b,c,.026,glove);
-   digitSection(digit,c,d,.025,slate,true);
-   digit.shell(-.01,.01,-.015,.022,.019,.028,.004,0x4e5450,[.07,.52,-.27]);
-   digit.done();digits.push(joint);
-  }
-  const thumb=group(grip,.072,-.063,.026),thumbPad=batch(thumb,fabric);
-  digitSection(thumbPad,[0,0,0],[-.023,.044,.043],.044,slate);
-  digitSection(thumbPad,[-.023,.044,.043],[-.049,.081,.049],.034,glove,true);
-  thumbPad.oval(-.046,.081,.051,.026,.031,.018,0x525b5c,[0,.37,-.39]);thumbPad.done();
+  const item=makeRight(grip,'item');
+  const sleeve=animatedSleeve(grip,item.wrist,.107,1);
   for(const kind of GEAR_KEYS){
    const obj=token(kind).clone();obj.visible=false;obj.rotation.y=-.33;grip.add(obj);held.set(kind,obj);
    pool.set(kind,[]);
@@ -1543,12 +1497,20 @@ export function modelFactory(T,audit){
     grip.rotation.z+=.073*pace*sin(step);
     applyInertia(grip,opts.hand,1-swing);
     grip.position.y-=.27*(opts.lower||0);
-    sleeve(.32-.045*swing,-.458,-.041);
     const open=motionRamp(age,.135,.222)*(1-motionRamp(age,.29,.50));
-    thumb.rotation.set(open*.52,.38*open,.055*sin(t*2.4)-.24*open);
+    const radius=kind==='frag'?.012:kind==='flash'?-.007:0;
+    item.hand.position.x=radius*(1-open);
+    item.anchor();
+    sleeve(.32-.045*swing,-.458,-.041);
+    item.thumb.rotation.set(-.005+5*radius-.41*open,-.11+.36*open,.028*sin(t*2.4)-.17*open);
+    item.distal.rotation.set(.325-.32*open,.15*open,-.19*open);
     for(let j=0;j<4;j++){
+     const {finger,tip,end}=item.fingers[j];
      const relax=motionRamp(open,j*.083,.71+j*.091);
-     digits[j].rotation.set((1.5-j)*.12*relax,-.87*relax-.018*sin(t*2.31-j*.42),.09*relax);
+     const spread=(1.5-j)*(.038+.126*relax);
+     finger.rotation.set((.610+.035*j-.025*j*j-5.1*radius-(j===0&&kind==='frag'?.059:0))*(1-relax)+.095*relax+.018*sin(t*2.31-j*.42),0,spread);
+     tip.rotation.x=(.65-.018*j-3*radius)*(1-relax)+.13*relax;
+     end.rotation.x=(.51+.011*j-2*radius)*(1-relax)+.082*relax;
     }
    }
    last=kind;
@@ -1612,7 +1574,8 @@ export function modelFactory(T,audit){
     previous=p;
    }
   }
-  contour([section(-.074,.621,.578,.75),section(-.028,.695,.661),section(.047,.751,.713),
+  contour([section(-.081,.395,.324,.62),section(-.062,.512,.461,.79),section(-.026,.649,.596),
+   section(-.014,.666,.602,.83),section(.003,.667,.641,.95),section(.018,.719,.68),section(.047,.751,.713),
    section(.098,.792,.723),section(.151,.815,.78),section(.186,.813,.777,.71)],leather,20,.84);
   contour([section(.029,.754,.72),section(.042,.805,.758),section(.139,.86,.821),
    section(.153,.846,.808,.65)],0x141e26,24,.87);
@@ -1657,12 +1620,14 @@ export function modelFactory(T,audit){
    [1.044,.057,.024,.72]],leather,20,.8);
   shell.sweep([.019,-.015,.031],[.038,-.012,-.024],
    [[-.2,.026,.028],[.05,.045,.047],[.44,.05,.05],[.84,.043,.04],[1,.026,.027]],slate,12);
-  shell.shell(-.002,.014,.002,.088,.032,.068,.011,gum,[.08,0,0]);
-  shell.shell(-.003,.027,.004,.074,.011,.046,.004,olive,[.06,0,0]);
-  shell.shell(-.003,.032,.005,.046,.006,.035,.003,ink,[.06,0,0]);
+  shell.sweep([-.002,.017,.034],[.002,.019,-.03],[
+   [0,.054,.013,.62],[.14,.076,.024],[.59,.093,.031],[.9,.085,.023],[1,.052,.013,.69]],gum,16,.64);
+  shell.sweep([-.002,.029,.025],[.001,.031,-.021],[
+   [0,.044,.008,.75],[.16,.064,.012],[.74,.068,.013],[1,.051,.007,.79]],ink,12,.68);
   for(const z of [-.003,.006]){
-   shell.link([-.018,.036,z+.008],[-.002,.036,z],.0035,.0035,ochre);
-   shell.link([-.002,.036,z],[.012,.036,z+.008],.0035,.0035,ochre);
+   const color=z>0?ochre:olive;
+   shell.link([-.015,.036,z+.006],[-.001,.037,z-.002],.0028,.0028,color);
+   shell.link([-.001,.037,z-.002],[.013,.036,z+.006],.0028,.0028,color);
   }
   for(const s of [-1,1])for(let i=0;i<6;i++){
    const z=-.016+i*.0075;
@@ -1676,9 +1641,11 @@ export function modelFactory(T,audit){
    const nail=group(tip,0,-.002,-.023);
    finger.name='Left knuckle '+j;tip.name='Left fingertip '+j;nail.name='Left distal '+j;
    finger.scale.set(.52+.48*scale,.73+.27*scale,scale);
-   shell.shell(x,.016,z+.008,.024,.027,.039,.006,ink,[.12,0,0]);
-   shell.shell(x,.027,z+.009,.019,.01,.03,.004,olive,[.12,0,0]);
-   shell.box(x,.032,z+.011,.004,.002,.019,gum,[.12,0,0]);
+   shell.sweep([x,.016,z-.009],[x,.022,z+.025],[
+    [0,.011,.011,.72],[.13,.022,.023],[.56,.024,.025],[.81,.022,.021],[1,.012,.009,.68]],ink,12,.7);
+   shell.sweep([x,.023,z-.004],[x,.029,z+.021],[
+    [0,.01,.005,.78],[.15,.018,.011],[.55,.019,.012],[.9,.016,.008],[1,.01,.005,.69]],slate,12,.68);
+   for(const side of [-1,1])shell.oval(x+side*.004,.031,z+.01,.002,.002,.015,olive,[-.19,0,0]);
    const base=batch(finger,fabric),pad=batch(tip,fabric),end=batch(nail,fabric);
    digitSection(base,[0,0,0],[0,0,-.036],.0245,slate);
    base.shell(0,.01,-.018,.019,.008,.021,.003,welt);
@@ -1696,9 +1663,11 @@ export function modelFactory(T,audit){
   thumb.name='Left thumb';end.name='Left thumb tip';
   const base=batch(thumb,fabric),pad=batch(end,fabric);
   digitSection(base,[0,0,0],[.027,-.01,-.033],.039,slate);
-  base.shell(.017,.009,-.022,.025,.01,.023,.004,welt,[-.09,-.66,0]);base.done();
+  base.oval(.017,.009,-.019,.022,.013,.034,slate,[-.19,-.66,0]);
+  for(let j=0;j<3;j++)base.oval(.011+.003*j,.014-.001*j,-.015-.004*j,.019,.003,.0024,j===1?ochre:welt,[-.19,-.66,.02]);
+  base.done();
   digitSection(pad,[0,0,0],[.012,-.001,-.035],.031,leather,true);
-  pad.shell(.008,.01,-.02,.02,.007,.02,.003,slate,[0,-.32,0]);pad.done();
+  pad.oval(.008,.01,-.02,.019,.008,.023,slate,[0,-.32,0]);pad.done();
   function pose(key,t,draw,p,opts){
    palm.visible=true;
    const {step=t*6.4,bob=0,run=0,jump=0,hand:h}=opts;
@@ -1715,82 +1684,37 @@ export function modelFactory(T,audit){
    const breathe=sin(t*2.36-.87)*.0036;
    // Sweep below the prop rather than crossing the centre of the screen.
    palm.position.set(
-    -.207+.037*swing+.024*travel+.02*open-.053*wave+.021*flight-.016*side+.013*roll-.06*reach,
-    -.189+breathe+.018*cos(step*2-.75)*stride+.021*swing-.013*travel+.041*open+.025*wave-.033*rest+
+    -.209+.037*swing+.024*travel+.02*open-.053*wave+.021*flight-.016*side+.013*roll-.06*reach,
+    -.174+breathe+.018*cos(step*2-.75)*stride+.021*swing-.013*travel+.041*open+.025*wave-.033*rest+
       jump*.043+.014*lift-.081*reach-.325*draw-.009*orbit,
-    -.426-.063*swing-.067*travel-.041*open+.025*wave+.056*reach-.032*jump);
+    -.431-.063*swing-.067*travel-.041*open+.025*wave+.056*reach-.032*jump);
    palm.rotation.set(
-    .315+.13*swing+.13*open+.073*wave-.22*reach-.32*draw+.28*jump+.039*lift,
-    -.478-.106*swing-.16*open+.37*wave+.143*side+.066*roll+.31*reach,
-    .467-.128*swing+.308*open-.419*wave+.061*flight-.201*travel-.33*reach-.14*roll+.26*draw,
+    .515+.13*swing+.10*open+.073*wave-.22*reach-.32*draw+.28*jump+.039*lift,
+    -.617-.106*swing-.16*open+.37*wave+.143*side+.066*roll+.31*reach,
+    .815-.128*swing+.187*open-.436*wave+.061*flight-.201*travel-.33*reach-.14*roll+.26*draw,
     'YXZ');
    for(let j=0;j<4;j++){
     const {finger,tip,nail}=fingers[j];
     const spread=motionRamp(open,.082*j,.694+.084*j);
     const curl=motionRamp(wave,.072*(3-j),.78+.07*(3-j));
     const trail=sin(t*2.68-.53*j)*.032+sin(step-.36*j)*stride*.084;
-    const flex=.236+j*.112+trail+.26*travel+.28*reach+.15*draw+.22*curl-.325*spread+.083*jump;
-    finger.rotation.set(-flex,-(1.5-j)*(.069+.084*spread-.013*travel),.026*(j-1.5));
-    tip.rotation.x=-.246-.15*j-.5*flex+.46*spread-.21*curl+.097*lift;
+    const flex=.174+j*.098+trail+.26*travel+.28*reach+.15*draw+.22*curl-.325*spread+.083*jump;
+    finger.rotation.set(-flex,-(1.5-j)*(.092+.071*spread-.013*travel),.026*(j-1.5));
+    tip.rotation.x=-.207-.126*j-.48*flex+.46*spread-.21*curl+.097*lift;
     nail.rotation.x=-.104-.073*j-.27*flex+.16*spread-.161*curl+.048*sin(t*3.4-.65*j);
    }
-   thumb.rotation.set(-.22-.35*travel+.08*swing-.47*wave+.21*open,-.21-.25*open+.21*wave,-.35+.23*open+.14*reach);
+   thumb.rotation.set(-.23-.35*travel+.08*swing-.47*wave+.21*open,-.34-.25*open+.21*wave,-.37+.23*open+.14*reach);
    end.rotation.set(-.166-.21*wave-.135*travel,.27-.268*open,.12*wave);
    sleeve(-.368+.028*swing-.026*side,-.458-.04*draw,-.027-.024*travel);
   }
   return {palm,pose};
  }
  function bladeView(scene){
-  const root=group(scene),art=group(root),hand=group(root);
+  const root=group(scene),art=group(root);
   root.name='Close view';root.visible=false;
   const animate=createCloseMotion(T),ribbon=createRibbon(T,scene),free=freeHand(scene);
-  const sleeve=animatedSleeve(root,v(-.009,.052,-.003),.105,1);
-  const palm=batch(hand,fabric),fingers=[];
-  palm.contour([
-   [-.042,0,-.027,.074,.031,.72],[-.033,.001,-.021,.098,.052],
-   [-.018,.001,-.014,.107,.069],[.001,0,-.008,.111,.071],
-   [.022,-.003,-.005,.105,.077],[.042,-.003,.001,.098,.08],
-   [.055,-.006,.002,.087,.073],[.072,-.009,.001,.076,.062],
-   [.08,-.009,.001,.052,.046,.81]],leather,20,.764);
-  palm.sweep([-.034,.046,.017],[-.023,.008,.012],
-   [[-.16,.016,.016],[.04,.041,.033],[.58,.046,.043],[1,.039,.034],[1.19,.023,.019]],slate,14);
-  palm.sweep([.018,.049,.014],[.038,-.001,.009],
-   [[-.135,.022,.024],[.13,.044,.043],[.36,.047,.044],[.78,.037,.039],[1,.026,.028]],slate,12);
-  for(let j=0;j<4;j++){
-   const x=.035-j*.024;
-   palm.shell(x,.003,.017,.022,.029,.021,.005,slate,[.33,0,.095]);
-   palm.box(x,.009,.029,.015,.002,.002,welt,[.4,0,.13]);
-  }
-  for(let j=0;j<8;j++)palm.box(-.042+.005*j,.03+j*.0016,.038,.0032,.0014,.002,stitch,[0,0,.302]);
-  palm.done();
-  for(let j=0;j<4;j++){
-   const x=.035-j*.024,y=-.031+.004*Math.abs(1-j);
-   const finger=group(hand,x,y+.022,-.026),digit=batch(finger,fabric);
-   const tip=group(finger,0,-.026,.036),pad=batch(tip,fabric);
-   finger.name='Finger '+j;tip.name='Right fingertip '+j;
-   const taper=[.963,1.058,.983,.807][j];
-   finger.scale.set(.967,.927+.073*taper,taper);
-   digitSection(digit,[0,0,0],[0,-.026,.036],.0265,slate);
-   digit.shell(0,-.023,.014,.021,.012,.029,.005,leather,[.6,0,0]);
-   digit.shell(0,-.03,.016,.016,.006,.021,.003,welt,[.6,0,0]);
-   digit.shell(0,-.035,.032,.021,.01,.019,.003,leather,[.41,0,0]);
-   digit.done();
-   digitSection(pad,[0,0,0],[-.001,.013,.018],.026,slate);
-   digitSection(pad,[-.001,.013,.018],[-.002,.041,.021],.024,leather,true);
-   pad.shell(-.001,.026,.031,.017,.021,.006,.003,welt,[.16,0,0]);
-   for(const t of [-1,1])pad.box(-.001,.026+t*.004,.034+t*.0006,.014,.0017,.002,leather);
-   pad.done();fingers.push({finger,tip});
-  }
-  const thumb=group(hand,-.007,.056,.024),pad=batch(thumb,fabric);
-  thumb.name='Thumb';
-  digitSection(pad,[0,0,0],[.035,-.021,.018],.042,slate);
-  pad.shell(.021,-.011,.026,.032,.019,.012,.005,welt,[.04,-.41,-.49]);pad.done();
-  const distal=group(thumb,.035,-.021,.018),cap=batch(distal,fabric);
-  distal.name='Thumb tip';
-  digitSection(cap,[0,0,0],[.016,-.038,.003],.036,leather,true);
-  cap.shell(.012,-.022,.017,.021,.024,.007,.003,slate,[0,.11,.36]);
-  for(let j=0;j<3;j++)cap.box(.015-.002*j,-.028+.005*j,.021,.015,.002,.002,ochre,[0,.11,.36]);
-  cap.done();
+  const rig=makeRight(root,'close'),{hand,fingers,thumb,distal}=rig;
+  const sleeve=animatedSleeve(root,rig.wrist,.103,1);
   let key=null;
   function update(match,t,draw,inspect,bob,swayX,swayY,opts={}){
    const p=match.player;
@@ -1814,18 +1738,23 @@ export function modelFactory(T,audit){
      .81*motionRamp(state.focus,.628,.746)*(1-motionRamp(state.focus,.75,.947)));
    const squeeze=(opts.hand?.snap||0)*.062+state.turn*.04;
    for(let j=0;j<4;j++){
-    const {finger,tip}=fingers[j];
-    const relax=motionRamp(open,.018*j,.72+.08*j);
-    const rest=key==='arc'?-.022*j:key==='edge'?.01*j:-.014*j;
+    const {finger,tip,end}=fingers[j];
+    const relax=motionRamp(open,.024*j,.72+.079*j);
+    const unroll=motionRamp(open,.07+.028*j,.78+.063*j);
     const follow=motionRamp(cue,.11*j,.675+.09*j);
-    finger.rotation.set(rest+follow*(.066+.041*j)-squeeze+relax*(.852+.021*j)-.056*press+lift+.06*look*sin(t*5-j),0,
-      (.198*relax-.035)*(1.5-j));
-    tip.rotation.x=.156*follow-.8*squeeze+relax*(1.52-.041*j)-.05*press+.065*look*sin(t*4-j*.75);
+    const settle=lift+.025*look*sin(t*5-j)+.031*press+.34*squeeze;
+    const bend=key==='arc'?.049*(1.5-j):key==='veil'?-.048:0;
+    const rest=.972-.017*j+bend;
+    finger.rotation.set(rest*(1-relax)+(.052+.046*j)*relax+settle-.056*follow,0,
+      (.102*relax+.016)*(1.5-j),'ZXY');
+    tip.rotation.x=(1.068-.028*j+.029*press)*(1-unroll)+(.17+.029*j)*unroll-.045*follow;
+    end.rotation.x=(1.111+.002*j-.026*j*j+(key==='veil'?.05:0))*(1-unroll)+.104*unroll+.024*look*sin(t*4-j*.75);
    }
-   thumb.rotation.set(-.23*open-.185*cue,-.18*open+.057*look+.106*cue,.135*open+.05*press+lift+.14*cue);
-   distal.rotation.set(.176*open-.073*cue,.22*cue-.146*open,.235*open-.073*press-.131*cue);
-   thumb.position.set(-.007+.027*open,.056-.042*open,.024+.009*open);
-   hand.rotation.set(.34*open,-.038*look-.27*state.orbit,.03*look+.23*state.orbit);
+   thumb.rotation.set(-.19*open-.08*cue,-1.02*open+.036*look+.035*cue,-.34*open+.05*press+lift+.075*cue);
+   distal.rotation.set(.69*open+.025*cue,.064*cue-.32*open,.36*open-.073*press-.106*cue);
+   const showBack=key==='edge'?state.show*motionRamp(state.focus,.41,.565)*(1-motionRamp(state.focus,.72,.83)):0;
+   hand.rotation.set(-.26+.64*open-.25*showBack+.07*look,-.018*look-.14*state.orbit,.018*look+.19*state.orbit);
+   rig.anchor();
    sleeve(.32-.09*open+.021*(opts.hand?.side||0),-.47,-.055);
    ribbon.update(key,root,art,t,state.trail);
    return true;

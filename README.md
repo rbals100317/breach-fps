@@ -1,10 +1,16 @@
-# BREACH 5.2
+# BREACH 5.3
 
 **[게임 시작](https://rbals100317.github.io/breach-fps/)　·　[대원 6명](https://rbals100317.github.io/breach-fps/#crew)　·　[사격 모션](https://rbals100317.github.io/breach-fps/#fire)　·　[폭발 효과](https://rbals100317.github.io/breach-fps/#effects)　·　[단일 HTML 실행판](https://rbals100317.github.io/breach-fps/BREACH.html)**
 
 [3D 무기고](https://rbals100317.github.io/breach-fps/#armory)　·　[양손 모션](https://rbals100317.github.io/breach-fps/#hands)　·　[근접 무기](https://rbals100317.github.io/breach-fps/#blades)　·　[거점전](https://rbals100317.github.io/breach-fps/#relay)　·　[CPU 관찰](https://rbals100317.github.io/breach-fps/#cpu)
 
 네 개의 전장에서 CPU와 겨루는 브라우저용 3D FPS입니다. 데스크톱 Chrome 또는 Edge에서 마우스와 키보드로 플레이하세요. WebGL 2와 하드웨어 가속이 필요합니다. 단일 HTML 실행판을 파일로 저장하면 오프라인에서도 열 수 있습니다.
+
+## 5.3 · 1인칭 손 모양과 동작
+
+[**양손을 펼친 순간 보기**](https://rbals100317.github.io/breach-fps/#gloves)　·　**Space**로 0.25배속 재생을 시작하면 손가락이 차례로 접히는 모습을 볼 수 있습니다. **H**로 좌우를 바꾸거나 **,**와 **.**으로 한 프레임씩 이동해 보세요.
+
+오른손의 엄지와 손등 방향을 바로잡았습니다. 손가락마다 길이와 관절 각도를 다르게 설정하고 손목이 돌아갈 때 소매가 따라오도록 바꿨습니다. 장비에 맞춰 양손 사이의 간격과 장갑의 곡선도 조정했습니다.
 
 ## 5.2 · 무기고와 탄피 효과
 
@@ -240,6 +246,7 @@ npm start
 - `dist/effects.js`는 재사용 가능한 두 묶음의 입자로 불빛, 먼지, 불티, 섬광을 그립니다. 연막의 깊이와 명암은 `dist/environment.js`에서 처리합니다.
 - `dist/navigation.js`가 NavMesh와 A*, Funnel을 처리합니다. `dist/ai.js`는 봇의 판단과 이동을, `dist/observer.js`는 관찰 화면을 담당합니다.
 - `dist/environment.js`가 날씨, 재질, 광원과 후처리를 담당합니다. `dist/districts.js`와 `dist/props.js`는 통로와 지역별 소품을 만듭니다.
+- `dist/gloves.js`는 1인칭 오른손의 관절과 장갑 표면을 만듭니다.
 - `dist/actors.js`가 캐릭터와 1인칭 모델을 생성합니다. `dist/blades.js`는 근접 무기의 형상과 재질을 만듭니다. `dist/armory.js`는 같은 모델을 무기고에 표시합니다.
 - `dist/motion.js`는 시간에 따른 1인칭 동작과 잔상을 계산합니다. 경기와 무기고 미리보기에서 사용합니다.
 - `dist/game.js`가 입력과 HUD, 음향, 프레임별 움직임을 연결합니다.

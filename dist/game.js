@@ -804,8 +804,7 @@ function syncLayout(){
  camera.updateProjectionMatrix();viewCamera.updateProjectionMatrix();layoutDirty=false;
 }
 show('loading',false);show('menu');
-if(['#motion','#effects','#hands','#fire'].includes(location.hash))armory.showcase(location.hash==='#effects',location.hash==='#hands',location.hash==='#fire');
-if(location.hash==='#casings')armory.showcase(false,false,false,true);
+if(['#motion','#effects','#hands','#fire','#casings','#gloves'].includes(location.hash))armory.showcase(location.hash.slice(1));
 if(location.hash==='#crew')armory.portrait();
 if(location.hash==='#relay')document.querySelector('[data-mode="relay"]').click();
 if(location.hash==='#cpu')$('openLab').click();

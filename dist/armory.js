@@ -358,15 +358,23 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
    renderer.setViewport(0,0,innerWidth,innerHeight);
   }
  }
- function showcase(effects=false,hands=false,fire=false,casings=false){
-  if(casings){
+ function showcase(mode){
+  // Use the same timeline and camera as the normal inspection. The
+  // saved hand preference and the selected match loadout stay intact.
+  if(mode==='gloves'){
+   open();pick('veil');play('inspect');
+   preview.elapsed=preview.duration*.53;
+   $('armSpeed').value='0.25';enlarge(true);pause(true);return;
+  }
+  if(mode==='casings'){
    open();pick('ar');play('fire');
    preview.elapsed=.301;$('armSpeed').value='0.25';enlarge(true);pause(true);return;
   }
-  if(fire){
+  if(mode==='fire'){
    open();pick('ar');play('fire');
    preview.elapsed=.212;$('armSpeed').value='0.5';enlarge(true);return;
   }
+  const effects=mode==='effects',hands=mode==='hands';
   open();pick(effects?'frag':'veil');play(effects?'effect':hands?'walk':'inspect');
   if(hands){preview.elapsed=.78;$('armSpeed').value='0.5';enlarge(true);}
   if(effects){preview.elapsed=.584;pause(true);}
