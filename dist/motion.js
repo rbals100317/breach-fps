@@ -6,7 +6,7 @@ import {BLADES,SWING_TIME} from './blades.js';
 // Artist-authored first-person clips. Transforms live in camera space, not
 // in the world simulation. A clip's phase is a function of the match clock.
 export const poseLength={
- edge:[.34,2.65],arc:[.43,3.08],veil:[.5,3.56],
+ edge:[.34,2.65],
  ar:[.34,2.7],swift:[.3,2.6],sniper:[.45,3.12],nival:[.415,3],
  forge:[.51,3.34],pistol:[.26,2.4],crown:[.33,2.94]
 };
@@ -55,120 +55,43 @@ const closeClips={
    [.922,.013,-.017,-.012,-.16,.05,-.12]),
   hits:[
    poseLoop([.135,.039,.02,.01,-.32,.11,-.43],[.227,-.026,.084,-.036,.11,-.16,-.15],
-    [.368,-.244,.021,-.098,.38,-.62,1.09],[.479,-.292,-.021,-.056,.03,-.38,1.42],
-    [.665,-.181,-.061,-.015,-.31,-.23,1.03],[.912,.01,.005,.002,.071,.01,-.07]),
-   poseLoop([.128,-.07,-.025,-.01,-.34,-.04,.67],[.219,-.24,-.054,-.04,-.19,-.34,1.22],
-    [.34,-.176,.045,-.103,.24,-.66,.53],[.474,.039,.088,-.047,.39,-.14,-.44],
-    [.578,.062,.047,-.015,.15,.05,-.52],[.86,-.008,-.011,.006,-.097,-.036,.059])]
- },
- arc:{
-  draw:poseTrack([[0,-.17,-.29,-.056,.26,-.41,1.65],[.237,-.139,-.118,-.084,.47,-.52,1.3],
-   [.47,-.068,.017,-.058,.23,-.55,.65],[.638,.022,.02,-.012,-.29,.13,-.41],
-   [.852,-.008,-.009,.005,.04,-.06,.094],poseEnd]),
-  inspect:poseLoop([.063,.021,-.016,-.013,.22,-.03,-.13],[.176,-.079,.062,.029,-.45,-.65,.62],
-   [.277,-.146,.067,.059,-.14,-.93,.28],[.344,-.137,.052,.045,.06,-.85,.35],
-   [.404,-.064,.029,-.062,.18,-.57,.23],[.506,-.123,.049,-.09,-.09,-.63,.42],
-   [.605,-.103,.034,-.06,.07,-.63,.31],[.688,-.148,.074,.039,.37,-.57,.054],
-   [.8,-.122,.071,.051,.3,-.79,.17],[.921,.012,-.022,-.025,-.11,.09,-.2]),
-  hits:[
-   poseLoop([.105,.045,-.042,.01,.36,.04,.51],[.237,-.032,.054,-.071,-.55,-.3,-.28],
-    [.355,-.197,.089,-.061,-.44,-.65,.28],[.47,-.266,-.024,-.066,.14,-.47,1.04],
-    [.6,-.145,-.042,-.035,.47,-.12,1.54],[.825,.023,-.01,.01,.16,.07,.17]),
-   poseLoop([.122,-.127,-.032,-.002,.48,-.11,1.06],[.264,-.264,-.026,-.049,.38,-.38,1.39],
-    [.389,-.177,.081,-.101,-.23,-.54,.41],[.491,-.026,.094,-.084,-.49,-.37,-.29],
-    [.622,.043,.026,-.019,-.32,.14,-.54],[.831,-.006,-.019,0,.073,.032,.074])]
- },
- veil:{
-  draw:poseTrack([[0,.191,-.27,-.04,-.73,.18,-1.84],[.24,.015,-.139,-.02,-.57,.22,-1.05],
-   [.452,-.063,.04,-.031,.46,-.57,.58],[.552,-.038,.038,-.012,.29,-.36,.44],
-   [.749,.022,-.014,.007,-.13,.26,-.29],[.87,-.005,.005,-.006,.07,-.04,.10],poseEnd]),
-  inspect:poseLoop([.079,-.041,.029,-.041,-.18,-.14,.11],[.177,-.125,.092,.035,-.23,-.77,.66],
-   [.256,-.084,.064,.024,.46,-.87,.31],[.335,-.095,-.005,-.063,.03,-.44,.24],
-   [.392,-.118,.065,-.02,-.11,-.68,.62],[.493,-.121,-.039,-.02,-.46,-.59,.68],
-   [.557,-.098,-.059,-.011,-.53,-.62,.64],[.668,-.118,.065,-.02,-.11,-.68,.62],
-   [.702,-.127,.032,-.008,-.42,-.65,.91],[.799,-.102,.081,.052,.18,-.68,.59],
-   [.87,-.109,.069,.049,.09,-.79,.49],[.958,.01,.003,-.015,-.11,.035,-.081]),
-  hits:[
-   poseLoop([.111,.021,-.015,-.003,.32,.19,.39],[.217,-.19,.008,-.059,.58,-.54,1.31],
-    [.346,-.204,.066,-.09,-.08,-.62,.81],[.456,-.099,.093,-.067,-.43,-.19,.21],
-    [.581,.032,.027,-.023,-.15,.14,-.33],[.771,-.019,-.023,.012,.14,-.083,.18],[.93,.004,.004,0,-.02,.04,-.046]),
-   poseLoop([.096,.013,.048,.002,-.44,-.15,-.4],[.238,-.064,.084,-.041,-.24,-.39,.09],
-    [.391,-.26,.026,-.083,.39,-.69,1.23],[.507,-.208,.007,-.054,.44,-.38,1.43],
-    [.688,-.033,.008,-.01,-.29,.15,.31],[.807,.016,.014,.002,.11,.09,-.21],[.928,-.003,-.003,0,-.04,-.03,.026])]
+    [.368,-.244,.045,-.098,.38,-.62,1.09],[.479,-.292,.032,-.056,.03,-.38,1.42],
+    [.665,-.181,.016,-.015,-.31,-.23,.74],[.912,.01,-.007,.002,.071,.01,-.07]),
+   poseLoop([.128,-.07,.004,-.01,-.34,-.04,.67],[.219,-.24,.011,-.04,-.19,-.34,1.22],
+    [.34,-.176,.045,-.103,.24,-.66,.53],[.474,.039,.074,-.047,.39,-.14,-.44],
+    [.578,.062,.035,-.015,.15,.05,-.52],[.86,-.008,-.011,.006,-.097,-.036,.059])]
  }
 };
 // End effectors are separate from the camera anchor. Keeping this calculation
 // here also lets the collection preview sample the exact same timeline.
-export function createCloseMotion(T){
+export function createCloseMotion(){
  const a=new Float64Array(6),b=new Float64Array(6),d=new Float64Array(6);
- const goal=new T.Vector3(),center=new T.Vector3(),spinQ=new T.Quaternion(),euler=new T.Euler();
- const passive={wing:0,orbit:0,flight:0,flex:0,accent:0,trail:0,turn:0};
- return function place(root,art,key,t,draw,inspect,bob,swayX,swayY,age,opts={}){
-  const {sin,cos,PI}=Math,clip=closeClips[key],moon=key==='arc',iris=key==='veil';
+ const passive={};
+ return function place(root,key,t,draw,inspect,bob,swayX,swayY,age,opts={}){
+  const {sin,cos}=Math,clip=closeClips[key];
   const focus=opts.focus??(t/poseLength[key][1])%1;
   const phase=Math.min(1,Math.max(0,age/SWING_TIME));
   const run=opts.run||0,jump=opts.jump||0,step=opts.step??t*6.4;
   clip.draw(1-draw,d);clip.inspect(focus,a);
   clip.hits[opts.alternate?1:0](phase,b);
   const f=inspect*(1-hump(phase,0,.135,.85))*(1-draw);
-  const flying=iris?hump(focus,.392,.532,.668)*f:0;
   const travel=(1-f*.83)*(1-draw)*(1-.87*hump(phase,0,.36,1));
   const breath=.0019*sin(t*2.4)+.0008*sin(t*1.36);
   const move=bob*travel;
   root.position.set(
-   (moon?.18:.183)+d[0]+a[0]*f+b[0]+swayX+.011*sin(step)*move+run*.012*travel,
-   -(moon?.115:.124)+d[1]+a[1]*f+b[1]+swayY+breath+.008*cos(step*2)*move+(-.031*run+jump*.037)*travel,
-   (moon?-.475:-.428)+d[2]+a[2]*f+b[2]+.009*cos(step)*move-.02*run*travel);
+   .183+d[0]+a[0]*f+b[0]+swayX+.011*sin(step)*move+run*.012*travel,
+   -.117+d[1]+a[1]*f+b[1]+swayY+breath+.008*cos(step*2)*move+(-.029*run+jump*.037)*travel,
+   -.428+d[2]+a[2]*f+b[2]+.009*cos(step)*move-.02*run*travel);
   root.rotation.set(
-   .13+.024*sin(t*3)+d[3]+a[3]*f+b[3]+.055*move*sin(step)+jump*.31*travel,
-   (moon?.63:.76)+d[4]+a[4]*f+b[4]+.044*move*cos(step)+.21*run*travel,
-   (moon?2.76:2.4)+d[5]+a[5]*f+b[5]-.055*move*sin(step)+(.29*run-.12*jump)*travel,'ZXY');
+   .23+.024*sin(t*3)+.57*d[3]+.82*a[3]*f+.67*b[3]+.055*move*sin(step)+jump*.31*travel,
+   .59+.55*d[4]+.56*a[4]*f+.53*b[4]+.044*move*cos(step)+.21*run*travel,
+   2.30+.48*d[5]+.14*a[5]*f+.63*b[5]-.055*move*sin(step)+(.22*run-.12*jump)*travel,'ZXY');
   applyInertia(root,opts.hand,travel);
-  art.position.set(0,0,0);
-  art.rotation.set(moon?PI:0,0,0);
-  // IRIS performs a stylised suspended display, spinning about its visual
-  // centre. Use an absolute quaternion, avoiding a snap at the loop seam.
-  const u=Math.max(0,Math.min(1,(focus-.392)/.276));
-  // TIDAL traces a single off-centre halo in screen space. The
-  // model rests on either side of the arc, leaving the outline readable.
-  const halo=moon?hump(focus,.369,.506,.639)*f:0;
-  if(halo>0){
-   const sweep=motionRamp(focus,.369,.639);
-   const q=2*PI*sweep;
-   art.rotation.set(PI+.19*sin(q)*halo,.21*halo*sin(q),-q);
-   center.set(.042+.019*halo,-.01,0);
-   art.position.copy(center).sub(goal.copy(center).applyQuaternion(art.quaternion).setZ(0));
-   art.position.y-=.125*halo+.02;
-   art.position.z-=.042*halo;
-   // Blend cancellation to neutral with a quaternion, without rewinding.
-   if(f<.999){
-    art.quaternion.slerp(spinQ.setFromEuler(euler.set(PI,0,0)),1-f);
-    art.position.multiplyScalar(f);
-   }
-  }
-  if(flying>0){
-   const fade=motionRamp(u,0,.125)*(1-motionRamp(u,.875,1))*f;
-   const lift=4*u*(1-u);
-   center.set(.074,0,0).applyQuaternion(root.quaternion).add(root.position);
-   goal.set(-.01+.023*sin(2*PI*u),-.051+.108*lift,-.46-.111*lift);
-   center.lerp(goal,fade);
-   spinQ.setFromEuler(euler.set(.38*sin(u*PI*2),.37*sin(u*PI),PI-.03+2*PI*(2*motionRamp(u)+.125*sin(2*PI*motionRamp(u))),'ZXY'));
-   spinQ.slerp(root.quaternion,1-fade);
-   goal.set(.074,0,0).applyQuaternion(spinQ);
-   art.quaternion.copy(root.quaternion).invert();
-   art.position.copy(center).sub(goal).sub(root.position).applyQuaternion(art.quaternion);
-   art.quaternion.multiply(spinQ);
-  }
-  passive.wing=iris?f*(.69*hump(u,.053,.342,.567)+1.14*hump(u,.425,.608,.923)):0;
-  passive.orbit=halo;passive.phase=phase;passive.show=f;passive.focus=focus;
-  passive.flex=flying+.53*halo;
+  passive.phase=phase;passive.show=f;passive.focus=focus;
   passive.accent=hump(focus,.11,.44,.86)*f;
-  passive.flight=flying;
   passive.turn=hump(phase,0,.24,.9);
-  passive.trail=Math.max(
-   hump(phase,.12,moon?.354:.307,iris?.56:.608),.43*hump(draw,.16,.55,.84),
-   .87*halo,iris?.82*f*(hump(u,.075,.237,.46)+hump(u,.54,.765,.965)):
-    moon?0:.32*f*hump(focus,.411,.504,.605));
+  passive.trail=Math.max(hump(phase,.12,.307,.608),.43*hump(draw,.16,.55,.84),
+   .32*f*hump(focus,.411,.504,.605));
   return passive;
  };
 }
@@ -189,14 +112,13 @@ export function createRibbon(T,scene){
  let used=0,previous;
  function reset(){used=0;ribbon.visible=false;}
  function update(key,root,art,now,gain){
-  const age=key==='edge'?.087:key==='arc'?.153:.122;
+  const age=.087;
   if(!root.visible||previous!==key||now-times[0]>age||now<times[0])reset();
   previous=key;
   if(!gain&&!used)return;
   root.updateMatrix();art.updateMatrix();matrix.multiplyMatrices(root.matrix,art.matrix);
-  const arc=key==='arc';
-  first.set(arc?.161:.247,arc?.103:.002,0).applyMatrix4(matrix);
-  second.set(arc?.171:.139,arc?.046:0,0).applyMatrix4(matrix);
+  first.set(.247,.002,0).applyMatrix4(matrix);
+  second.set(.139,0,0).applyMatrix4(matrix);
   if(used&&first.distanceTo(last)>.385)reset();
   if(!used||now>times[0]+.003){
    positions.array.copyWithin(6,0,6*(n-1));times.copyWithin(1,0,n-1);strength.copyWithin(1,0,n-1);
@@ -295,10 +217,9 @@ export function placeGun(model,frame){
 // The gallery has a much wider aspect ratio than the match. Frame the arc
 // of each whole clip, not just the first pose. Keep the camera steady.
 export function frameMonitor(camera,key,action,aspect){
- const close=!!BLADES[key],focus=action==='inspect',crescent=key==='arc';
- const elevated=key==='veil'&&focus;
- const fov=!close?55:elevated?56:focus&&crescent?53:focus?44:crescent?50:48;
- const y=!close?(WEAPONS[key]?.side?-.074:-.049):elevated?-.01:focus?(crescent?-.045:-.074):crescent?-.083:-.102;
+ const close=!!BLADES[key],focus=action==='inspect';
+ const fov=!close?55:focus?46:48;
+ const y=!close?(WEAPONS[key]?.side?-.074:-.049):focus?-.042:-.102;
  camera.aspect=aspect;
  camera.fov=Math.max(fov,2*Math.atan((close?.76:.86)/aspect)*180/Math.PI);
  const extended=!close&&!WEAPONS[key].side;

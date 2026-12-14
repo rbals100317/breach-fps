@@ -64,24 +64,17 @@ for(const key of BLADE_KEYS){
   frameMonitor(monitor,key,'inspect',2.66);
   const finger=rig.hand.getObjectByName('Finger 1');
   const glow=scene.children.find(x=>x.isMesh);
-  let maxTravel=0,opened=0;
+  let least=Infinity,most=-Infinity;
   for(let i=0;i<=240;i++){
    const k=i/240;
    draw(k*poseDuration(key,'inspect'),k);
-   point.set(key==='arc'?.161:.25,key==='arc'?.104:0,0).applyMatrix4(rig.art.matrixWorld);
+   point.set(.25,0,0).applyMatrix4(rig.art.matrixWorld);
    if(i)assert.ok(previous.distanceTo(point)<.055,'continuous motion at '+k);
    previous.copy(point);
-   maxTravel=Math.max(maxTravel,rig.art.position.length());
-   opened=Math.max(opened,Math.abs(finger.rotation.x));
-   // The default view should contain the entire inspection, including the
-   // rotating ends at the highest point. Sample every surface, not a pivot.
+   least=Math.min(least,finger.rotation.x);most=Math.max(most,finger.rotation.x);
+   assert.ok(rig.art.position.length()<1e-6);
+   // Sample the rendered surfaces in both views throughout inspection.
    for(const part of kit.blade(key).children){
-    if(key==='veil'){
-     const [s,c]=part.morphTargetInfluences;
-     assert.ok(Math.abs(s*s+(1-c)**2-1)<.00001);
-     if(k>.55&&k<.56)assert.ok(s>.78);
-     if(k<.392||k>.668)assert.equal(s,0);
-    }
     const pos=part.geometry.attributes.position;
     for(let j=0;j<pos.count;j+=17){
      for(const cam of [camera,monitor]){
@@ -91,9 +84,7 @@ for(const key of BLADE_KEYS){
     }
    }
   }
-  assert.ok(opened>.04);
-  if(key==='veil'){assert.ok(maxTravel>.21);assert.ok(opened>.65);}
-  assert.ok(rig.art.position.length()<1e-6);
+  assert.ok(most-least>.04,'finger motion should still be visible');
   assert.equal(poseDuration(key,'swing'),SWING_TIME);
   draw(5);const idle=sampleMatrix(rig.root);
   p.swungAt=5-.36*SWING_TIME;

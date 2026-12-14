@@ -19,8 +19,6 @@ export function iconFor(key){
   pistol:'M25 7H30V5H36V7H71V5H74V15H59L56 21H42L39 32H26L30 16H25ZM44 16L43 19H54L55 16Z',
   crown:'M21 6L28 9L34 6H51V8H73V5H78V15H54L49 19H45V22H35L29 33H18L24 19L26 12ZM37 18V20H43V18Z',
   edge:'M3 13 7 11H38V8H43L45 11H54L59 13H79L98 17 81 22H45L42 26H38V23H6L3 20ZM50 15V17H80L84 15Z',
-  arc:'M6 14A9 9 0 0 1 21 11L53 6 59 3Q92 1 90 34Q80 14 62 17L56 23 51 19 42 20 24 23 18 26A9 9 0 0 1 6 14ZM10 17A5 5 0 1 0 20 17A5 5 0 1 0 10 17Z',
-  veil:'M2 11 6 9 47 11 53 9 59 13 82 14 99 17 82 20 59 21 53 25 47 23 6 25 2 23 2 19 46 18 46 16 2 15ZM9 11V13H39L39 12ZM9 21V23L39 22V21Z',
   armor:'M30 3 17 8 15 28 50 34 85 28 83 8 70 3 64 12 36 12Z'
  };
  return '<svg class="weapon-icon" viewBox="0 0 100 35" aria-hidden="true"><path fill-rule="evenodd" d="'+paths[key]+'"/></svg>';
@@ -33,7 +31,8 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   flash:{finish:'아이보리 · 라이트 골드',tag:'잠시 시야를 가립니다. 설정에서 섬광 화면의 밝기를 바꿀 수 있어요.'},
   smoke:{finish:'청록색 · 민트',tag:'연기 구름이 퍼집니다. CPU도 연막 너머의 캐릭터를 볼 수 없어요.'}
  };
- let keys=guns,lastGun,lastItem='frag',lastBlade,blade=BLADE_KEYS[0];
+ const blade=BLADE_KEYS[0];
+ let keys=guns,lastGun,lastItem='frag';
  const node=$('turntable'),list=$('collection'),ui=$('armory');
  const crew=castStudio(T,kit,$,list,pick);
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(27,1,.01,48),pivot=new T.Group();
@@ -68,14 +67,14 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  }
  let prefs;
  try{prefs=JSON.parse(localStorage.getItem('breach-kit')||'null');}catch{}
- if(BLADE_KEYS.includes(prefs?.[2]))blade=prefs[2];
  for(const [i,slot,options] of [[0,'loadout',PRIMARY],[1,'sidearm',SIDEARMS]]){
   const sel=$(slot);
   for(const key of options)sel.add(new Option(WEAPONS[key].name,key));
   if(options.includes(prefs?.[i]))sel.value=prefs[i];
   sel.addEventListener('change',save);
  }
- if(Array.isArray(prefs)&&!PRIMARY.includes(prefs[0]))save();
+ // Replace a retired slot after restoring the player's other selections.
+ if(Array.isArray(prefs)&&(!PRIMARY.includes(prefs[0])||prefs[2]!==blade))save();
  // Render the exact first-person rig into the existing studio viewport.
  // The preview has its own clock; seeking never touches the live match.
  let preview=null,closeRig,lastSwing=false;
@@ -85,7 +84,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  const mock={time:0,player:{alive:true,melee:true,blade:null,swungAt:-5}};
  function enlarge(on){
   ui.classList.toggle('expanded',on);
-  $('clipNav').hidden=!on;
+  $('clipNav').hidden=!on||keys.length<2;
   $('armExpand').textContent=on?'축소':'확대';
   $('armExpand').setAttribute('aria-pressed',String(on));
  }
@@ -201,7 +200,9 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   $('studioHint').hidden=character;
   list.setAttribute('aria-label',character?'대원 목록':'장비 목록');
   keys=character?crew.keys:item?GEAR_KEYS:knife?BLADE_KEYS:guns;
-  if(item)lastItem=key;else if(knife)lastBlade=key;else if(!character)lastGun=key;
+  if(item)lastItem=key;else if(!knife&&!character)lastGun=key;
+  $('clipNav').hidden=keys.length<2||!ui.classList.contains('expanded');
+  $('compareHint').hidden=$('changeHint').hidden=keys.length<2;
   $('armWeapons').setAttribute('aria-pressed',String(keys===guns));
   $('armItems').setAttribute('aria-pressed',String(!!item));
   $('armBlades').setAttribute('aria-pressed',String(!!knife));
@@ -240,8 +241,8 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   $('armCount').textContent='0'+(keys.indexOf(key)+1);
   const rows=knife?[['전환','V'],['꺼내기','6'],['공격','좌클릭'],['살펴보기','F']]:item?[['선택',w.key+' 키'],['보유량','1개'],['던지기','좌클릭'],['취소','우클릭']]:[['탄창',w.mag+'발'],['예비탄',w.reserve+'발'],['재장전',w.reload.toFixed(2)+'초'],['구매가',w.price?'$'+w.price.toLocaleString():'기본']];
   $('armData').innerHTML=rows.map(([label,value])=>'<div><small>'+label+'</small><strong>'+value+'</strong></div>').join('');
-  $('armEquip').disabled=!!item;
-  $('armEquip').textContent=item?'기본 지급　✓':(knife?blade:$(w.side?'sidearm':'loadout').value)===key?'장착 중　✓':slot+' 장착';
+  $('armEquip').disabled=!!item||!!knife;
+  $('armEquip').textContent=item?'기본 지급　✓':knife?'기본 장착　✓':$(w.side?'sidearm':'loadout').value===key?'장착 중　✓':slot+' 장착';
 
  }
  // Keep time and playback state when changing the model mid-comparison.
@@ -261,6 +262,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   list.querySelector('[aria-pressed="true"]').scrollIntoView({block:'nearest',inline:'nearest'});
  }
  function cycle(delta){
+  if(keys.length<2)return;
   compare(keys[(keys.indexOf(selected)+delta+keys.length)%keys.length]);
  }
  $('clipPrev').onclick=()=>cycle(-1);
@@ -287,14 +289,13 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  $('openArmory').onclick=open;$('armBack').onclick=close;
  $('armReset').onclick=reset;
  $('armWeapons').onclick=()=>pick(lastGun||$('loadout').value);
- $('armBlades').onclick=()=>pick(lastBlade||blade);
+ $('armBlades').onclick=()=>pick(blade);
  $('armItems').onclick=()=>pick(lastItem);
  $('armCrew').onclick=()=>pick(crew.current);
  $('armEquip').onclick=()=>{
   if(keys===crew.keys){crew.magnify();return;}
-  if(UTILITIES[selected])return;
-  if(BLADES[selected])blade=selected;
-  else $(WEAPONS[selected].side?'sidearm':'loadout').value=selected;
+  if(!WEAPONS[selected])return;
+  $(WEAPONS[selected].side?'sidearm':'loadout').value=selected;
   save();pick(selected);
  };
  node.onpointerdown=e=>{
@@ -362,8 +363,8 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   // Use the same timeline and camera as the normal inspection. The
   // saved hand preference and the selected match loadout stay intact.
   if(mode==='gloves'){
-   open();pick('veil');play('inspect');
-   preview.elapsed=preview.duration*.53;
+   open();pick(blade);play('inspect');
+   preview.elapsed=preview.duration*.28;
    $('armSpeed').value='0.25';enlarge(true);pause(true);return;
   }
   if(mode==='casings'){
@@ -375,7 +376,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
    preview.elapsed=.212;$('armSpeed').value='0.5';enlarge(true);return;
   }
   const effects=mode==='effects',hands=mode==='hands';
-  open();pick(effects?'frag':'veil');play(effects?'effect':hands?'walk':'inspect');
+  open();pick(effects?'frag':blade);play(effects?'effect':hands?'walk':'inspect');
   if(hands){preview.elapsed=.78;$('armSpeed').value='0.5';enlarge(true);}
   if(effects){preview.elapsed=.584;pause(true);}
  }

@@ -51,7 +51,7 @@ test('melee targeting ignores model size, observes occlusion and resolves only o
  assert.ok(m.actors[1].health<100);
 });
 test('temporary item overlays return to the same blade and leave the old gun intact',()=>{
- const {m,p}=arena('veil');
+ const {m,p}=arena();
  assert.ok(m.selectWeapon('crown'));assert.ok(m.fire());assert.ok(m.reload());
  assert.ok(m.selectBlade());assert.equal(p.reloadAt,0);assert.ok(!m.reload());
  m.update(.6);assert.ok(m.utility.select(p,'flash'));assert.ok(!m.swing());
@@ -65,22 +65,27 @@ test('temporary item overlays return to the same blade and leave the old gun int
  assert.ok(m.fire());
 });
 test('tactical rounds keep the cosmetic and block attacks during buy or after round end',()=>{
- const {m,p,t}=arena('arc','tactical');
+ const {m,p,t}=arena('edge','tactical');
  assert.ok(m.selectBlade());assert.ok(!m.swing());
  assert.ok(m.buy('swift'));assert.ok(!p.melee);
  assert.ok(m.selectBlade());m.update(12.1);assert.equal(m.phase,'live');
  m.actors[2].z=-1;t.z=-32;
  assert.ok(m.swing());assert.equal(m.actors[2].health,100);
  m.endRound(0,'test');m.update(1);assert.ok(!m.swing());
- m.newRound();assert.equal(p.blade,'arc');assert.ok(!p.melee);assert.equal(p.slot,'swift');
+ m.newRound();assert.equal(p.blade,'edge');assert.ok(!p.melee);assert.equal(p.slot,'swift');
  assert.equal(arena('__proto__').p.blade,'edge');
 });
-// Project the same geometry as the renderer. Silhouette changes should keep
-// the crosshair clear and let the player see TIDAL's luminous ring.
+test('the gallery has only CINDER and invalid legacy choices fall back to it',()=>{
+ assert.deepEqual(BLADE_KEYS,['edge']);
+ assert.equal(BLADES.edge.name,'CINDER');
+ for(const stale of ['arc','veil',null,'invalid'])assert.equal(arena(stale).p.blade,'edge');
+});
+
+// Project the rendered geometry to check framing and crosshair clearance.
 function verifyPoses(kit,scene,view,match){
  const key=match.player.blade,mesh=kit.blade(key);
- const camera=new T.PerspectiveCamera(58,16/9,.015,5),ray=new T.Raycaster();
- const point=new T.Vector3(),glove=scene.children[0].children.find(o=>o.isMesh);
+ const camera=new T.PerspectiveCamera(58,16/9,.015,5);
+ const point=new T.Vector3();
  for(const inspection of [0,1]){
   for(let i=0;i<18;i++){
    view.update(match,i*.22,0,inspection,0,0,0);
@@ -98,35 +103,23 @@ function verifyPoses(kit,scene,view,match){
     assert.ok(projected.min[axis]>-1&&projected.max[axis]<1,key+' clipped '+axis);
    }
    if(!inspection)assert.ok(closest>30,key+' obscures the reticle');
-   if(key!=='arc')continue;
-   let visible=0;
-   for(let j=0;j<24;j++){
-    const a=j*Math.PI/12;
-    point.set(-.096+.027*Math.cos(a),.021+.027*Math.sin(a),-.008).applyMatrix4(mesh.matrixWorld);
-    const distance=point.length();
-    ray.setFromCamera(point.project(camera),camera);
-    const hit=ray.intersectObject(glove)[0];
-    if(!hit||hit.distance>distance)visible++;
-   }
-   assert.ok(visible>=(inspection?16:23),'sleeve covering ring at pose '+i);
   }
  }
 }
 
-test('gallery meshes are connected, framed, reusable and distinct in first person',()=>{
- assert.deepEqual(Object.values(BLADES).map(b=>b.label),['전투용 칼','카람빗','발리송']);
+test('gallery meshes are connected, framed and reusable in first person',()=>{
+ assert.deepEqual(Object.values(BLADES).map(b=>b.label),['전투용 칼']);
  const before=globalThis.document;
  globalThis.document={createElement(){return {getContext(){return {
   createRadialGradient(){return {addColorStop(){}};},fillRect(){},fillText(){}
  };}};}};
  try{
   const kit=modelFactory(T,(key,shapes)=>{if(BLADE_KEYS.includes(key))assertAttached(key,shapes);}),scene=new T.Scene(),view=kit.bladeView(scene);
-  const heights=new Set();
   for(const key of BLADE_KEYS){
    const mesh=kit.blade(key);assert.equal(kit.blade(key),mesh);
    assert.equal(mesh.children.length,3);
    const size=new T.Box3().setFromObject(mesh,true).getSize(new T.Vector3());
-   assert.ok(size.x>size.y&&size.y>size.z);heights.add(size.y.toFixed(4));
+   assert.ok(size.x>size.y&&size.y>size.z);
    for(const {geometry:g} of mesh.children){
     const {position,normal,color}=g.attributes;
     assert.ok(position.count>300);
@@ -147,7 +140,6 @@ test('gallery meshes are connected, framed, reusable and distinct in first perso
    }
    p.held='flash';assert.ok(!draw());p.held=null;p.alive=false;assert.ok(!draw());
   }
-  assert.equal(heights.size,3);
   // Check the complete 5.2 display bounds, independently of camera zoom.
   const expected={ar:[.087,.331,1.364],swift:[.076,.340,1.036],
    sniper:[.091,.326,1.591],nival:[.097,.312,1.633],forge:[.108,.354,1.605],

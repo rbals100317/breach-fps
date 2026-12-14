@@ -16,7 +16,7 @@ test('All modes, old preferences, purchases and CPU rotations use the current ro
  for(const mode of ['dm','tactical','relay']){
   const m=new Match({mode,weapon:'smg',sidearm:'crown',blade:'veil',rng:()=>.58});
   assert.equal(m.player.slot,'ar');
-  assert.equal(m.player.sidearm,'crown');assert.equal(m.player.blade,'veil');
+  assert.equal(m.player.sidearm,'crown');assert.equal(m.player.blade,'edge');
   assert.equal(m.buy('smg'),false);
   for(let i=0;i<10;i++){
    for(const a of m.actors){

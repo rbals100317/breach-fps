@@ -60,21 +60,20 @@ if(old)globalThis.document=old;else delete globalThis.document;
 test('switching mid-gesture preserves the last rendered pose in both handedness settings',()=>{
  const scene=new T.Scene(),view=new T.Group();scene.add(view);
  const close=kit.bladeView(view),exit=handExit(T,view);
- const mock={time:2,player:{alive:true,melee:true,swungAt:-10,blade:'veil'}};
+ const mock={time:2,player:{alive:true,melee:true,swungAt:-10,blade:'edge'}};
  for(const sign of [-1,1]){
   view.scale.x=sign;
   close.update(mock,2,0,1,0,0,0,{focus:.543});scene.updateMatrixWorld(true);
-  const articulated=close.art.children[0].children.find(m=>m.morphTargetInfluences?.length);
-  assert.ok(articulated);
+  const parts=[close.art.children[0].children[0],close.root.getObjectByName('Cuff'),close.hand.getObjectByName('Dorsal panel')];
+  const originals=parts.map(o=>o.matrixWorld.clone());
   exit.start();scene.updateMatrixWorld(true);
   const still=view.getObjectByName('Outgoing pose');
-  const saved=still.children.find(m=>m.geometry===articulated.geometry);
-  assert.deepEqual(saved.morphTargetInfluences,articulated.morphTargetInfluences);
-  assert.ok(saved.matrixWorld.equals(articulated.matrixWorld));
-  const weights=saved.morphTargetInfluences.slice();
+  const saved=parts.map(o=>still.children.find(m=>m.geometry===o.geometry));
+  saved.forEach((o,i)=>assert.ok(o.matrixWorld.equals(originals[i])));
+  const frozen=saved.map(m=>m.matrix.clone());
   close.update(mock,2.1,0,0,0,0,0,{});close.reset();
-  exit.advance(1/60);
-  assert.deepEqual(saved.morphTargetInfluences,weights);
+  exit.advance(1/60);scene.updateMatrixWorld(true);
+  saved.forEach((o,i)=>assert.ok(o.matrix.equals(frozen[i])));
   exit.advance(.15);assert.equal(still.visible,false);
  }
 });

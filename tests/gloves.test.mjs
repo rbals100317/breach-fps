@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.module.js';
 import {modelFactory} from '../dist/actors.js';
+import {previewStride} from '../dist/hands.js';
 import {placeGun,poseDuration} from '../dist/motion.js';
 import {WEAPONS} from '../dist/core.js';
 import {BLADE_KEYS} from '../dist/blades.js';
@@ -61,15 +62,42 @@ test('the back of the right glove and the thumb stay on the correct sides throug
    checkHand(view.root,sign);
    return Array.from({length:4},(_,i)=>pos(joint(view.hand,i)));
   };
-  const open=sample(.53);
+  const paused=sample(.28);
   for(let i=0;i<=60;i++)sample(i/60);
-  assert.deepEqual(sample(.53),open);
-  if(blade==='veil'){
-   const local=open.map(p=>view.hand.worldToLocal(p.clone()));
-   assert.ok(local.every(p=>p.y<-.056),'the open fingers still fold into the palm');
-   assert.ok(local[0].x>local[1].x&&local[1].x>local[2].x&&local[2].x>local[3].x);
-   assert.ok(view.hand.getObjectByName('Thumb tip').position.length()>.038);
-   assert.ok(view.hand.worldToLocal(pos(view.hand.getObjectByName('Thumb tip'))).x>local[0].x);
+  assert.deepEqual(sample(.28),paused);
+  const local=paused.map(p=>view.hand.worldToLocal(p.clone()));
+  assert.ok(local[0].x>local[1].x&&local[1].x>local[2].x&&local[2].x>local[3].x);
+  assert.ok(view.hand.getObjectByName('Thumb tip').position.length()>.038);
+ }
+});
+
+test('CINDER wrist stays aligned with the sleeve through every clip, on both hands',()=>{
+ const scene=new T.Group(),view=kit.bladeView(scene),cuff=view.root.getObjectByName('Cuff');
+ const player={alive:true,melee:true,blade:'edge',swungAt:-5};
+ const along=node=>new T.Vector3(0,1,0).transformDirection(node.matrixWorld);
+ const radians=T.MathUtils.degToRad;
+ for(const sign of [1,-1])for(const action of ['idle','draw','walk','inspect','swing','alternate','interrupt']){
+  scene.scale.x=sign;
+  const swinging=['swing','alternate','interrupt'].includes(action);
+  const length=action==='idle'?1:poseDuration('edge',swinging?'swing':action);
+  const count=Math.ceil(length*120);
+  player.swungAt=swinging?0:-5;
+  let previous;
+  for(let i=0;i<=count;i++){
+   const phase=i/count,time=phase*length;
+   const opts=action==='walk'?previewStride(time):{focus:action==='interrupt'?.59:phase,alternate:action==='alternate'};
+   const look=action==='inspect'?1:action==='interrupt'?Math.exp(-19*time):0;
+   view.update({player,time},time,action==='draw'?1-phase:0,look,opts.bob||0,0,0,opts);
+   scene.updateMatrixWorld(true);
+   const palm=along(view.hand),forearm=along(cuff);
+   const knuckles=pos(joint(view.hand,1).parent.parent);
+   const axis=pos(cuff).sub(knuckles).normalize();
+   const where=action+' at '+phase;
+   assert.ok(palm.angleTo(forearm)<radians(18),where+' / bent wrist');
+   assert.ok(axis.angleTo(forearm)<radians(24),where+' / knuckle to cuff');
+   const orientation=view.root.quaternion.clone().multiply(cuff.quaternion);
+   if(previous)assert.ok(orientation.angleTo(previous)<radians(9),where+' / frame jump');
+   previous=orientation;
   }
  }
 });

@@ -152,11 +152,11 @@ function makeWeapon(key){
 let audioCtx=null,master=null,noiseBuffer=null,volume=.6;
 function audioStart(){if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();master=audioCtx.createGain();master.gain.value=volume;master.connect(audioCtx.destination);noiseBuffer=audioCtx.createBuffer(1,audioCtx.sampleRate*.3,audioCtx.sampleRate);const d=noiseBuffer.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.exp(-i/d.length*8);}audioCtx.resume();}
 function tone(freq,duration=.1,gain=.1,type='sine',end=freq){if(!audioCtx||audioCtx.state!=='running')return;const t=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type=type;o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(Math.max(1,end),t+duration);g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.001,t+duration);o.connect(g);g.connect(master);o.start();o.stop(t+duration);}
-const inspectBeats={edge:[.17,.575,.817],arc:[.176,.49,.685],veil:[.177,.392,.492,.559,.668,.798]};
+const inspectBeats=[.17,.575,.817];
 function motionSound(event,key,beat=0){
  if(audioCtx?.state!=='running'||!noiseBuffer)return;
  const glint=event==='glint',heavy=key==='forge'||key==='crown',deep=event==='settle';
- const timbre=key==='arc'?1.31:key==='veil'?1.76:heavy?.7:1;
+ const timbre=heavy?.7:1;
  const gain=glint?.047:deep?.147:.085,duration=glint?.135:deep?.095:.062;
  const now=audioCtx.currentTime,src=audioCtx.createBufferSource();
  const filter=audioCtx.createBiquadFilter(),env=audioCtx.createGain();
@@ -613,8 +613,7 @@ function updateModels(dt){
  drawProgress=Math.max(0,drawProgress-dt/poseDuration(key,'draw'));
  swayX=damp(swayX,0,9,dt);swayY=damp(swayY,0,9,dt);
  if(refill||ads||!active||shooting)inspectUntil=0;
- // Fade from the interrupted pose. Advancing an orbit while blending back
- // to neutral can switch the shortest quaternion arc midway through a turn.
+ // Hold the last sample while blending out of an interrupted inspection.
  if(inspectUntil>0)inspectPhase=clamp((t-inspectStarted)/poseDuration(key,'inspect'),0,1);
  const focus=inspectPhase;
  inspection=damp(inspection,t<inspectUntil?1:0,t<inspectUntil?17:19,dt);
@@ -625,8 +624,7 @@ function updateModels(dt){
    if(stepMotion.reload<.846&&refill>=.846)motionSound('finish',key);
   }
   if(t<inspectUntil&&p.melee){
-   const chimes=inspectBeats[key];
-   while(inspectBeat<chimes.length&&focus>=chimes[inspectBeat]){
+   while(inspectBeat<inspectBeats.length&&focus>=inspectBeats[inspectBeat]){
     motionSound('glint',key,inspectBeat++);
    }
   }

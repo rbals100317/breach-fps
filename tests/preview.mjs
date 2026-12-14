@@ -12,17 +12,20 @@ export async function reviewMotion(page,snap){
  };
  const clip=()=>page.evaluate(()=>window.breachDiagnostics().motion.preview);
  await page.click('#armBlades');
- for(const key of ['edge','arc','veil']){
+ {
+  const key='edge';
   await page.click('[data-gear="'+key+'"]');
   await page.click('#armWalk');assert.equal(await clip(),'walk');
-  for(const k of key==='veil'?[120,236,337,480,650,730]:[480])await seek(k,'walk-'+key+'-'+k);
+  for(const k of [120,236,337,480,650,730])await seek(k,'walk-'+key+'-'+k);
   await page.click('#armDraw');assert.equal(await clip(),'draw');
-  await seek(570,'arrive-'+key);
+  await seek(335,'arrive-early');await seek(570,'arrive-'+key);
   await page.keyboard.press('f');assert.equal(await clip(),'inspect');
-  for(const t of key==='veil'?[164,394,436,472,480,518,552,561,611,660,798]:key==='arc'?[225,412,443,506,566,609,751]:[225,443,609,751]){
+  for(const t of [0,170,280,411,507,580,711,816,922]){
    await seek(t,'focus-'+key+'-'+t);
   }
   await page.click('#armAction');assert.equal(await clip(),'swing');
+  await seek(220,'action-start');await seek(474,'action-mid');
+  await page.click('#armAction');await seek(690,'action-end');
   await seek(363,'action-'+key);await page.click('#armPause');
   await page.evaluate(()=>window.stepGame(3));
   assert.ok(await page.$eval('#armSeek',el=>Number(el.value)>363));

@@ -176,12 +176,9 @@ try{
   await snap('studio-'+key);
  }
  await page.click('#armBlades');
- for(const key of ['edge','arc','veil']){
-  await page.click('[data-gear="'+key+'"]');
-  await page.click('#armEquip');
-  assert.equal(await page.evaluate(()=>window.breachDiagnostics().blade),key);
-  await snap('studio-'+key);
- }
+ assert.equal(await page.evaluate(()=>window.breachDiagnostics().blade),'edge');
+ assert.ok(await page.$eval('#armEquip',el=>el.disabled));
+ await snap('studio-edge');
  await page.click('#armWeapons');
  await page.click('#armEquip');
  await page.mouse.move(626,300);
@@ -272,10 +269,10 @@ try{
   await page.waitForSelector('#pause',{visible:true,timeout:5000});
   await page.click('#quit');
  }
- // Use each loadout in a live game and check that the previous gun survives.
- for(const key of ['edge','arc','veil']){
+ // The fixed slot still remembers the previously selected gun.
+ {
+  const key='edge';
   await page.click('#openArmory');await page.click('#armBlades');
-  await page.click('[data-gear="'+key+'"]');await page.click('#armEquip');
   await page.click('#armBack');await page.click('#deploy');
   await page.evaluate(()=>window.stepGame(1));
   await page.keyboard.press('2');
@@ -285,7 +282,6 @@ try{
   assert.ok(await page.$eval('#ammoPanel',el=>el.classList.contains('blade')));
   await page.keyboard.press('f');await page.evaluate(()=>window.stepGame(5));
   await snap('inspect-'+key);
-  if(key==='veil'){await page.evaluate(()=>window.stepGame(12));await snap('inspect-flight');}
   await page.mouse.click(560,310);
   assert.ok(await page.evaluate(()=>window.breachDiagnostics().lastSwing>=0));
   await snap('swing-'+key);
@@ -360,15 +356,29 @@ try{
   await page.click('#deploy');await snap('free');
   await page.mouse.down();await snap('live-shot');await page.mouse.up();
   await page.evaluate(()=>window.stepGame(2));await snap('after-shot');
+  await page.keyboard.press('v');await page.evaluate(()=>window.stepGame(5));
+  assert.equal(await page.evaluate(()=>window.breachDiagnostics().gear),'edge');
+  await snap('wrist-idle');
+  await page.keyboard.press('f');await page.evaluate(()=>window.stepGame(7));
+  await snap('wrist-inspect');
+  await page.keyboard.press('h');await snap('wrist-mirror');await page.keyboard.press('h');
   await page.keyboard.press('Escape');await page.waitForSelector('#pause',{visible:true});await page.click('#quit');
-  await page.click('#openArmory');await page.click('#armBlades');await page.click('[data-gear="veil"]');await page.click('#armEquip');
-  await page.click('#armBack');
  }
- await page.goto(base+'BREACH.html#blades');
- await page.waitForFunction(()=>window.breachDiagnostics?.().armory);
- assert.equal(await page.evaluate(()=>window.breachDiagnostics().blade),'veil');
- assert.equal(await page.$eval('#armTitle',el=>el.textContent),'IRIS');
- await page.setViewport({width:1024,height:600});await snap('compact-blades');
+ // Migrate each old choice, including the single-file release, without
+ // resetting valid loadout slots. No obsolete cards or inactive arrows.
+ for(const [pageName,old] of [['','arc'],['BREACH.html','veil']]){
+  await page.evaluate(old=>localStorage.setItem('breach-kit',JSON.stringify(['swift','crown',old])),old);
+  await page.goto(base+pageName+'?qa=migrate-'+old+'#blades');
+  await page.waitForFunction(()=>window.breachDiagnostics?.().armory);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('breach-kit'))),['swift','crown','edge']);
+  assert.equal(await page.evaluate(()=>window.breachDiagnostics().blade),'edge');
+  assert.equal(await page.$eval('#armTitle',el=>el.textContent),'CINDER');
+  assert.equal(await page.$eval('#armBlades small',el=>el.textContent),'01');
+  assert.equal(await page.$eval('#armEquip',el=>el.disabled),true);
+  assert.deepEqual(await page.$$eval('#collection button:not([hidden])',nodes=>nodes.map(n=>n.dataset.gear)),['edge']);
+  assert.equal(await page.$('[data-gear="arc"],[data-gear="veil"]'),null);
+  await page.setViewport({width:1024,height:600});await snap(pageName?'compact-blades':'studio-single');
+ }
  await page.goto(base+'?qa=motion#motion');
  await page.waitForFunction(()=>window.breachDiagnostics?.().motion.preview==='inspect');
  await page.evaluate(()=>window.stepGame(1));await snap('motion-link');
@@ -433,19 +443,23 @@ try{
  await page.click('#armBack');
  await page.goto(base+'?qa=gloves#gloves');
  await page.waitForFunction(()=>window.breachDiagnostics?.().motion.preview==='inspect');
- await snap('gloves-open');
+ await snap('gloves-front');
+ assert.equal(await page.$eval('#armTitle',e=>e.textContent),'CINDER');
+ for(const id of ['clipNav','compareHint','changeHint'])assert.ok(await page.$eval('#'+id,e=>e.hidden));
  const handedness=()=>page.evaluate(()=>window.breachDiagnostics().motion.handSide);
  const initial=await handedness();
- assert.equal(await page.$eval('#armSeek',e=>Number(e.value)),530);
+ assert.equal(await page.$eval('#armSeek',e=>Number(e.value)),280);
  assert.equal(await page.$eval('#armSpeed',e=>e.value),'0.25');
  await page.keyboard.press('h');await snap('gloves-mirrored');
  assert.notEqual(await handedness(),initial);
- assert.equal(await page.$eval('#armSeek',e=>Number(e.value)),530);
+ assert.equal(await page.$eval('#armSeek',e=>Number(e.value)),280);
  await page.keyboard.press('h');assert.equal(await handedness(),initial);
  await page.keyboard.press('Space');await page.evaluate(()=>window.stepGame(3));
- assert.ok(await page.$eval('#armSeek',e=>Number(e.value)>530));
+ assert.ok(await page.$eval('#armSeek',e=>Number(e.value)>280));
  await page.keyboard.press('Space');await page.keyboard.press('ArrowRight');
- await snap('gloves-closed');
+ assert.equal(await page.evaluate(()=>window.breachDiagnostics().motion.preview),'inspect');
+ await page.$eval('#armSeek',el=>{el.value=610;el.dispatchEvent(new Event('input'));});
+ await snap('gloves-roll');
  await page.goto(base+'?qa=hands#hands');
  await page.waitForFunction(()=>window.breachDiagnostics?.().motion.preview==='walk');
  await snap('hands');
@@ -461,8 +475,8 @@ try{
  await page.$eval('#armSeek',el=>{el.value=519;el.dispatchEvent(new Event('input'));});
  await snap('hands-display');
  if(recordClips)await captureReel(page);
- await page.keyboard.press('ArrowLeft');await snap('hands-arc');
- assert.equal(await page.$eval('#armTitle',el=>el.textContent),'TIDAL');
+ await page.keyboard.press('ArrowLeft');await snap('hands-edge');
+ assert.equal(await page.$eval('#armTitle',el=>el.textContent),'CINDER');
  await page.keyboard.press('z');await snap('hands-regular');
  assert.equal(await page.$eval('#armExpand',el=>el.getAttribute('aria-pressed')),'false');
  await page.click('#armBack');

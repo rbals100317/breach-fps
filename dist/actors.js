@@ -1598,11 +1598,26 @@ export function modelFactory(T,audit){
   }
   const arm=done(),direction=v(0,0,0),inverse=new T.Quaternion();
   arm.name='Cuff';arm.position.copy(anchor);
-  return (x,y,z)=>{
+  const palmAxis=v(0,0,0),swing=new T.Quaternion(),part=new T.Quaternion();
+  return (x,y,z,palm)=>{
    // All parents are unscaled camera-space roots.
    arm.position.copy(anchor);
    inverse.copy(parent.quaternion).invert();
    direction.set(x??(short?.232:.34)*side,y??-.47,z??-.045).sub(parent.position).applyQuaternion(inverse).sub(anchor);
+   if(palm){
+    // A single camera-space swing aligns the whole pose with the forearm.
+    // Split the remaining arc between the elbow and the wrist. A soft limit
+    // avoids a kink at full extension and makes seeks independent of history.
+    const length=direction.length();
+    palmAxis.copy(up).applyQuaternion(palm.quaternion);
+    swing.setFromUnitVectors(palmAxis,direction.normalize());
+    const angle=2*Math.acos(Math.min(1,swing.w));
+    const slack=angle>1e-6?Math.tanh(angle/.68)/angle:1/.68;
+    parent.quaternion.multiply(part.identity().slerp(swing,1-.536*slack));
+    arm.quaternion.identity().slerp(swing,.30*slack).multiply(palm.quaternion);
+    arm.scale.y=Math.max(.46,Math.min(.60,length));
+    return;
+   }
    arm.scale.y=Math.max(.04,direction.length());
    arm.quaternion.setFromUnitVectors(up,direction.normalize());
   };
@@ -1668,14 +1683,13 @@ export function modelFactory(T,audit){
   base.done();
   digitSection(pad,[0,0,0],[.012,-.001,-.035],.031,leather,true);
   pad.oval(.008,.01,-.02,.019,.008,.023,slate,[0,-.32,0]);pad.done();
-  function pose(key,t,draw,p,opts){
+  function pose(t,draw,p,opts){
    palm.visible=true;
    const {step=t*6.4,bob=0,run=0,jump=0,hand:h}=opts;
-   const {phase,focus:u,show,turn,flight,orbit}=p;
-   const iris=key==='veil',crescent=key==='arc';
+   const {phase,focus:u,show}=p;
    const beat=(start,peak,stop)=>motionRamp(u,start,peak)*(1-motionRamp(u,peak,stop))*show;
-   const open=iris?beat(.298,.478,.721):crescent?beat(.206,.446,.698):beat(.078,.284,.567);
-   const wave=iris?beat(.533,.643,.782):crescent?beat(.49,.628,.85):beat(.412,.615,.823);
+   const open=beat(.078,.284,.567);
+   const wave=beat(.412,.615,.823);
    const rest=beat(.71,.845,.98);
    const reach=motionRamp(phase,.012,.354)*(1-motionRamp(phase,.354,.934));
    const stride=bob*(1-.76*show)*(1-reach),swing=sin(step-.62)*stride;
@@ -1684,14 +1698,14 @@ export function modelFactory(T,audit){
    const breathe=sin(t*2.36-.87)*.0036;
    // Sweep below the prop rather than crossing the centre of the screen.
    palm.position.set(
-    -.209+.037*swing+.024*travel+.02*open-.053*wave+.021*flight-.016*side+.013*roll-.06*reach,
-    -.174+breathe+.018*cos(step*2-.75)*stride+.021*swing-.013*travel+.041*open+.025*wave-.033*rest+
-      jump*.043+.014*lift-.081*reach-.325*draw-.009*orbit,
+    -.209+.037*swing+.024*travel+.02*open-.053*wave-.016*side+.013*roll-.06*reach,
+    -.176+breathe+.018*cos(step*2-.75)*stride+.021*swing-.013*travel+.008*open+.025*wave-.033*rest+
+      jump*.043+.014*lift-.081*reach-.325*draw,
     -.431-.063*swing-.067*travel-.041*open+.025*wave+.056*reach-.032*jump);
    palm.rotation.set(
     .515+.13*swing+.10*open+.073*wave-.22*reach-.32*draw+.28*jump+.039*lift,
     -.617-.106*swing-.16*open+.37*wave+.143*side+.066*roll+.31*reach,
-    .815-.128*swing+.187*open-.436*wave+.061*flight-.201*travel-.33*reach-.14*roll+.26*draw,
+    .815-.128*swing+.187*open-.436*wave-.201*travel-.33*reach-.14*roll+.26*draw,
     'YXZ');
    for(let j=0;j<4;j++){
     const {finger,tip,nail}=fingers[j];
@@ -1712,7 +1726,7 @@ export function modelFactory(T,audit){
  function bladeView(scene){
   const root=group(scene),art=group(root);
   root.name='Close view';root.visible=false;
-  const animate=createCloseMotion(T),ribbon=createRibbon(T,scene),free=freeHand(scene);
+  const animate=createCloseMotion(),ribbon=createRibbon(T,scene),free=freeHand(scene);
   const rig=makeRight(root,'close'),{hand,fingers,thumb,distal}=rig;
   const sleeve=animatedSleeve(root,rig.wrist,.103,1);
   let key=null;
@@ -1725,37 +1739,28 @@ export function modelFactory(T,audit){
     key=p.blade;art.clear();art.add(blade(key));ribbon.reset();
    }
    draw=Math.max(draw,lowering);
-   const state=animate(root,art,key,t,draw,inspect,bob,swayX,swayY,match.time-p.swungAt,opts);
-   if(key==='veil')for(const part of art.children[0].children){
-    part.morphTargetInfluences[0]=sin(state.wing);
-    part.morphTargetInfluences[1]=1-cos(state.wing);
-   }
-   free.pose(key,t,draw,state,opts);
+   const state=animate(root,key,t,draw,inspect,bob,swayX,swayY,match.time-p.swungAt,opts);
+   free.pose(t,draw,state,opts);
    // Stagger the finger pads, letting them settle a little after the wrist.
-   const open=state.flex,press=state.turn+.62*draw,look=state.accent;
+   const press=state.turn+.62*draw,look=state.accent;
    const lift=sin(t*3.42)*.009;
    const cue=state.show*(motionRamp(state.focus,.062,.216)*(1-motionRamp(state.focus,.218,.398))+
      .81*motionRamp(state.focus,.628,.746)*(1-motionRamp(state.focus,.75,.947)));
    const squeeze=(opts.hand?.snap||0)*.062+state.turn*.04;
    for(let j=0;j<4;j++){
     const {finger,tip,end}=fingers[j];
-    const relax=motionRamp(open,.024*j,.72+.079*j);
-    const unroll=motionRamp(open,.07+.028*j,.78+.063*j);
     const follow=motionRamp(cue,.11*j,.675+.09*j);
     const settle=lift+.025*look*sin(t*5-j)+.031*press+.34*squeeze;
-    const bend=key==='arc'?.049*(1.5-j):key==='veil'?-.048:0;
-    const rest=.972-.017*j+bend;
-    finger.rotation.set(rest*(1-relax)+(.052+.046*j)*relax+settle-.056*follow,0,
-      (.102*relax+.016)*(1.5-j),'ZXY');
-    tip.rotation.x=(1.068-.028*j+.029*press)*(1-unroll)+(.17+.029*j)*unroll-.045*follow;
-    end.rotation.x=(1.111+.002*j-.026*j*j+(key==='veil'?.05:0))*(1-unroll)+.104*unroll+.024*look*sin(t*4-j*.75);
+    finger.rotation.set(.972-.017*j+settle-.056*follow,0,.016*(1.5-j),'ZXY');
+    tip.rotation.x=1.068-.028*j+.029*press-.045*follow;
+    end.rotation.x=1.111+.002*j-.026*j*j+.024*look*sin(t*4-j*.75);
    }
-   thumb.rotation.set(-.19*open-.08*cue,-1.02*open+.036*look+.035*cue,-.34*open+.05*press+lift+.075*cue);
-   distal.rotation.set(.69*open+.025*cue,.064*cue-.32*open,.36*open-.073*press-.106*cue);
-   const showBack=key==='edge'?state.show*motionRamp(state.focus,.41,.565)*(1-motionRamp(state.focus,.72,.83)):0;
-   hand.rotation.set(-.26+.64*open-.25*showBack+.07*look,-.018*look-.14*state.orbit,.018*look+.19*state.orbit);
+   thumb.rotation.set(-.08*cue,.036*look+.035*cue,.05*press+lift+.075*cue);
+   distal.rotation.set(.025*cue,.064*cue,-.073*press-.106*cue);
+   const showBack=state.show*motionRamp(state.focus,.41,.565)*(1-motionRamp(state.focus,.72,.83));
+   hand.rotation.set(.205-.29*showBack+.06*look,-.018*look,.132+.035*look);
    rig.anchor();
-   sleeve(.32-.09*open+.021*(opts.hand?.side||0),-.47,-.055);
+   sleeve(.282+.021*(opts.hand?.side||0),-.54-.34*draw,-.099,hand);
    ribbon.update(key,root,art,t,state.trail);
    return true;
   }
