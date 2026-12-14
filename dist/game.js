@@ -81,6 +81,24 @@ if(mapList.includes(requestedMap))currentLevel=LEVELS[requestedMap];
 // Nothing is spawned in Match. Seeking reconstructs a single instant.
 const sampleCamera=new THREE.PerspectiveCamera(36,1,.055,265);
 const exhibition=[];
+function prepareActors(){
+ if(exhibition.length)return;
+ for(const id of [1,2]){
+  const model=modelKit.bot(id,id===2,[]);
+  model.g.traverse(part=>{part.castShadow=false;});
+  exhibition.push(model);
+ }
+}
+// The gallery already owns representative rigs. Borrow them and the cached
+// props while the lobby is visible, before a new material enters the frame.
+const warmedPaths=new Set();
+function prepareMatch(){
+ const path=settings.quality==='low'?'direct':'shaded';
+ if(warmedPaths.has(path))return;
+ prepareActors();
+ world.prepare(camera,[exhibition[1].g,...GEAR_KEYS.map(modelKit.token)]);
+ warmedPaths.add(path);
+}
 function stageEffect(kind,time,aspect){
  const [x,z]={alpine:[-4,7],port:[-6,9],akari:[0,7],solara:[0,7],orbit:[0,9]}[currentLevel.id];
  const ground=groundY(currentLevel,x,z);
@@ -93,12 +111,7 @@ function stageEffect(kind,time,aspect){
  cam.lookAt(x,ground+(smoke?1.74:kind==='frag'?1.36:1.24),z);
  cam.updateProjectionMatrix();
  const event={kind,x,y:ground+.24,z};
- if(!exhibition.length){
-  for(const id of [1,2]){
-   const g=modelKit.bot(id,id===2,[]);
-   g.g.traverse(part=>{part.castShadow=false;});exhibition.push(g);
-  }
- }
+ prepareActors();
  for(const [i,bot] of exhibition.entries()){
   const side=i?1:-1,bx=x+side*2.32,bz=z-.6;
   bot.g.rotation.y=Math.PI+.47*side;
@@ -812,6 +825,7 @@ function animate(now){
  if(observer.active){observer.render(dt);return;}
  if(armory.active){studioFrame=true;armory.render(renderTime);return;}
  if(studioFrame){studioFrame=false;renderer.shadowMap.needsUpdate=renderer.shadowMap.enabled;}
+ prepareMatch();
  if(started&&match){if(!paused&&!settingsOpen&&match.phase!=='ended'){
   stepAccumulator+=dt;
   let count=0;

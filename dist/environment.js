@@ -1459,6 +1459,23 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   }
   return u.cloudCount.value;
  }
+ // Submit programs with the same colour space, shadow settings and lights
+ // the match will use. No samples are rendered, and the match stays empty.
+ function prepare(camera,samples){
+  const saved=renderer.getRenderTarget();
+  scene.add(...samples);
+  try{
+   if(quality!=='low'){
+    renderer.getDrawingBufferSize(resolution);
+    shadeTarget.setSize(resolution.x,resolution.y);
+    renderer.setRenderTarget(shadeTarget);
+   }else renderer.setRenderTarget(null);
+   renderer.compile(scene,camera);
+  }finally{
+   scene.remove(...samples);
+   renderer.setRenderTarget(saved);
+  }
+ }
  function shaded(camera){
   const {x:w,y:h}=resolution;
   shadeTarget.setSize(w,h);
@@ -1530,7 +1547,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   for(const g of Object.values(geo))g.dispose();
   for(const m of Object.values(styles))m.dispose();
  }
- return {render,configure,dispose,solidsMeshes};
+ return {render,prepare,configure,dispose,solidsMeshes};
 }
 
 // Avoid a second full scene draw on every frame. Check the pose against the
