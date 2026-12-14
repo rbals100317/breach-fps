@@ -12,6 +12,7 @@ export async function reviewPractice(page,base,snap){
   await page.waitForFunction(()=>!!window.breachDiagnostics);
  };
  const clickSkin=id=>page.click('[data-skin="'+id+'"]');
+ const tint=i=>page.click('[data-dye="'+i+'"]');
  const center=async id=>page.mouse.click(...(await state()).targets[id]);
  await snap('skin-lobby');
  await page.select('#loadout','ar');
@@ -21,13 +22,27 @@ export async function reviewPractice(page,base,snap){
  for(const id of ['dawn','tide','grid','jade','ghost','aurora']){
   await clickSkin(id);await snap('skin-'+id);
   assert.equal((await read()).skins.ar,id);
+  for(const i of [1,2]){
+   await tint(i);assert.equal((await read()).dyes.ar,i);
+   await snap('hue-'+id+'-'+i);
+  }
  }
+ await page.click('#skinFX');assert.equal((await read()).skinFX,false);
+ await snap('hue-static');await page.click('#skinFX');assert.equal((await read()).skinFX,true);
+ await tint(1);
  await page.click('#skinAll');
  const all=(await read()).skins;
  assert.equal(Object.keys(all).length,8);
+ assert.ok(Object.values((await read()).dyes).every(n=>n===1));
  assert.ok(Object.values(all).every(s=>s==='aurora'));
  await page.click('#armBlades');await clickSkin('tide');await snap('skin-edge');
+ for(const id of ['jade','ghost','dawn','aurora','grid']){
+  await clickSkin(id);await snap('crest-'+id);
+ }
+ await clickSkin('tide');await tint(2);
  await page.click('#armWeapons');await clickSkin('grid');
+ await page.click('#armInspect');await page.evaluate(()=>window.stepGame(9));
+ await snap('hue-inspect');await page.click('#armReset');
  await page.click('#armBack');await page.click('#openRange');await snap('range-setup');
  assert.equal((await state()).screen,'setup');
  await page.select('#rangeControl','cursor');
@@ -59,6 +74,7 @@ export async function reviewPractice(page,base,snap){
  await page.setViewport({width:1024,height:600});
  await load('BREACH.html?qa=range#range');await snap('range-offline');
  assert.equal((await state()).best,100);
+ assert.equal((await read()).dyes.edge,2);assert.equal((await read()).dyes.ar,0);
  assert.equal((await read()).skins.ar,'grid');assert.equal((await read()).skins.edge,'tide');
  await page.click('[data-drill="pulse"]');await page.select('#rangeTime','60');
  await page.select('#rangeControl','cursor');

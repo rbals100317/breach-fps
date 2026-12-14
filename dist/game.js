@@ -641,6 +641,7 @@ function updateModels(dt){
  opts.jump+=.392*jolt*Math.sin(42*shock);
  opts.swayX+=.012*jolt*Math.sin(61*shock);
  opts.swayY-=.032*jolt*Math.sin(37*shock);
+ modelKit.skins.frame(key,t,inspection*Math.sin(Math.PI*focus)+.44*Math.sin(Math.PI*drawProgress));
  if(weaponGroup.visible)placeGun(modelKit.equip(p.slot),opts);
  closeView.update(match,t,drawProgress,inspection,opts.bob,opts.swayX,opts.swayY,opts);
  tokens3D.update(match,dt,t,weaponGroup,opts);
@@ -815,7 +816,7 @@ if(['#armory','#skins','#blades'].includes(location.hash))$('openArmory').click(
 if(location.hash==='#blades')$('armBlades').click();
 requestAnimationFrame(animate);
 // Read-only diagnostics for local QA; no gameplay controls are exposed.
-window.breachDiagnostics=()=>({ready:true,practice:practice.snapshot(),skins:Object.fromEntries([...Object.keys(WEAPONS),'edge'].map(key=>[key,modelKit.skins.get(key)])),gear:match?.player.melee?match.player.blade:match?.player.slot,blade:armory.blade,lastSwing:match?.player.swungAt,
+window.breachDiagnostics=()=>({ready:true,practice:practice.snapshot(),skinFX:modelKit.skins.effects(),dyes:Object.fromEntries([...Object.keys(WEAPONS),'edge'].map(k=>[k,modelKit.skins.dye(k)])),skins:Object.fromEntries([...Object.keys(WEAPONS),'edge'].map(key=>[key,modelKit.skins.get(key)])),gear:match?.player.melee?match.player.blade:match?.player.slot,blade:armory.blade,lastSwing:match?.player.swungAt,
  motion:{handSide:settings.handSide,focus:inspection,reload:stepMotion.reload,draw:drawProgress,alternate:otherSwing,preview:armory.preview,casings:armory.active?armory.casingCount:casings.count},
  utility:match?{held:match.player.held,stock:{...match.player.pack},casting:match.player.cast?.kind,
   flying:match.utility.flying.length,clouds:match.utility.clouds.length,dazzle:match.player.dazzle}:null,armory:armory.active,observation:observer.snapshot(),map:currentLevel.id,resources:{...renderer.info.memory},mode:match?.mode||'lobby',phase:match?.phase,round:match?.round,bomb:match?.bomb?{state:match.bomb.state,timer:match.bomb.timer}:null,actors:match?.actors.map(a=>({id:a.id,alive:a.alive,x:a.x,z:a.z,kills:a.kills,health:a.health})),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles});

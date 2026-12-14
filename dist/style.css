@@ -540,3 +540,24 @@ body:has(#armory:not(.hidden),#lab:not(.hidden),#results:not(.hidden)) #fps{disp
  #rangeExit{padding:8px;font-size:11px}#rangeExit kbd{display:none}
 }
 @media(max-height:500px){.range-setup{grid-template-columns:2fr 1fr}.range-info{display:none}.range-action{display:block}#rangeGo{width:100%}.range-record{min-height:20px;margin-bottom:4px}.range-card{max-height:92vh;overflow:auto}}
+
+/* Studio palettes. Preserve the full inspection window on small screens. */
+#skinRack[hidden],#skinDyes[hidden],#skinFX[hidden]{display:none}
+#armory:has(#skinRack:not([hidden])) .plaque{min-height:clamp(92px,13.6vh,118px)}
+#skinRack{width:min(50%,440px);right:clamp(85px,7.4vw,118px)}
+#skinRack .skin-head{min-height:21px;gap:13px}
+#skinFX{font-size:11px;font-weight:700;margin-left:auto;color:#aab9c6;border:0;padding:3px 0;background:none;gap:6px}
+#skinFX:before{content:"";height:6px;width:6px;border-radius:50%;background:#8195a2}
+#skinFX[aria-pressed=true]{color:var(--finish)}
+#skinFX[aria-pressed=true]:before{background:var(--finish);box-shadow:0 0 7px var(--finish)}
+#skinFX:hover,#skinAll:hover{color:white}
+#skinList{gap:7px}
+#skinList button{height:clamp(23px,4vh,42px)}
+#skinDyes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:8px}
+#skinDyes button{gap:6px;justify-content:center;font-size:11px;font-weight:700;white-space:nowrap;height:clamp(22px,3.3vh,32px);min-width:0;padding:0;background:#18232e;color:#b5c6cf;border:1px solid #ffffff24}
+#skinDyes button:before{content:"";width:clamp(18px,2vw,36px);height:10px;background:var(--swatch);border:1px solid #ffffff47;transform:skewX(-15deg)}
+#skinDyes button[aria-pressed=true],#skinDyes button:hover{color:white;background:#243342;border-color:var(--finish)}
+#collection [data-gear]:after{content:"";position:absolute;right:8px;bottom:8px;width:15px;height:3px;background:var(--owned,transparent);transform:skewX(-26deg)}
+@media(max-width:1100px){#skinRack{right:0;width:54%}#armory:has(#skinRack:not([hidden])) .indices{display:none}}
+@media(max-width:790px){#skinRack{width:53%}#skinRack .skin-head{gap:4px}#skinFX,#skinAll{font-size:10px}#skinDyes button{font-size:10px;gap:3px}#skinList,#skinDyes{gap:5px}#skinDyes button:before{width:13px}#armory:has(#skinRack:not([hidden])) #armFinish{max-width:45%;display:block;font-size:10px}}
+@media(max-width:475px){#skinRack{width:57%}#skinFX:before{display:none}#skinFX,#skinAll{font-size:9px}#skinDyes button:before{display:none}#skinRack .skin-head{font-size:9px}#skinRack #skinName{font-size:10px}#skinDyes{gap:3px}}

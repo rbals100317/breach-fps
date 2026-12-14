@@ -44,7 +44,8 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone){
   equipment=kit.equip(key);equipment.g.visible=true;
   equipment.pulse(-1);rig.add(equipment.g);age=-1;progress=0;
   rig.scale.x=settings.handSide==='left'?-1:1;
-  const printName=PRINTS.find(p=>p.id===kit.skins.get(key)).label;
+  const skin=PRINTS.find(p=>p.id===kit.skins.get(key)),dye=skin.dyes[kit.skins.dye(key)];
+  const printName=skin.label+(dye?' · '+dye.name:'');
   $('rangeLoad').textContent=WEAPONS[key].name+'　/　'+printName+'　·　∞';
  }
  function release(){
@@ -237,6 +238,7 @@ export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone){
   cam.fov=2*Math.atan(Math.tan(29*Math.PI/180)*100/settings.modelSize)*180/Math.PI;
   cam.aspect=aspect;cam.updateProjectionMatrix();
   rig.position.y=mouseLook?0:-.094;
+  kit.skins.frame(equipment.key,clock,burst/.38);
   placeGun(equipment,{time:clock,shotAge:age,shotIndex:s.shots,dim:settings.flare==='dim',draw:1-progress,
    bob:held.size?.48:0,motion:settings.movement/100});
   renderer.clearDepth();renderer.render(foreground,cam);

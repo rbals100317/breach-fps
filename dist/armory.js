@@ -48,10 +48,27 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  const back=document.createElement('canvas');back.width=1200;back.height=800;
  const ctx=back.getContext('2d'),texture=new T.CanvasTexture(back);texture.colorSpace=T.SRGBColorSpace;
  const base=new T.Color(0x101820);scene.background=texture;
- function background(){
+ let studioTint;
+ function background(tint=null){
+  if(tint===studioTint)return;
+  studioTint=tint;
   const grad=ctx.createRadialGradient(634,300,40,610,380,700);
   grad.addColorStop(0,'#465461');grad.addColorStop(.68,'#23303c');grad.addColorStop(1,'#101820');
   ctx.fillStyle=grad;ctx.fillRect(0,0,1200,800);
+  if(tint){
+   const glow=ctx.createRadialGradient(618,356,0,610,356,664);
+   glow.addColorStop(0,tint+'54');glow.addColorStop(.69,tint+'08');glow.addColorStop(1,'#070d184d');
+   ctx.fillStyle=glow;ctx.fillRect(0,0,1200,800);
+   ctx.save();ctx.translate(610,373);ctx.scale(.98,1.4);
+   ctx.strokeStyle=tint+'2b';ctx.lineWidth=1;
+   for(const radius of [205,213,348]){
+    ctx.beginPath();ctx.arc(0,0,radius,0,Math.PI*2);ctx.stroke();
+   }
+   for(let i=0;i<72;i++){
+    ctx.rotate(Math.PI/36);ctx.fillStyle=tint+(i%6?'25':'68');ctx.fillRect(213,0,i%6?5:14,1.5);
+   }
+   ctx.restore();
+  }
   ctx.strokeStyle='#a6cce10b';ctx.lineWidth=1;
   for(let i=-28;i<=28;i++){
    ctx.beginPath();ctx.moveTo(600+i*46,0);ctx.lineTo(600+i*46,800);ctx.stroke();
@@ -156,6 +173,9 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
    stageEffect(selected,p.elapsed,cam.aspect);
    return null;
   }
+  const charge=p.action==='inspect'?Math.sin(ratio*Math.PI):p.action==='draw'?Math.sin(draw*Math.PI):
+   p.action==='swing'?Math.sin(ratio*Math.PI):0;
+  kit.skins.frame(selected,p.elapsed,charge);
   const walk=p.action==='walk'?previewStride(p.elapsed):null;
   if(p.model){
    const glint=p.action==='fire'?pulsePreview(p.elapsed,$('flare').value==='dim'):null;
@@ -192,29 +212,54 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   tilt=BLADES[selected]?.29:UTILITIES[selected]?.28:.205;zoom=1;drag=null;rotateIdle=true;
  }
  const rack=$('skinList'),skinButtons=new Map();
+ const dyeButtons=[...$('skinDyes').children];
  function syncSkin(){
   const current=PRINTS.find(s=>s.id===kit.skins.get(selected));
-  const entry=WEAPONS[selected]||BLADES[selected];
-  ui.style.setProperty('--finish',current.id==='stock'?entry.color:current.tint);
+  const entry=WEAPONS[selected]||BLADES[selected],v=kit.skins.dye(selected),dye=current.dyes[v];
+  const light=dye?.colors[3],fx=kit.skins.effects();
+  ui.style.setProperty('--finish',light||entry.color);
+  background(light);
   $('skinName').textContent=current.label;
-  $('armFinish').textContent=current.finish||entry.finish;
+  $('armFinish').textContent=dye?current.finish+'　/　'+dye.name:entry.finish;
   $('skinAll').textContent='전체에 적용';
-  for(const [id,b] of skinButtons)b.setAttribute('aria-pressed',String(id===current.id));
+  $('skinDyes').hidden=$('skinFX').hidden=!dye;
+  $('skinFX').setAttribute('aria-pressed',String(fx));
+  $('skinFX').textContent=fx?'빛 효과 켬':'빛 효과 끔';
+  for(const [id,b] of skinButtons){
+   const active=id===current.id;
+   b.setAttribute('aria-pressed',String(active));
+   const variant=active?v:0;
+   if(b.firstChild&&b.dataset.variant!==String(variant)){
+    b.dataset.variant=String(variant);kit.skins.swatch(b.firstChild,id,variant);
+   }
+  }
+  if(dye)dyeButtons.forEach((b,i)=>{
+   const {name,colors:[ink,base,metal,glow]}=current.dyes[i];
+   b.textContent=name;b.title=name;
+   b.style.setProperty('--swatch','linear-gradient(117deg,'+ink+' 0% 28%,'+base+' 28% 58%,'+metal+' 58% 79%,'+glow+' 79%)');
+   b.setAttribute('aria-pressed',String(v===i));
+  });
+  for(const btn of list.children){
+   const key=btn.dataset.gear,finish=PRINTS.find(p=>p.id===kit.skins.get(key));
+   const paint=finish?.dyes[kit.skins.dye(key)];
+   btn.style.setProperty('--owned',paint?.colors[3]||'transparent');
+  }
  }
- function selectSkin(id,all=false){
-  if(!kit.skins.choose(selected,id,all))return;
+ function selectSkin(id,all=false,v){
+  if(!kit.skins.choose(selected,id,all,v))return;
   syncSkin();
   if(all)$('skinAll').textContent='전체 적용 ✓';
  }
+ dyeButtons.forEach((b,i)=>b.onclick=()=>selectSkin(kit.skins.get(selected),false,i));
+ $('skinFX').onclick=()=>{kit.skins.effects(!kit.skins.effects());syncSkin();};
  function skinPanel(showPanel){
   $('skinRack').hidden=!showPanel;
-  if(!showPanel)return;
+  if(!showPanel){background();return;}
   if(!skinButtons.size)for(const {id,label} of PRINTS){
    const b=document.createElement('button');
    b.type='button';b.dataset.skin=id;b.title=label;b.setAttribute('aria-label',label+' 스킨');
    if(id!=='stock'){
     const swatch=document.createElement('canvas');swatch.width=128;swatch.height=72;
-    swatch.getContext('2d').drawImage(kit.skins.sheet(id),450,28,820,462,0,0,128,72);
     b.append(swatch);
    }
    b.onclick=()=>selectSkin(id);rack.append(b);skinButtons.set(id,b);
@@ -257,6 +302,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   }
   if(!cards.has(key)){
    const clone=(item?kit.token(key):knife?kit.blade(key):kit.equip(key).display).clone();
+   if(!item)kit.skins.mirror(key,clone);
    clone.getObjectByName('Inset')?.position.set(0,0,0);
    const bounds=new T.Box3().setFromObject(clone);
    bounds.getCenter(center);clone.position.copy(center).negate();
@@ -345,6 +391,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  node.ondblclick=e=>{if(!e.target.closest('button'))reset();};
  function keyboard(e){
   if(e.code==='Escape'){if(ui.classList.contains('expanded'))enlarge(false);else close();return;}
+  if(e.code==='Space'&&$('skinRack').contains(e.target))return;
   if(keys===crew.keys)crew.keyboard(e);
   if(preview&&!e.repeat&&e.code==='KeyZ')$('armExpand').click();
   if(preview&&(e.code==='Period'||e.code==='Comma')){
@@ -384,6 +431,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   renderer.setScissor(rect.left,innerHeight-rect.bottom,w,h);
   renderer.setScissorTest(true);
   try{
+   if(!preview)kit.skins.frame(selected,t);
    const lens=preview?stage(t):cam;
    if(lens)renderer.render(scene,lens);
   }finally{
