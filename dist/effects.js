@@ -96,6 +96,17 @@ const burstFrag=`
    float heat=clamp(.71*line+ember,0.,1.);
    c=mix(vec3(1.,.137,.006),vec3(1.8,1.16,.494),heat);
    a*=.84*line+.81*ember+.257*(1.-r);
+  }else if(id==9.){
+   // A torn, incandescent pressure front, fading to an amber afterimage.
+   float theta=atan(p.y,p.x+.00001);
+   float fold=texture2D(field,vec2(cos(theta),sin(theta))*.185+style.z+life*.13).r;
+   float arc=abs(r-.80-.17*(fold-.5));
+   float rim=1.-smoothstep(.004,.022,arc);
+   float halo=exp(-arc*25.);
+   float breaks=smoothstep(.22,.61,fold);
+   float thread=1.-smoothstep(.002,.013,abs(r-.74-.072*fold));
+   c=mix(vec3(1.,.14,.01),vec3(1.4,.86,.32),rim);
+   a*=(rim+.44*halo+.48*thread)*(.17+breaks);
   }else if(id==8.){
    float edge=max(abs(p.x+.31*p.y),abs(p.y-.24*p.x));
    float facet=step(.01,p.x-.36*p.y+.19);
@@ -146,12 +157,14 @@ export function createBursts(T,scene,light=null){
    },
    flush(){
     mesh.visible=geo.instanceCount>0;
-    if(mesh.visible)origin.needsUpdate=particle.needsUpdate=params.needsUpdate=true;
+    if(mesh.visible){
+     uploadEffect(origin,geo.instanceCount);uploadEffect(particle,geo.instanceCount);uploadEffect(params,geo.instanceCount);
+    }
    }
   };
  }
  const haze=pool(false),glow=pool(true);
- let cursor=0;
+ let cursor=0,lightweight=false;
  const slots=Array.from({length:count},()=>({age:0,duration:0}));
  const highlights=Array.from({length:14},()=>({life:1}));
  let index=0;
@@ -187,6 +200,11 @@ export function createBursts(T,scene,light=null){
    glow.write(5,x,base,z,blast,9.38,9.38,0,1.04*heat*soft);
    glow.write(6,x,y+.47,z,blast,9.76,.22,.023,.64*heat*soft);
    const w=a/.72,r=.43+8.92*(1-(1-w)**3);
+   if(!lightweight&&w<1){
+    const edge=.83+7.45*(1-(1-w)**2);
+    glow.write(9,x,y+.45,z,w,edge,edge*.82,.05,1.45*soft*(1-w)**1.5,.13*seed);
+    glow.write(6,x,y+.73,z,w,edge*1.59,.095,.09,.98*soft*(1-w)**2);
+   }
    if(y-ground<1.6){
     // A single footprint under the expanding pressure front and its dust.
     haze.write(7,x,base,z,u,3.62,3.16,seed,.85*(1-u*u),.151+seed);
@@ -236,7 +254,7 @@ export function createBursts(T,scene,light=null){
    haze.write(8,x+Math.sin(ang)*d,height,z+Math.cos(ang)*d,t,
     size,size*(.317+.568*b),ang+t*(7+13*b),.978*(1-t**3),b,c);
   }
-  for(let i=0;i<96;i++){
+  for(let i=0;i<(lightweight?40:96);i++){
    const j=seed+i,b=rand(j+7),c=rand(j+39),ang=j*2.39996;
    const t=(a-.023*rand(j+5))/(.551+b*.727);
    if(t<0||t>=1)continue;
@@ -265,6 +283,86 @@ export function createBursts(T,scene,light=null){
   haze.flush();glow.flush();
  }
  function clear(){for(const s of slots)s.duration=0;for(const f of highlights)f.life=1;update(0);cursor=index=0;}
- return {emit,update,clear,glint};
+ return {emit,update,clear,glint,quality(q){lightweight=q==='low';}};
+}
+
+// Only the active prefix changes. Hidden or offscreen meshes may skip an upload,
+// so replace any stale range with a complete prefix each time.
+export function uploadEffect(attribute,n){
+ attribute.clearUpdateRanges();
+ attribute.addUpdateRange(0,n*attribute.itemSize);
+ attribute.needsUpdate=true;
+}
+
+// One buffer for every contact in the scene. Recycle expired entries in O(1).
+export function createImpactPool(T,scene,capacity=240){
+ const slots=Array.from({length:capacity},()=>({p:new T.Vector3(),v:new T.Vector3(),t:0,life:0,size:0,tint:new T.Color(),hot:0}));
+ const geometry=new T.BufferGeometry();
+ function stream(name,size){
+  const a=new T.BufferAttribute(new Float32Array(capacity*size),size).setUsage(T.DynamicDrawUsage);
+  geometry.setAttribute(name,a);return a;
+ }
+ const center=stream('position',3),color=stream('tint',4),motion=stream('motion',4);
+ const material=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,uniforms:{height:{value:720}},
+  vertexShader:`
+   uniform float height;
+   attribute vec4 tint,motion;
+   varying vec4 shade;
+   varying vec2 along;
+   void main(){
+    vec4 view=modelViewMatrix*vec4(position,1.);
+    vec2 v=(mat3(viewMatrix)*motion.xyz).xy+vec2(.00001);
+    along=normalize(v);shade=tint;
+    gl_Position=projectionMatrix*view;
+    gl_PointSize=clamp(motion.w*height/max(.09,-view.z),1.,96.);
+   }`,
+  fragmentShader:`
+   varying vec4 shade;
+   varying vec2 along;
+   void main(){
+    vec2 p=gl_PointCoord*2.-1.;p.y=-p.y;
+    vec2 q=vec2(dot(p,along),dot(p,vec2(-along.y,along.x)));
+    float lit=step(0.,shade.w);
+    float core=1.-smoothstep(.04,1.,q.x*q.x+q.y*q.y*mix(1.5,22.,lit));
+    float light=lit*.31*max(0.,1.-dot(p,p));
+    gl_FragColor=vec4(shade.rgb+lit*core*core*.49,(core+light)*abs(shade.w));
+    #include <colorspace_fragment>
+   }`
+ });
+ const points=new T.Points(geometry,material);
+ points.frustumCulled=false;points.visible=false;points.name='Impact sparks';scene.add(points);
+ let active=0;
+ function emit(p,type='dust',direction,tone=0xffad45,lightweight=false,dim=true){
+  const big=type==='burst',small=type==='light';
+  const count=big?(lightweight?32:74):small?(lightweight?3:6):lightweight?9:18;
+  for(let i=0;i<count&&active<capacity;i++){
+   const a=slots[active++],lit=big||small||i%3===0;
+   a.p.copy(p);a.t=0;
+   a.v.set(Math.random()-.5,Math.random()-.36,Math.random()-.5).normalize();
+   if(direction&&a.v.dot(direction)>0)a.v.reflect(direction);
+   a.v.multiplyScalar((.3+Math.random())*(big?7:small?.52:lit?2.9:1.48));
+   a.tint.setHex(lit?(i%5?tone:0xffedbd):i%4?0xb1a18b:0x494438);
+   a.hot=lit?(dim?.74:1):-1;
+   a.life=big?.42+Math.random()*.45:small?.064:.15+Math.random()*.18;
+   a.size=(.6+Math.random())*(big?.23:small?.098:lit?.115:.025);
+  }
+ }
+ function step(dt,height){
+  material.uniforms.height.value=height;
+  for(let i=0;i<active;){
+   const a=slots[i];a.t+=dt;
+   if(a.t>=a.life){slots[i]=slots[--active];slots[active]=a;continue;}
+   a.p.addScaledVector(a.v,dt);a.v.y-=dt*5.4;
+   if(a.p.y<.015){a.p.y=.015;a.v.y=Math.abs(a.v.y)*.35;}
+   const fade=Math.sqrt(1-a.t/a.life);
+   center.setXYZ(i,a.p.x,a.p.y,a.p.z);
+   color.setXYZW(i,a.tint.r,a.tint.g,a.tint.b,a.hot*fade);
+   motion.setXYZW(i,a.v.x,a.v.y,a.v.z,a.size*fade);i++;
+  }
+  geometry.setDrawRange(0,active);points.visible=active>0;
+  if(active){uploadEffect(center,active);uploadEffect(color,active);uploadEffect(motion,active);}
+ }
+ return {step,emit,clear(){active=0;geometry.setDrawRange(0,0);points.visible=false;}};
 }
 

@@ -43,6 +43,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
  lamp(0xffe4bf,2.77,-3,5,2);
  lamp(0xcfedff,3.05,1,3,-2);
  lamp(0xbedaef,1.04,2,1,3);
+ const sky=makeStudioSky(T,scene);
  const wrap=new T.Group();pivot.add(wrap);
  const cards=new Map(),center=new T.Vector3();
  let active=false,selected,model,yaw,tilt,zoom,drag=null,lastPos,rotateIdle=true;
@@ -286,7 +287,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   const entry=WEAPONS[selected]||BLADES[selected],v=kit.skins.dye(selected),dye=current.dyes[v];
   const light=dye?.colors[3],fx=kit.skins.effects();
   ui.style.setProperty('--finish',light||entry.color);
-  background(light);
+  background(light);sky.tint(dye,fx);
   $('skinName').textContent=current.label;
   $('armFinish').textContent=dye?current.finish+'　/　'+dye.name:entry.finish;
   stageUI();
@@ -511,6 +512,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   renderer.setScissor(rect.left,innerHeight-rect.bottom,w,h);
   renderer.setScissorTest(true);
   try{
+   sky.frame(t,cam.aspect,!preview&&(WEAPONS[selected]||BLADES[selected])?level:0,$('quality').value==='low');
    if(!preview)kit.skins.frame(selected,t,0,false,level);
    const lens=preview?stage(t):cam;
    if(lens)renderer.render(scene,lens);
@@ -547,4 +549,89 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   open();pick(crew.current);crew.magnify();
  }
  return {showcase,portrait,awaken(){open();trySkin();},get trial(){return trial;},get level(){return level;},get selected(){return selected},get active(){return active},get preview(){return preview?.action||null},get casingCount(){return brass.count},get blade(){return blade},keyboard,render};
+}
+
+// A pair of narrow, segmented trails and a field of floating prisms.
+// Prebuild the vertices once. Only time, colour and draw range change.
+function makeStudioSky(T,scene){
+ const geometry=new T.BufferGeometry(),vertices=[],indices=[];
+ function segment(a,b){
+  const i=vertices.length/3;
+  vertices.push(a,-1,b,a,1,b);
+  if(a>0)indices.push(i-2,i,i-1,i-1,i,i+1);
+ }
+ for(let i=0;i<108;i++){
+  const j=vertices.length/3;
+  vertices.push(-1,-1,i+1,1,-1,i+1,-1,1,i+1,1,1,i+1);
+  indices.push(j,j+1,j+2,j+2,j+1,j+3);
+ }
+ for(let k=0;k<2;k++)for(let i=0;i<=128;i++)segment(i/128,-k);
+ geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geometry.setIndex(indices);
+ const u={clock:{value:0},ratio:{value:1},aura:{value:new T.Color()},facet:{value:new T.Color()},power:{value:0}};
+ const material=new T.ShaderMaterial({
+  uniforms:u,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+  vertexShader:`
+   uniform float clock,ratio,power;
+   varying vec2 uvLocal;
+   varying vec3 shine;
+   void main(){
+    float id=position.z;
+    vec2 center;
+    uvLocal=position.xy;
+    if(id>0.){
+     float seed=fract(id*.61803399),speed=.017+.045*fract(id*.433);
+     float life=fract(clock*speed+fract(id*.7131));
+     float vivid=pow(fract(id*.371),4.);
+     float pulse=sin(3.14159*life)*(.78+.22*cos(clock*(1.32+seed)+id))*(.26+power*.16);
+     center=vec2(seed*1.96-.98+.033*sin(clock*.53+id),2.08*life-1.04);
+     center+=position.xy*vec2(1./ratio,1.)*(.011+.064*vivid)*(.73+pulse*.45);
+     shine=vec3(1.,fract(id*.229),pulse);
+    }else{
+     float a=position.x*6.2831853;
+     float turn=.14*sin(clock*.47+id)+.32+id*.69;
+     vec2 v=vec2((.78+.083*id)*cos(a),(.50-.11*id)*sin(a));
+     center=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*v;
+     center+=.078*position.y*vec2(cos(a)/ratio,sin(a));
+     float tail=fract(position.x-clock*.085+id*.39);
+     shine=vec3(0.,.5+.49*sin(a*2.+clock),.16+.71*pow(tail,4.));
+    }
+    gl_Position=vec4(center,.99999,1.);
+   }`,
+  fragmentShader:`
+   uniform vec3 aura,facet;
+   varying vec2 uvLocal;
+   varying vec3 shine;
+   void main(){
+    vec3 tint=mix(aura,facet,shine.y);
+    float light;
+    if(shine.x>.5){
+     vec2 a=abs(uvLocal);
+     float ray=min(a.x,a.y)*11.+max(a.x,a.y);
+     float crossLight=1.-smoothstep(.04,1.,ray);
+     light=crossLight+.7*exp(-length(a)*5.);
+     tint+=vec3(.74)*crossLight;
+    }else{
+     float d=abs(uvLocal.y);
+     light=.86*exp(-22.*d)+.25*exp(-3.8*d)+.24*exp(-37.*abs(uvLocal.y-.32));
+    }
+    gl_FragColor=vec4(tint,light*shine.z);
+    #include <colorspace_fragment>
+   }`
+ });
+ const mesh=new T.Mesh(geometry,material);mesh.name='Awakening sky';
+ mesh.visible=false;mesh.frustumCulled=false;mesh.renderOrder=-5;scene.add(mesh);
+ let enabled=false;
+ return {
+  tint(dye,fx){
+   enabled=!!(dye&&fx);
+   if(enabled){u.aura.value.set(dye.colors[3]);u.facet.value.set(dye.colors[2]);}
+  },
+  frame(time,ratio,level,lite){
+   mesh.visible=enabled&&level>0;
+   if(!mesh.visible)return;
+   u.clock.value=time;u.ratio.value=ratio;u.power.value=level;
+   const stars=lite?24+level*8:level===1?54:108;
+   geometry.setDrawRange(0,6*(stars+(lite?0:(level-1)*128)));
+  }
+ };
 }

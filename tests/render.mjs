@@ -5,6 +5,7 @@ import {captureReel} from './reel.mjs';
 import {reviewSound} from './sound-preview.mjs';
 import {reviewAwakening} from './awakening-preview.mjs';
 import {reviewPractice} from './range-preview.mjs';
+import {measurePerformance} from './performance-preview.mjs';
 import {reviewMotion} from './preview.mjs';
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -123,6 +124,7 @@ try{
    for(let i=0;i<count;i++)next(t+=ms);
   };
  });
+ await measurePerformance(page,base);
  await page.goto(base);
  await page.waitForFunction(()=>!!window.breachDiagnostics);
  const snap=async label=>{

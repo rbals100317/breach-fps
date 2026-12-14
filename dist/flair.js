@@ -1,4 +1,4 @@
-import {burstField} from './effects.js';
+import {burstField,uploadEffect} from './effects.js';
 
 // A clock-driven view effect. Keep the lighting slot in the rig, even at
 // zero intensity, so repeated pulses never change the light shader layout.
@@ -155,15 +155,17 @@ export function createLightTrails(T,scene){
     vec2 dir=(b.xy/b.w-a.xy/a.w)*resolution;
     vec2 perp=vec2(-dir.y,dir.x)/max(.01,length(dir));
     vec4 screen=mix(a,b,xy.x);
-    screen.xy+=perp*xy.y*8.4/resolution*screen.w;
+    screen.xy+=perp*xy.y*11.2/resolution*screen.w;
     gl_Position=screen;
    }`,
   fragmentShader:`
    varying vec2 xy;
    varying vec3 tint;
    void main(){
-    float line=exp(-18.*abs(xy.y))+.19*exp(-5.4*abs(xy.y));
-    gl_FragColor=vec4(tint,clamp(line*(.33+.57*xy.x),0.,1.));
+    float core=exp(-24.*abs(xy.y));
+    float line=core+.29*exp(-6.8*abs(xy.y));
+    vec3 hot=mix(tint,vec3(max(tint.r,max(tint.g,tint.b))),core*.48);
+    gl_FragColor=vec4(hot,clamp(line*(.27+.61*xy.x),0.,1.));
     #include <colorspace_fragment>
    }`});
  const mesh=new T.Mesh(geo,mat);mesh.frustumCulled=false;mesh.visible=false;
@@ -186,7 +188,7 @@ export function createLightTrails(T,scene){
   }
   geo.instanceCount=n;
   mesh.visible=n>0;
-  if(mesh.visible)start.needsUpdate=end.needsUpdate=tint.needsUpdate=true;
+  if(mesh.visible){uploadEffect(start,n);uploadEffect(end,n);uploadEffect(tint,n);}
  }
  function clear(){for(const s of slots)s.duration=0;step(0);cursor=0;}
  return {trace,step,size,clear};

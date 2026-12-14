@@ -85,7 +85,7 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
  }
  function open(key){
   if(screen!=='closed')return;
-  if(!court){court=createCourt(T);court.room.add(spent);}
+  if(!court){court=createCourt(T,settings);court.room.add(spent);}
   $('rangeGear').value=WEAPONS[key]?key:$('loadout').value;show('menu',false);show('practice');setup();
  }
  function close(){
@@ -140,13 +140,17 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
   if(!count)round.start();
   moveToPlay();
  }
+ // Score, timer and streak rarely change on the same frame.
+ const lastHUD={};
  function hud(){
-  const s=state();
-  $('rangeScore').textContent=print(s.score);
-  $('rangeClock').textContent=format(s.duration?Math.ceil(s.timeToGo):Math.floor(s.elapsed));
-  $('rangeAccuracy').textContent=round.accuracy+'%';
-  $('rangeCombo').textContent='×'+s.combo;
-  $('rangeBar').style.transform='scaleX('+(s.duration?s.timeToGo/s.duration:1)+')';
+  const s=state(),seconds=s.duration?Math.ceil(s.timeToGo):Math.floor(s.elapsed);
+  if(s.score!==lastHUD.score){lastHUD.score=s.score;$('rangeScore').textContent=print(s.score);}
+  if(seconds!==lastHUD.seconds){lastHUD.seconds=seconds;$('rangeClock').textContent=format(seconds);}
+  const accuracy=round.accuracy;
+  if(accuracy!==lastHUD.accuracy){lastHUD.accuracy=accuracy;$('rangeAccuracy').textContent=accuracy+'%';}
+  if(s.combo!==lastHUD.combo){lastHUD.combo=s.combo;$('rangeCombo').textContent='×'+s.combo;}
+  const ratio=s.duration?s.timeToGo/s.duration:1;
+  if(ratio!==lastHUD.ratio){lastHUD.ratio=ratio;$('rangeBar').style.transform='scaleX('+ratio+')';}
  }
  function hit(){
   if(screen!=='play'||count>0||state().phase!=='live')return;
@@ -157,7 +161,7 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
   age=0;burst=.38;
   fx.shot(equipment.key);eject();
   if(result){
-   court.feedback(result);
+   court.feedback(result,state().combo);
    tone(650+Math.min(12,state().combo)*39,.11,.087,'sine',790+state().combo%10*38);
    $('rangePop').textContent='+'+result.points;$('rangePop').style.color='#ffdd85';
   }else{

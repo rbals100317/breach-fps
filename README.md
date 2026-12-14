@@ -1,10 +1,18 @@
-# BREACH 5.9
+# BREACH 6.0
 
 **[게임 시작](https://rbals100317.github.io/breach-fps/)　·　[대원 6명](https://rbals100317.github.io/breach-fps/#crew)　·　[사격 모션](https://rbals100317.github.io/breach-fps/#fire)　·　[폭발 효과](https://rbals100317.github.io/breach-fps/#effects)　·　[단일 HTML 실행판](https://rbals100317.github.io/breach-fps/BREACH.html)**
 
 [3D 무기고](https://rbals100317.github.io/breach-fps/#armory)　·　[양손 모션](https://rbals100317.github.io/breach-fps/#hands)　·　[근접 무기](https://rbals100317.github.io/breach-fps/#blades)　·　[거점전](https://rbals100317.github.io/breach-fps/#relay)　·　[CPU 관찰](https://rbals100317.github.io/breach-fps/#cpu)
 
 네 개의 전장에서 CPU와 겨루는 브라우저용 3D FPS입니다. 데스크톱 Chrome 또는 Edge에서 마우스와 키보드로 플레이하세요. WebGL 2와 하드웨어 가속이 필요합니다. 단일 HTML 실행판을 파일로 저장하면 오프라인에서도 열 수 있습니다.
+
+## 6.0 · 야간 반사와 빛 효과
+
+- 아카리의 젖은 도로는 이전 반사 화면을 카메라 위치에 맞춰 다시 투영합니다. 평소에는 높음에서 20Hz, 최고에서 30Hz 간격으로 반사를 갱신합니다. 빠른 시점 전환과 확대, 창 크기 변경은 바로 반영합니다.
+- [연습장](https://rbals100317.github.io/breach-fps/#range)에서 표적, 남은 시간 고리, 명중 효과를 한 번에 그립니다. 연속 성공 1회, 3회, 5회에 맞춰 금빛, 청록빛, 보랏빛으로 바뀝니다. 중심과 판정 반경은 그대로입니다.
+- [각성 미리보기](https://rbals100317.github.io/breach-fps/#awaken)에 스킨 색에 맞춘 별빛과 궤적을 추가했습니다. 장비별 색상은 경기 중 빛줄기와 접촉 불꽃에도 반영됩니다. 무기고에서 **빛 효과**를 끄면 이 장식도 함께 꺼집니다.
+- [폭발 미리보기](https://rbals100317.github.io/breach-fps/#effects)에 밝은 가장자리와 불티를 더했습니다. 충돌 입자는 최대 240개까지 재사용하며, 입자와 궤적 중 화면에 그릴 데이터만 갱신합니다.
+- **성능** 설정에서는 입자 수를 줄이고 추가 고리와 무기고의 궤도 효과를 생략합니다. **높음**에서는 화면 공간 음영의 픽셀당 샘플을 12개에서 8개로 줄였고 **최고**는 12개를 유지합니다.
 
 ## 5.9 · 발사음과 연사 속도
 

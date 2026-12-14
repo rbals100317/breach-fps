@@ -94,7 +94,7 @@ test('Effects reuse bounded storage and keep the distant glints out of the burst
  for(let i=0;i<8;i++)burst.emit({kind:'frag',x:i,y:.31,z:0},0);
  burst.update(.12);trails.step(.12);
  assert.ok(lamp.intensity>0&&dust.geometry.instanceCount>=8*50);
- assert.equal(glow.geometry.instanceCount,8*100+28);assert.equal(lines.geometry.instanceCount,56);
+ assert.equal(glow.geometry.instanceCount,8*102+28);assert.equal(lines.geometry.instanceCount,56);
  assert.ok(glow.geometry.attributes.origin.count>=glow.geometry.instanceCount);
  const before=scene.children.map(o=>o.geometry);
  burst.update(2);trails.step(.1);

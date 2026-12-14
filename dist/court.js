@@ -1,8 +1,9 @@
 import {targetRadius} from './practice.js';
+import {stageFor} from './awakening.js';
 
 // A separate indoor arcade. All distances below are in scene space.
 export const COURT={floor:-1.57,eye:3.15,z:-8.65,depth:9.45};
-export function createCourt(T){
+export function createCourt(T,settings={}){
  const room=new T.Scene(),lens=new T.PerspectiveCamera(65,1,.04,80);
  room.background=new T.Color(0x1a2838);room.fog=new T.FogExp2(0x324861,.023);
  lens.rotation.order='YXZ';
@@ -120,64 +121,114 @@ export function createCourt(T){
  }
  batch(solid,new T.MeshLambertMaterial());
  batch(lit,new T.MeshBasicMaterial());
- const disk=drawing(384,384,(c,w,h)=>{
-  c.translate(192,192);
-  const ring=(r,color,width=0)=>{
-   c.beginPath();c.arc(0,0,r,0,Math.PI*2);
-   if(width){c.lineWidth=width;c.strokeStyle=color;c.stroke();}else{c.fillStyle=color;c.fill();}
-  };
-  ring(187,'#061825');ring(175,'#fff6d7',6);ring(157,'#ff7336');ring(137,'#ffb749');
-  ring(124,'#562823');ring(114,'#ff5535');ring(76,'#371e26');ring(65,'#ff9838');ring(47,'#fff9cd');
-  for(let j=0;j<32;j++){
-   c.rotate(Math.PI/16);c.fillStyle='#fef9df';c.fillRect(-2,-164,4,j%4?9:20);
-  }
+ // One instanced layer holds every face, countdown arc and hit wave.
+ const targetLayer=new T.Scene(),geo=new T.InstancedBufferGeometry(),plane=new T.PlaneGeometry();
+ geo.setIndex(plane.index);geo.setAttribute('position',plane.attributes.position);
+ const ripples=Array.from({length:7},()=>({x:0,y:0,age:1,stage:0}));
+ const marks=new T.InstancedBufferAttribute(new Float32Array((5+ripples.length)*4),4).setUsage(T.DynamicDrawUsage);
+ geo.setAttribute('marker',marks);
+ const uniforms={clock:{value:0},radius:{value:targetRadius},origin:{value:new T.Vector2(COURT.eye,COURT.z)},
+  intensity:{value:1},lite:{value:false}};
+ const mat=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,uniforms,
+  vertexShader:`
+   uniform float radius;
+   uniform vec2 origin;
+   attribute vec4 marker;
+   varying vec2 p,params;
+   void main(){
+    params=marker.zw;
+    p=position.xy*(marker.w>0.?8.:4.);
+    vec3 center=vec3(marker.x,marker.y+origin.x,origin.y);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(center+vec3(p*radius,0.),1.);
+   }`,
+  fragmentShader:`
+   uniform float clock,intensity;
+   uniform bool lite;
+   varying vec2 p,params;
+   const float tau=6.2831853;
+   float band(float x,float width,float aa){
+    return 1.-smoothstep(max(0.,width-aa*.65),width+aa*.65,abs(x));
+   }
+   void main(){
+    float r=length(p),aa=max(.002,fwidth(r));
+    float angle=atan(p.y,p.x+.00001),phase=fract(angle/tau+.75);
+    vec3 ice=vec3(.13,1.,.84),gold=vec3(1.,.61,.105),white=vec3(1.,.965,.69);
+    vec3 tint;
+    float alpha;
+    if(params.y<.5){
+     // The bright outer line sits on the scoring radius. Only the
+     // decorative arcs and mint countdown sit outside that line.
+     float face=1.-smoothstep(1.-aa*.5,1.+aa*.5,r);
+     float tick=smoothstep(.66,.90,cos(24.*angle));
+     vec3 disk=mix(vec3(1.,.055,.018),vec3(.37,.015,.031),r);
+     disk+=vec3(.20,.08,.018)*p.y;
+     disk=mix(disk,vec3(.033,.012,.029),band(r-.44,.059,aa)+band(r-.83,.09,aa));
+     disk=mix(disk,gold,band(r-.665,.048,aa));
+     disk=mix(disk,white,band(r-.95,.038,aa)+band(r-.835,.045,aa)*tick*.95);
+     disk=mix(disk,gold,1.-smoothstep(.27,.395,r));
+     disk=mix(disk,white,1.-smoothstep(.205,.25+aa,r));
+     float sweep=lite?0.:pow(.5+.5*cos(angle-2.6*clock),9.);
+     disk+=vec3(.32,.17,.065)*sweep*smoothstep(.32,.74,r);
+     float arc=band(r-1.145,.037,aa)*smoothstep(.09,.37,cos(angle*4.+clock*.74));
+     float glow=.46*pow(max(0.,2.-r),2.)*intensity;
+     vec3 outer=mix(vec3(1.,.079,.012),gold,arc);
+     alpha=clamp(glow+arc*.88,0.,1.);
+     if(params.x>=0.){
+      float countdown=band(r-1.27,.071,aa);
+      float filled=step(phase,params.x);
+      outer=mix(outer,mix(vec3(.012,.071,.087),ice,filled),countdown);
+      alpha=max(alpha,countdown);
+     }
+     tint=mix(outer,disk,face);alpha=mix(alpha,1.,face);
+    }else{
+     float age=params.x,level=params.y;
+     float fade=1.-age;
+     vec3 accent=level>2.5?vec3(.51,.29,1.):level>1.5?ice:gold;
+     float travel=1.-fade*fade*fade;
+     float ring=1.+travel*(1.11+.23*level);
+     float slice=.35+.65*smoothstep(-.5,.2,cos(6.*angle+3.*age));
+     float rim=band(r-ring,.041,aa)*slice;
+     float echo=band(r-ring*.79,.024,aa)*(.46+.41*cos(4.*angle-3.*age));
+     float halo=.34*exp(-abs(r-ring)*5.)+.67*exp(-2.6*r);
+     // Polar cells scatter the fragments without per-hit meshes.
+     float n=lite?11.:17.+level*3.,cell=phase*n;
+     float seed=fract(sin(floor(cell)*23.71+1.63)*463.7);
+     float d=r-(.55+travel*(1.08+1.92*seed));
+     float side=abs(fract(cell)-.5)*tau*r/n;
+     float shard=band(side,.021+.018*seed,aa)*band(d,.042+fade*seed*.33,aa);
+     float star=band(min(abs(p.x),abs(p.y)),.025,aa)*max(0.,1.-r/3.)*fade;
+     float energy=(rim+echo+halo+1.32*shard+star)*fade*intensity;
+     alpha=clamp(energy*1.42,0.,1.);
+     tint=mix(accent,white,clamp(shard+rim*.52+star,0.,1.));
+    }
+    gl_FragColor=vec4(tint,alpha);
+    #include <colorspace_fragment>
+   }`
  });
- const glow=drawing(128,128,c=>{
-  const g=c.createRadialGradient(64,64,0,64,64,64);
-  g.addColorStop(0,'#ff903ac9');g.addColorStop(.50,'#ff72387d');g.addColorStop(1,'#ff462400');
-  c.fillStyle=g;c.fillRect(0,0,128,128);
- });
- const targetLayer=new T.Scene(),targets=[];
- const face=new T.PlaneGeometry(targetRadius*2,targetRadius*2);
- const luminous=new T.MeshBasicMaterial({map:disk,transparent:true,depthWrite:false,fog:false});
- const halo=new T.SpriteMaterial({map:glow,transparent:true,blending:T.AdditiveBlending,depthWrite:false});
- const track=new T.MeshBasicMaterial({color:0x8fffee,side:T.DoubleSide});
- for(let j=0;j<5;j++){
-  const node=new T.Group(),logo=new T.Mesh(face,luminous);
-  const flare=new T.Sprite(halo);flare.scale.setScalar(2.27);flare.position.z=-.04;
-  const timer=new T.Mesh(new T.RingGeometry(.526,.565,96,1,Math.PI/2),track);
-  node.add(flare,logo,timer);targetLayer.add(node);targets.push({node,timer});
- }
- const ripples=Array.from({length:7},()=>{
-  const ring=new T.Mesh(new T.RingGeometry(.96,1,48),new T.MeshBasicMaterial({color:0xffe293,transparent:true,depthWrite:false}));
-  targetLayer.add(ring);ring.visible=false;return ring;
- });
+ const mesh=new T.Mesh(geo,mat);mesh.frustumCulled=false;mesh.name='Range holograms';targetLayer.add(mesh);
  let at=0;
- function feedback(hit){
-  const ring=ripples[at++%ripples.length];
-  ring.position.set(hit.x,COURT.eye+hit.y,COURT.z+.04);
-  ring.userData.life=1;ring.visible=true;
+ function feedback(hit,combo=1){
+  const pulse=ripples[at++%ripples.length];
+  pulse.x=hit.x;pulse.y=hit.y;pulse.age=0;pulse.stage=stageFor(combo,true)||1;
  }
  // In cursor mode place the holograms last so models cannot hide a clickable disk.
  function drawTargets(renderer){
   renderer.clearDepth();renderer.render(targetLayer,lens);
  }
  function draw(renderer,state,halfWidth,halfHeight,dt,deferTargets=false){
-  for(const [i,{node,timer}] of targets.entries()){
-   const t=state.targets[i];
-   node.visible=!!t;
-   if(!t)continue;
-   node.position.set(t.x*halfWidth,COURT.eye+t.y*halfHeight,COURT.z);
-   timer.visible=state.mode==='pulse';
-   if(timer.visible)timer.geometry.setDrawRange(0,6*Math.ceil(96*t.remaining));
+  uniforms.clock.value+=dt;
+  uniforms.intensity.value=settings.flare==='dim'?.78:1;
+  uniforms.lite.value=settings.quality==='low';
+  let n=0;
+  for(const pulse of ripples)if(pulse.age<1){
+   pulse.age+=dt/.44;
+   if(pulse.age<1)marks.setXYZW(n++,pulse.x,pulse.y,pulse.age,pulse.stage);
   }
-  for(const r of ripples)if(r.visible){
-   r.userData.life=Math.max(0,r.userData.life-dt*3.6);
-   r.scale.setScalar(.54+(1-r.userData.life)*.58);
-   r.material.opacity=r.userData.life**2;r.visible=r.userData.life>0;
-  }
+  for(const t of state.targets)marks.setXYZW(n++,t.x*halfWidth,t.y*halfHeight,state.mode==='pulse'?t.remaining:-1,0);
+  geo.instanceCount=n;marks.needsUpdate=true;
   renderer.clear();renderer.render(room,lens);
   if(!deferTargets)drawTargets(renderer);
  }
- return {room,lens,draw,drawTargets,feedback,clear(){for(const r of ripples)r.visible=false;}};
+ return {room,lens,draw,drawTargets,feedback,clear(){for(const pulse of ripples)pulse.age=1;at=0;uniforms.clock.value=0;}};
 }

@@ -77,11 +77,11 @@ export function createEnvironment(T,scene,level,renderer){
  sky.renderOrder=-1;root.add(sky);
  // Material detail uses world-space coordinates to keep one texel scale across walls of any size.
  const wet=new T.WebGLRenderTarget(1,1),mirror=new T.PerspectiveCamera(),resolution=new T.Vector2();
- const reflectOn={value:0};
+ const reflectOn={value:0},wetMatrix={value:new T.Matrix4()};
  function weather(material,type){
   material.customProgramCacheKey=()=>level.id+type;
   material.onBeforeCompile=s=>{
-   Object.assign(s.uniforms,{detailMap:{value:grain},reflectionMap:{value:wet.texture},viewport:{value:resolution},reflectOn,time});
+   Object.assign(s.uniforms,{detailMap:{value:grain},reflectionMap:{value:wet.texture},wetMatrix,reflectOn,time});
    s.vertexShader='varying vec3 vSite;\n'+s.vertexShader.replace('#include <project_vertex>',`
     vec4 wp=vec4(transformed,1.);
     #ifdef USE_INSTANCING
@@ -89,7 +89,7 @@ export function createEnvironment(T,scene,level,renderer){
     #endif
     vSite=(modelMatrix*wp).xyz;
     #include <project_vertex>`);
-   s.fragmentShader='uniform sampler2D detailMap,reflectionMap; uniform float time,reflectOn;uniform vec2 viewport; varying vec3 vSite;\n'+s.fragmentShader;
+   s.fragmentShader='uniform sampler2D detailMap,reflectionMap; uniform float time,reflectOn;uniform mat4 wetMatrix; varying vec3 vSite;\n'+s.fragmentShader;
    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
     vec3 wn=abs(normalize(cross(dFdx(vSite),dFdy(vSite))));
@@ -159,9 +159,11 @@ export function createEnvironment(T,scene,level,renderer){
    }).join('\n')+'\n#include <opaque_fragment>');
    if(night&&type==='ground')s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
     if(reflectOn>.5){
-      vec2 tc=gl_FragCoord.xy/viewport;
+      // Project the floor into the last mirror frame. Small camera movements
+      // should not slide neon signs around on the wet surface.
+      vec4 projected=wetMatrix*vec4(vSite.x,0.,vSite.z,1.);
+      vec2 tc=.5+.5*projected.xy/max(projected.w,.001);
       vec2 offset=(vec2(raw,scratch-.5)+vec2(grain.g-.5,coarse.r-.5)*.45);
-      tc.y=1.-tc.y;
       float amount=smoothstep(.18,.75,coarse.r)*.32+.10;
       vec2 st=tc+offset*vec2(.012,.065);
       vec3 image=texture2D(reflectionMap,st).rgb;
@@ -1294,7 +1296,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
  const cameraPass=new T.Scene(),quadCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
  const shadeTarget=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),samples:4});
  const post=new T.ShaderMaterial({
-  depthTest:false,depthWrite:false,uniforms:{
+  depthTest:false,depthWrite:false,defines:{AO_TAPS:8},uniforms:{
    eye:{value:V()},eyeRotation:{value:new T.Matrix3()},mistTime:{value:0},mistNoise:{value:makeCloudNoise()},
    mistColor:{value:col(night?0x8995a9:old?0xc3b49f:alpine?0xc0cad3:0xacb4b5)},
    clouds:{value:Array.from({length:32},()=>new T.Vector4())},
@@ -1391,8 +1393,8 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
     float pxRadius=clamp(radius/dist,3.,56.);
     float angle=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283;
     vec2 dir=vec2(cos(angle),sin(angle));
-    for(int i=0;i<12;i++){
-     float t=(float(i)+.65)/12.;
+    for(int i=0;i<AO_TAPS;i++){
+     float t=(float(i)+.65)/float(AO_TAPS);
      vec2 coord=clamp(st+dir*pixel*(1.4+t*t*pxRadius),pixel,1.-pixel);
      vec3 diff=positionAt(coord)-p;
      float d=length(diff)+.0001;
@@ -1400,7 +1402,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
      occ+=c*(1.-smoothstep(.09,.96,d));
      dir=mat2(-.73737,.67549,-.67549,-.73737)*dir;
     }
-    occ*=1.-smoothstep(30.,55.,dist);
+    occ*=(12./float(AO_TAPS))*(1.-smoothstep(30.,55.,dist));
    }
    // Transparent effects do not write depth. Apply the occlusion of the
    // stored background depth only to the uncovered fraction of the pixel.
@@ -1416,17 +1418,25 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   }`
  });
  const quad=new T.Mesh(new T.PlaneGeometry(2,2),post);cameraPass.add(quad);
- function shaded(camera,clouds){
+ const fieldOfView=new T.Frustum(),clipSpace=new T.Matrix4(),volume=new T.Sphere();
+ function visibleClouds(camera,clouds){
   const u=post.uniforms;
-  u.cloudCount.value=Math.min(clouds.length,u.clouds.value.length);
-  if(u.cloudCount.value){
-   camera.updateMatrixWorld();
-   u.eye.value.copy(camera.position);u.eyeRotation.value.setFromMatrix4(camera.matrixWorld);
-   u.mistTime.value=time.value;
-   for(let j=0;j<u.cloudCount.value;j++){
-    const c=clouds[j];u.clouds.value[j].set(c.x,c.y,c.z,c.radius);u.weights.value[j]=c.weight;
-   }
+  u.cloudCount.value=0;
+  if(!clouds.length)return 0;
+  camera.updateMatrixWorld();
+  fieldOfView.setFromProjectionMatrix(clipSpace.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  u.eye.value.copy(camera.position);u.eyeRotation.value.setFromMatrix4(camera.matrixWorld);
+  u.mistTime.value=time.value;
+  for(const c of clouds){
+   volume.center.set(c.x,c.y,c.z);volume.radius=c.radius;
+   if(c.weight<=0||!fieldOfView.intersectsSphere(volume))continue;
+   const index=u.cloudCount.value++;
+   u.clouds.value[index].set(c.x,c.y,c.z,c.radius);u.weights.value[index]=c.weight;
+   if(u.cloudCount.value===u.clouds.value.length)break;
   }
+  return u.cloudCount.value;
+ }
+ function shaded(camera){
   const {x:w,y:h}=resolution;
   shadeTarget.setSize(w,h);
   post.uniforms.projInv.value.copy(camera.projectionMatrixInverse);
@@ -1435,8 +1445,14 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   renderer.setRenderTarget(null);renderer.clear();renderer.render(cameraPass,quadCam);
  }
 
- let quality='high';
+ let quality='high',configured=false,lastShadow=-Infinity;
+ const mirrorFrame=reflectionSchedule(T);
  function configure(q){
+  mirrorFrame.reset();lastShadow=-Infinity;
+  if(configured&&q===quality)return;
+  configured=true;
+  const taps=q==='ultra'?12:8;
+  if(post.defines.AO_TAPS!==taps){post.defines.AO_TAPS=taps;post.needsUpdate=true;}
   if((quality==='low')!==(q==='low')){shadeTarget.dispose();shadeTarget.samples=q==='low'?0:4;}
   quality=q;const enabled=q!=='low',size=q==='ultra'?4096:2048;
   if(sun.shadow.mapSize.x!==size&&sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
@@ -1450,19 +1466,26 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
  function render(camera,elapsed,clouds=[]){
   sky.position.copy(camera.position);time.value=elapsed;
   animateDetails(elapsed);tickDistrict(elapsed);
-  if(quality==='ultra')renderer.shadowMap.needsUpdate=true;
+  if(quality==='ultra'&&(elapsed<lastShadow||elapsed-lastShadow>=1/30-1e-6)){
+   renderer.shadowMap.needsUpdate=true;lastShadow=elapsed;
+  }
   renderer.getDrawingBufferSize(resolution);
   if(reflectOn.value){
    const scale=quality==='ultra'?.71:.42;
-   wet.setSize(Math.max(1,Math.floor(resolution.x*scale)),Math.max(1,Math.floor(resolution.y*scale)));
-   mirror.copy(camera);mirror.position.y*=-1;
-   mirror.rotation.set(-camera.rotation.x,camera.rotation.y,-camera.rotation.z,'YXZ');
-   floor.visible=false;rainfall.visible=false;
-   renderer.setRenderTarget(wet);renderer.clear();renderer.render(scene,mirror);
-   renderer.setRenderTarget(null);floor.visible=true;rainfall.visible=true;
+   const width=Math.max(1,Math.floor(resolution.x*scale)),height=Math.max(1,Math.floor(resolution.y*scale));
+   if(mirrorFrame.refresh(camera,elapsed,quality,width,height)){
+    wet.setSize(width,height);
+    mirror.copy(camera);mirror.position.y*=-1;
+    mirror.rotation.set(-camera.rotation.x,camera.rotation.y,-camera.rotation.z,'YXZ');
+    floor.visible=false;rainfall.visible=false;
+    renderer.setRenderTarget(wet);renderer.clear();renderer.render(scene,mirror);
+    wetMatrix.value.multiplyMatrices(mirror.projectionMatrix,mirror.matrixWorldInverse);
+    renderer.setRenderTarget(null);floor.visible=true;rainfall.visible=true;
+   }
   }
-  if(quality==='low'&&!clouds.length){renderer.clear();renderer.render(scene,camera);}
-  else shaded(camera,clouds);
+  const count=visibleClouds(camera,clouds);
+  if(quality==='low'&&!count){renderer.clear();renderer.render(scene,camera);}
+  else shaded(camera);
  }
  function dispose(){
   scene.remove(root);quad.geometry.dispose();post.dispose();shadeTarget.dispose();wet.dispose();sun.shadow.dispose();
@@ -1472,5 +1495,24 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   for(const m of Object.values(styles))m.dispose();
  }
  return {render,configure,dispose,solidsMeshes};
+}
+
+// Avoid a second full scene draw on every frame. Check the pose against the
+// last rendered texture, so small camera movements accumulate correctly.
+export function reflectionSchedule(T){
+ const eye=new T.Vector3(),turn=new T.Quaternion(),projection=new T.Matrix4();
+ let time=-Infinity,w=0,h=0;
+ return {
+  reset(){time=-Infinity;},
+  refresh(camera,now,quality,width,height){
+   const interval=quality==='ultra'?1/30:1/20;
+   if(now>=time&&now-time<interval-1e-6&&w===width&&h===height&&
+      projection.equals(camera.projectionMatrix)&&eye.distanceToSquared(camera.position)<.23*.23&&
+      Math.abs(turn.dot(camera.quaternion))>.99995)return false;
+   time=now;w=width;h=height;
+   eye.copy(camera.position);turn.copy(camera.quaternion);projection.copy(camera.projectionMatrix);
+   return true;
+  }
+ };
 }
 

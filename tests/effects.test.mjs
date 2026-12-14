@@ -26,7 +26,7 @@ function inspect(scene){
  }
  return [...ids].sort();
 }
-for(const [kind,layers] of [['frag',[0,1,2,4,5,6,7,8]],['flash',[1,3,5,6]],['smoke',[1]]]){
+for(const [kind,layers] of [['frag',[0,1,2,4,5,6,7,8,9]],['flash',[1,3,5,6]],['smoke',[1]]]){
  test(kind+' | stable time samples, fixed buffers, cleanup after replay and overlapping events',()=>{
   const scene=new T.Scene(),burst=createBursts(T,scene),evt={kind,x:4,y:.24,z:8};
   const items=scene.children.map(m=>m.geometry);
