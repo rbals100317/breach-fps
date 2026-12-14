@@ -22,7 +22,13 @@ export function crestGeometry(T,key,id,minimum,span){
    const cross=(q[0]-p[0])*(s[1]-p[1])-(q[1]-p[1])*(s[0]-p[0]);
    const flip=(cross<0)!==(isEdge?side<0:side>0);
    for(const [a,b,c] of flip?[p,s,q]:[p,q,s]){
-    const along=center+a*r,level=y+b*r,depth=side*(z+c*r);
+    const along=center+a*r,level=y+b*r;
+    // A raised detail on the left face overlaps the medallion on these two
+    // meshes. Seat the centre above it, taper the outer tips back to the
+    // enamel and keep the bottom vertices anchored to the original surface.
+    const lift=side<0&&(key==='ar'||key==='sniper')?.017:0;
+    const taper=Math.max(0,Math.min(1,(6.25-Math.abs(a))/3.25));
+    const depth=side*(z+c*r+(c<=-.2?0:lift*taper));
     if(isEdge)pos.push(along,level,depth);else pos.push(depth,level,along);
     role.push(tone);axis.push(a,b);
    }

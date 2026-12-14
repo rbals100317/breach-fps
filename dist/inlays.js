@@ -55,13 +55,13 @@ export function inlaySheet(id){
    const arc=x=>122+j*96+Math.sin(x*.006+j*.46)*46+Math.cos(x*.016)*16;
    wave(arc,ink,20);wave(arc,trim,7);wave(x=>arc(x)+13,light,3);
   }
-  for(const x of [353,794,1146,1460]){
-   dot(x,248,85,ink);dot(x,248,84,trim,5);dot(x,248,57,trim,3);
-   for(let k=0;k<24;k++){
-    const t=k*Math.PI/12;
-    path([55,73].map(r=>[x+r*Math.cos(t),248+r*Math.sin(t)]),k%2?base:trim,4);
-   }
-   dot(x,248,41,light);
+  // Small starbursts keep the sculpted sun in the centre dominant.
+  for(const x of [379,648,1260,1419]){
+   const y=248+50*Math.cos(x*.019);
+   path([[x-65,y],[x,y-48],[x+65,y],[x,y+48]],ink);
+   path([[x-61,y],[x,y-43],[x+61,y],[x,y+43],[x-61,y]],trim,4);
+   path([[x-40,y],[x-7,y-7],[x,y-34],[x+7,y-7],[x+40,y],[x+7,y+7],[x,y+34],[x-7,y+7]],trim);
+   dot(x,y,8,light);
   }
  }
  if(id==='tide'){

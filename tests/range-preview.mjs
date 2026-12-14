@@ -42,7 +42,11 @@ export async function reviewPractice(page,base,snap){
  await clickSkin('tide');await tint(2);
  await page.click('#armWeapons');await clickSkin('grid');
  await page.click('#armInspect');await page.evaluate(()=>window.stepGame(9));
- await snap('hue-inspect');await page.click('#armReset');
+ await snap('hue-inspect');await page.click('#armPause');
+ for(const id of ['tide','jade','ghost','dawn','aurora']){
+  await clickSkin(id);await snap('inspect-skin-'+id);
+ }
+ await clickSkin('grid');await page.click('#armReset');
  await page.click('#armBack');await page.click('#openRange');await snap('range-setup');
  assert.equal((await state()).screen,'setup');
  await page.select('#rangeControl','cursor');

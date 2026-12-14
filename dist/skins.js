@@ -156,6 +156,71 @@ function crestMaterial(T,uniforms){
    }`
  });
 }
+// A brief, model-local particle effect only during inspection. The regular
+// play camera gets neither a screen overlay nor a permanent particle pass.
+function inspectGlimmers(T,edge,min,span,uniforms){
+ const geometry=new T.BufferGeometry();
+ const points=35,position=new Float32Array(points*3);
+ for(let j=0;j<points;j++){
+  position[3*j]=(j+.5)/points;
+  position[3*j+1]=(j*.618033989)%1;
+  position[3*j+2]=(j*.3727)%1;
+ }
+ geometry.setAttribute('position',new T.BufferAttribute(position,3));
+ const material=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  uniforms:{...uniforms,coatSpan:{value:new T.Vector3(min,span,edge?.053:Math.min(.15,span*.16))}},
+  vertexShader:paletteGLSL+`
+   uniform vec3 coatSpan;
+   varying float spark;
+   void main(){
+    float seed=position.x,phi=position.y*6.283185;
+    float f=fract(position.z+.51*coatTime);
+    float a=phi+coatTime*1.62;
+    float along=.17+.76*seed;
+    vec2 offset=vec2(cos(a),sin(a))*(.52+f*.58);
+    if(coatKind<1.5){
+     along+=.026*sin(a*2.);
+     offset=vec2(cos(phi)*.66,1.61*f-.25);
+    }else if(coatKind<2.5){
+     offset=vec2(cos(a),.31+sin(seed*10.+coatTime*2.)*.64);
+    }else if(coatKind<3.5){
+     along=.18+.74*fract(seed-coatTime*.52);
+     offset=vec2(cos(phi)*.78,position.z>.53?.63:-.43);
+    }else if(coatKind<4.5){
+     along=.565+.348*cos(a);
+     offset=vec2(sin(a)*.93,.61*cos(a)+.56*sin(a)+.25*sin(phi));
+    }else if(coatKind<5.5){
+     offset=vec2(cos(phi)*.7,abs(sin(seed*8.+coatTime))*(.65+f*.63));
+    }else{
+     offset=vec2(sin(a)*.78,1.73-2.1*f);
+    }
+    float x=coatSpan.x+along*coatSpan.y;
+    vec2 yz=coatSpan.z*offset*(.45+.55*coatCharge);
+    vec3 localPoint=vec3(x,yz.y,yz.x);
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(${edge?'localPoint':'localPoint.zyx'},1.);
+    spark=sin(f*3.141593)*coatCharge;
+    gl_PointSize=(9.+16.*position.y)*sqrt(max(spark,0.));
+   }`,
+  fragmentShader:paletteGLSL+`
+   varying float spark;
+   void main(){
+    vec2 q=abs(gl_PointCoord*2.-1.);
+    float halo=max(0.,1.-length(q));
+    float star=pow(max(0.,1.-sqrt(q.x)-sqrt(q.y)),1.65);
+    float line=1.-smoothstep(.02,.19,q.y+q.x*.176);
+    float diamond=1.-smoothstep(.07,.31,1.7*q.x+q.y);
+    float core=coatKind==3.?line:(coatKind==5.?diamond:star);
+    vec3 light=mix(coatGlow,vec3(1.),core*.72);
+    gl_FragColor=vec4(light,spark*min(1.,core*3.5+.39*halo*halo));
+    #include <colorspace_fragment>
+   }`
+ });
+ const glimmers=new T.Points(geometry,material);
+ glimmers.frustumCulled=false;glimmers.name='Inspect lights';glimmers.renderOrder=8;
+ return glimmers;
+}
+
 export function createSkinRack(T,keys){
  let store;try{store=globalThis.localStorage;}catch{}
  const prefs=skinSelections(keys,store),sheets=new Map(),maps=new Map(),bindings=new Map();
@@ -190,8 +255,9 @@ export function createSkinRack(T,keys){
   };
   for(const mat of pieces)inlayProgram(mat,uniforms,edge);
   const mat=crestMaterial(T,uniforms);
-  let geo=null,active=null;
+  let geo=null,active=null,glimmers;
   function sync(target){
+   if(target!==display)target.getObjectByName('Inspect lights')?.removeFromParent();
    target.getObjectByName('Skin relief')?.removeFromParent();
    for(const child of target.children)if(child.name==='Original stamp')child.visible=!geo;
    if(geo){
@@ -209,13 +275,19 @@ export function createSkinRack(T,keys){
    if(!!uniforms.coatMap.value!==on)for(const m of pieces)m.needsUpdate=true;
    uniforms.coatMap.value=on?texture(id):null;
    uniforms.coatKind.value=index;active=id;
+   if(glimmers)glimmers.visible=false;
    geo?.dispose();
    geo=on?crestGeometry(T,key,id,min,span):null;
    for(const obj of targets)sync(obj);
   }
-  function animate(time,charge){
+  function animate(time,charge,inspect){
    if(!geo)return;
    const fx=prefs.effects();
+   const shine=fx&&inspect&&charge>.025;
+   if(shine&&!glimmers){
+    glimmers=inspectGlimmers(T,edge,min,span,uniforms);display.add(glimmers);
+   }
+   if(glimmers)glimmers.visible=shine;
    uniforms.coatMotion.value=fx?1:0;
    uniforms.coatTime.value=fx?time:0;
    uniforms.coatCharge.value=fx?Math.min(1,Math.max(0,charge)):0;
@@ -228,6 +300,6 @@ export function createSkinRack(T,keys){
   return true;
  }
  function mirror(key,obj){bindings.get(key)?.mirror(obj);}
- function frame(key,time,charge=0){bindings.get(key)?.animate(time,charge);}
+ function frame(key,time,charge=0,inspect=false){bindings.get(key)?.animate(time,charge,inspect);}
  return {bind,choose,mirror,frame,get:prefs.get,dye:prefs.dye,effects:prefs.effects,swatch};
 }

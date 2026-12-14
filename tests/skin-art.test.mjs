@@ -91,3 +91,31 @@ test('studio copies reuse live artwork, release old reliefs and support static l
   assert.equal(source.getObjectByName('Original stamp').visible,true);
  }finally{globalThis.document=prior;}
 });
+
+test('the AR gallery crest stays in front of the base mesh and inspection lights respect the toggle',()=>{
+ const previous=globalThis.document;
+ const noop=()=>{},gradient=()=>({addColorStop:noop});
+ const ctx=new Proxy({createRadialGradient:gradient,createLinearGradient:gradient},{get:(o,k)=>o[k]??noop});
+ globalThis.document={createElement:()=>({getContext:()=>ctx})};
+ try{
+  const kit=modelFactory(T),rack=kit.skins,source=kit.equip('ar').display;
+  const b=new T.Box3().setFromObject(source,true);
+  const z=b.min.z+.614*(b.max.z-b.min.z);
+  for(const {id} of families){
+   rack.choose('ar',id);
+   source.updateMatrixWorld();
+   for(const offset of [-.007,0,.007]){
+    const ray=new T.Raycaster(new T.Vector3(-1,-.012,z+offset),new T.Vector3(1,0,0));
+    const first=ray.intersectObjects(source.children.filter(m=>m.visible))[0];
+    assert.equal(first.object.name,'Skin relief',id+' medallion');
+   }
+  }
+  rack.effects(true);rack.frame('ar',.4,.65,true);
+  const light=source.getObjectByName('Inspect lights');
+  assert.equal(light.visible,true);
+  rack.frame('ar',1,1);assert.equal(light.visible,false);
+  rack.effects(false);rack.frame('ar',1,1,true);assert.equal(light.visible,false);
+  const clone=source.clone();rack.mirror('ar',clone);
+  assert.equal(clone.getObjectByName('Inspect lights'),undefined);
+ }finally{globalThis.document=previous;}
+});

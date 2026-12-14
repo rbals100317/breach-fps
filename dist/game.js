@@ -641,7 +641,7 @@ function updateModels(dt){
  opts.jump+=.392*jolt*Math.sin(42*shock);
  opts.swayX+=.012*jolt*Math.sin(61*shock);
  opts.swayY-=.032*jolt*Math.sin(37*shock);
- modelKit.skins.frame(key,t,inspection*Math.sin(Math.PI*focus)+.44*Math.sin(Math.PI*drawProgress));
+ modelKit.skins.frame(key,t,inspection*Math.sin(Math.PI*focus)+.44*Math.sin(Math.PI*drawProgress),inspection>.08);
  if(weaponGroup.visible)placeGun(modelKit.equip(p.slot),opts);
  closeView.update(match,t,drawProgress,inspection,opts.bob,opts.swayX,opts.swayY,opts);
  tokens3D.update(match,dt,t,weaponGroup,opts);

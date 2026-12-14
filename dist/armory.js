@@ -175,7 +175,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   }
   const charge=p.action==='inspect'?Math.sin(ratio*Math.PI):p.action==='draw'?Math.sin(draw*Math.PI):
    p.action==='swing'?Math.sin(ratio*Math.PI):0;
-  kit.skins.frame(selected,p.elapsed,charge);
+  kit.skins.frame(selected,p.elapsed,charge,!!inspect);
   const walk=p.action==='walk'?previewStride(p.elapsed):null;
   if(p.model){
    const glint=p.action==='fire'?pulsePreview(p.elapsed,$('flare').value==='dim'):null;
