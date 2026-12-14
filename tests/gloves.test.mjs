@@ -85,7 +85,8 @@ test('CINDER wrist stays aligned with the sleeve through every clip, on both han
   let previous;
   for(let i=0;i<=count;i++){
    const phase=i/count,time=phase*length;
-   const opts=action==='walk'?previewStride(time):{focus:action==='interrupt'?.59:phase,alternate:action==='alternate'};
+   const opts=action==='walk'?previewStride(time):action==='interrupt'?
+    {...previewStride(1.7+time),focus:.64}:{focus:phase,alternate:action==='alternate'};
    const look=action==='inspect'?1:action==='interrupt'?Math.exp(-19*time):0;
    view.update({player,time},time,action==='draw'?1-phase:0,look,opts.bob||0,0,0,opts);
    scene.updateMatrixWorld(true);
@@ -96,7 +97,7 @@ test('CINDER wrist stays aligned with the sleeve through every clip, on both han
    assert.ok(palm.angleTo(forearm)<radians(18),where+' / bent wrist');
    assert.ok(axis.angleTo(forearm)<radians(24),where+' / knuckle to cuff');
    const orientation=view.root.quaternion.clone().multiply(cuff.quaternion);
-   if(previous)assert.ok(orientation.angleTo(previous)<radians(9),where+' / frame jump');
+   if(previous)assert.ok(orientation.angleTo(previous)<radians(7),where+' / frame jump');
    previous=orientation;
   }
  }

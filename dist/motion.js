@@ -74,7 +74,9 @@ export function createCloseMotion(){
   const run=opts.run||0,jump=opts.jump||0,step=opts.step??t*6.4;
   clip.draw(1-draw,d);clip.inspect(focus,a);
   clip.hits[opts.alternate?1:0](phase,b);
-  const f=inspect*(1-hump(phase,0,.135,.85))*(1-draw);
+  // The match clock already damps inspection on interruption. Ease out of
+  // the held pose once, without stacking a second rapid fade on top of it.
+  const f=inspect*(2-inspect)*(1-draw);
   const travel=(1-f*.83)*(1-draw)*(1-.87*hump(phase,0,.36,1));
   const breath=.0019*sin(t*2.4)+.0008*sin(t*1.36);
   const move=bob*travel;
