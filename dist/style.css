@@ -445,3 +445,98 @@ body:has(#armory:not(.hidden),#lab:not(.hidden),#results:not(.hidden)) #fps{disp
  #openArmory{padding-inline:9px;gap:6px}
  #openArmory small{font-size:11px}
 }
+
+/* The finish rack stays in the header so the studio keeps its full height. */
+#openRange{padding:0 13px;gap:8px;font-weight:800;font-size:13px;color:var(--gold);border-color:#ffc45a80;background:#2f271ccc}
+#skinRack{position:absolute;top:0;right:clamp(75px,7vw,118px);width:min(48%,385px);font-size:12px;font-weight:700}
+.skin-head{display:flex;align-items:center;justify-content:space-between;color:#b6c3cc;min-height:27px}
+#skinName{color:var(--finish);font-weight:800}
+#skinAll{margin:0;padding:3px 2px;color:#c8d7df;font-size:11px;background:none;border:0}
+#skinAll:hover{color:var(--gold)}
+#skinList{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:4px}
+#skinList button{position:relative;isolation:isolate;border:1px solid #ffffff50;background:#131d27;padding:0;min-width:0;height:clamp(22px,4.3vh,38px)}
+#skinList button[data-skin=stock]{background:linear-gradient(125deg,#717e87,#374550 49%,#8997a2 50%,#242e39 55%)}
+#skinList button canvas{display:block;width:100%;height:100%}
+#skinList button[aria-pressed=true]{outline:2px solid var(--finish);outline-offset:2px}
+#skinList button:hover{border-color:white;filter:brightness(1.18)}
+#skinList button[aria-pressed=true]:after{content:'✓';position:absolute;right:0;bottom:0;padding:0 3px;color:white;background:#091722e8;font:bold 12px/16px Arial}
+@media(max-width:970px){#openRange{font-size:12px;padding:0 8px}#openRange svg{display:none}#skinRack{right:0;width:51%}#armory:has(#skinRack:not([hidden])) .indices{display:none}}
+@media(max-width:650px){#skinRack{width:55%}#skinList{gap:4px}#skinRack .skin-head{font-size:10px}#skinAll{font-size:10px}#menu .quick{gap:4px}#settingsBtn{font-size:0;gap:0;padding:0 9px}}
+@media(max-width:475px){#armory:has(#skinRack:not([hidden])) #armTitle{font-size:22px}#skinList{margin-top:1px}#skinRack{width:54%}#armory:has(#skinRack:not([hidden])) #armFinish{font-size:9px}#menu .brand svg{display:none}#menu .brand{font-size:17px}.quick #record:not(:disabled){display:none}}
+
+/* Practice / overlays above the separate court scene */
+#practice{position:fixed;inset:0;user-select:none;color:white;pointer-events:none}
+#practice [hidden]{display:none!important}
+#practice button,#practice select,#rangeDeck,#rangeShade,#rangePlay{pointer-events:auto}
+.range-head{display:flex;position:absolute;top:0;inset-inline:0;align-items:center;justify-content:space-between;padding:clamp(13px,3.3vh,38px) 4.5vw 6vh;background:linear-gradient(#07111ded,transparent)}
+.range-head .brand{color:var(--gold);font-size:23px;gap:16px}
+.range-head em{color:#829cac;font:400 23px Arial}
+.range-head b{color:white;font:800 17px 'Malgun Gothic',sans-serif}
+#rangeExit{color:white;padding:10px 17px;background:#101f2bcc;border:1px solid #abc6d358;font-size:13px}
+#rangeExit:hover,#rangeOptions:hover,#rangeRetry:hover{color:var(--gold);border-color:var(--gold)}
+#rangeDeck{position:absolute;inset:auto 0 0;padding:0 5vw;background:linear-gradient(#0b1623ee,#09131dfc);border-top:1px solid #8bcaca66;box-shadow:0 -20px 65px #08152159}
+.range-setup{display:grid;grid-template-columns:1.05fr 1.7fr 1fr;align-items:center;padding:clamp(18px,3.5vh,45px) 0;gap:4vw;max-width:1570px;margin:auto}
+.range-info .eyebrow,.range-card .eyebrow{font-size:11px}
+.range-info h2,.range-card h2{font-size:clamp(28px,3.55vw,58px);margin:7px 0;font-weight:900;letter-spacing:-.075em;line-height:1.27}
+.range-info p{color:#b8cbd7;line-height:1.65;font-weight:500;font-size:clamp(12px,1vw,16px);margin:0;max-width:320px;word-break:keep-all;min-height:3.3em}
+#drills,.range-choices{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#drills button{display:flex;align-items:center;justify-content:center;gap:10px;padding:clamp(8px,1.6vh,20px) 0;border:1px solid #8ca6b764;color:#e1e8ec;font-weight:800;background:#172734}
+#drills button:hover{background:#233947}
+#drills button[aria-pressed=true]{border-color:var(--gold);background:linear-gradient(105deg,#563f24,#2d261b);box-shadow:inset 0 -2px var(--gold);color:var(--gold)}
+#drills svg{stroke:currentColor;stroke-width:2;fill:none;width:22px}
+.range-choices{margin-top:13px}
+.range-choices label{font-size:12px;color:#9eb0bf;display:grid;gap:5px;min-width:0}
+.range-choices select{display:block;width:100%;min-width:0;height:clamp(32px,5.1vh,46px);padding:0 7px;font-weight:700;font-size:14px}
+.range-record{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:28px;color:#d8e1e7;font-size:13px;margin-bottom:12px}
+#rangeBest{font:800 21px Arial,sans-serif;color:var(--gold)}
+#rangeGo{display:flex;gap:12px;width:100%;height:clamp(48px,8.4vh,80px);padding:0 clamp(10px,1.6vw,26px);clip-path:polygon(0 0,100% 0,100% calc(100% - 11px),calc(100% - 11px) 100%,0 100%)}
+#rangeGo .play-triangle{border-left-color:#162330}
+#rangeGo small{font-size:10px;letter-spacing:1px}
+.range-tips{padding:1.55vh 0;border-top:1px solid #cae9ff2b;color:#aec4d1;font-weight:600;font-size:clamp(11px,1vw,15px);max-width:1570px;margin:auto}
+#rangePlay{position:absolute;inset:0;outline:none;cursor:none;touch-action:none}
+#rangePlay.touch{cursor:crosshair}
+#rangeLive{position:absolute;inset:0}
+#practice.running .range-head{padding:17px 2.4vw 6vh}
+#practice.running .range-head .brand{font-size:18px}
+#rangeMeter{position:absolute;display:flex;top:13px;left:50%;transform:translateX(-50%);background:linear-gradient(100deg,#0b1624df,#0a1424f5);border:1px solid #c6edff47;align-items:center;font-size:11px;font-weight:700;color:#adc3d1;font-variant-numeric:tabular-nums;text-align:center}
+#rangeMeter>div{padding:7px 8px;min-width:clamp(72px,7.1vw,112px)}
+#rangeMeter b{display:block;font:900 20px Arial;color:white;margin-top:2px}
+#rangeMeter #rangeScore{color:var(--gold)}
+#rangeMeter #rangeCombo{color:#79e8d5}
+#rangeMeter .timer{font:800 clamp(24px,2.3vw,37px) Arial;color:#fff;min-width:clamp(95px,9.2vw,150px);border-inline:1px solid #b2d8ec33}
+#rangeBar{position:absolute;bottom:-1px;left:0;right:0;height:3px;transform-origin:left;background:var(--gold)}
+#rangeReticle{position:absolute;left:50%;top:50%;filter:drop-shadow(0 1px 2px #001)}
+#rangeReticle i{position:absolute;inset:-3px;width:6px;height:6px;border-radius:50%;background:#cafff0;box-shadow:0 0 0 1px #082124}
+#rangeReticle:before,#rangeReticle:after{content:'';position:absolute;width:26px;height:2px;left:-13px;top:-1px;background:linear-gradient(to right,#8fffee 25%,transparent 25% 75%,#8fffee 75%)}
+#rangeReticle:after{transform:rotate(90deg)}
+#rangePop{position:absolute;left:17px;top:-32px;color:#fff0a5;font:900 20px Arial}
+#rangeTip,#rangeLoad{position:absolute;bottom:3.4%;padding:10px 16px;border-left:3px solid var(--gold);background:#081623ca;font-size:13px;font-weight:700}
+#rangeTip{left:3%;color:#daeaf1}#rangeLoad{right:3%;border:none;border-right:3px solid var(--cyan)}
+#rangeCount{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font:italic 1000 clamp(80px,13vh,165px) Arial;color:#fff;text-shadow:0 10px 70px #002136}
+#rangeShade{position:absolute;inset:0;display:grid;place-items:center;background:#07111cb0;backdrop-filter:blur(7px);padding:12px}
+#practice .range-head{z-index:2}
+#practice.running .range-head{z-index:0}
+.range-card{width:min(92vw,610px);padding:clamp(22px,3vw,50px);background:linear-gradient(125deg,#1d303e,#101b27);border:1px solid #bfeaf546;border-top:3px solid var(--gold);box-shadow:0 15px 90px #0007}
+.recap-score{display:flex;align-items:baseline;gap:6px;font-size:16px;color:#beccdb}
+#recapScore{color:var(--gold);font:1000 italic clamp(44px,5.2vw,86px) Arial}
+#rangePB{margin-left:auto;font-weight:700;font-size:14px;color:#85e7d9}
+#rangeBreakdown{display:grid;grid-template-columns:repeat(4,1fr);border-block:1px solid #bbccd632;padding:19px 0;color:#afc6d0;font-size:12px;margin:16px 0 24px}
+#rangeBreakdown b{font-size:21px;color:white;display:block;margin-top:7px;font-family:Arial,sans-serif}
+.range-buttons{display:flex;gap:8px}.range-buttons button{min-height:48px;flex:1;padding:10px;font-weight:800}
+.range-buttons button:not(.primary){background:#243340;color:#fff;border:1px solid #8296a965}
+#rangeRetry.main{background:var(--gold);color:#111e2a;border-color:var(--gold)}
+@media(max-width:960px){
+ .range-setup{grid-template-columns:.85fr 1.6fr .8fr;gap:2.5vw}#rangeGo small{display:none}
+ #drills button{gap:5px;font-size:14px}.range-choices select{font-size:12px;padding:0 3px}
+ #practice.running .range-head .brand{visibility:hidden}
+}
+@media(max-width:740px),(max-height:500px){
+ .range-head .brand{font-size:16px;gap:6px}.range-head b{font-size:14px}
+ .range-setup{grid-template-columns:1fr;gap:11px;padding:14px 0}.range-info h2,.range-info .eyebrow,.range-tips{display:none}
+ .range-info p{max-width:none;min-height:0}.range-choices{margin-top:7px}.range-action{display:flex;align-items:center;justify-content:space-between}
+ .range-record{margin-bottom:0}#rangeGo{width:48%;min-height:38px;height:42px}.range-card h2{font-size:26px}
+ #rangeTip{font-size:10px}#rangeLoad{display:none}
+ #rangeMeter{left:3%;transform:none;top:12px}#rangeMeter>div{min-width:54px;font-size:10px;padding:5px}#rangeMeter b{font-size:15px}#rangeMeter .timer{min-width:70px;font-size:20px}
+ #rangeExit{padding:8px;font-size:11px}#rangeExit kbd{display:none}
+}
+@media(max-height:500px){.range-setup{grid-template-columns:2fr 1fr}.range-info{display:none}.range-action{display:block}#rangeGo{width:100%}.range-record{min-height:20px;margin-bottom:4px}.range-card{max-height:92vh;overflow:auto}}

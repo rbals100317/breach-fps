@@ -1,10 +1,20 @@
-# BREACH 5.4
+# BREACH 5.5
 
 **[게임 시작](https://rbals100317.github.io/breach-fps/)　·　[대원 6명](https://rbals100317.github.io/breach-fps/#crew)　·　[사격 모션](https://rbals100317.github.io/breach-fps/#fire)　·　[폭발 효과](https://rbals100317.github.io/breach-fps/#effects)　·　[단일 HTML 실행판](https://rbals100317.github.io/breach-fps/BREACH.html)**
 
 [3D 무기고](https://rbals100317.github.io/breach-fps/#armory)　·　[양손 모션](https://rbals100317.github.io/breach-fps/#hands)　·　[근접 무기](https://rbals100317.github.io/breach-fps/#blades)　·　[거점전](https://rbals100317.github.io/breach-fps/#relay)　·　[CPU 관찰](https://rbals100317.github.io/breach-fps/#cpu)
 
 네 개의 전장에서 CPU와 겨루는 브라우저용 3D FPS입니다. 데스크톱 Chrome 또는 Edge에서 마우스와 키보드로 플레이하세요. WebGL 2와 하드웨어 가속이 필요합니다. 단일 HTML 실행판을 파일로 저장하면 오프라인에서도 열 수 있습니다.
+
+## 5.5 · 스킨과 연습장
+
+[**스킨 고르기**](https://rbals100317.github.io/breach-fps/#skins)에서 잔광, 청해, 레드라인, 오로라, 비취, 백야를 바로 써 보세요. 무기고에서 총기 7종과 CINDER에 각각 다른 스킨을 지정하거나 **전체에 적용**할 수 있습니다. 기본 색상으로도 돌아갈 수 있습니다. 스킨은 외형만 바꿉니다.
+
+[**연습장 입장**](https://rbals100317.github.io/breach-fps/#range) 후 고정, 이동, 반응 중 한 가지를 고르고 30초, 60초, 무제한 중 시간을 정하세요. 시점 회전과 커서 클릭을 지원합니다. 마우스를 고정할 수 없는 환경에서는 화면의 원을 직접 클릭하세요.
+
+- **WASD**로 이동하고 **1 / 2**로 장비를 바꿉니다. **R**은 다시 시작, **Esc**는 일시정지입니다.
+- 첫 성공은 100점이며 연속으로 성공할 때마다 10점씩 늘어나 한 번에 최대 200점까지 받습니다.
+- 시간을 채운 라운드의 최고 점수는 종류와 시간별로 따로 보관합니다. 무제한 연습과 중간에 종료한 라운드는 기록 경쟁에서 제외합니다. 스킨과 최고 기록은 현재 브라우저에 저장됩니다.
 
 ## 5.4 · CINDER와 손목 움직임
 

@@ -1,0 +1,254 @@
+import {practiceRound,practiceRecords,EXERCISES} from './practice.js';
+import {createCourt,COURT} from './court.js';
+import {PRINTS} from './skins.js';
+import {WEAPONS,clamp} from './core.js';
+import {placeGun} from './motion.js';
+
+export function createPractice(T,renderer,kit,$,show,settings,audioStart,tone){
+ const ui=$('practice'),field=$('rangePlay'),reticle=$('rangeReticle');
+ const pointer=new T.Vector2(),beam=new T.Vector3(),held=new Set();
+ const foreground=new T.Scene(),rig=new T.Group(),cam=new T.PerspectiveCamera(58,1,.015,5);
+ const keyLight=new T.DirectionalLight(0xffe7cb,3.3),rim=new T.DirectionalLight(0x88dfff,2);
+ keyLight.position.set(-1,3,1);rim.position.set(.7,1,-2.1);
+ foreground.add(new T.HemisphereLight(0xdff5ff,0x9eb2c1,2),keyLight,rim,rig);
+ let storage;try{storage=globalThis.localStorage;}catch{}
+ const records=practiceRecords(storage);
+ let screen='closed',mode='still',round,court,equipment,chosen,side;
+ let yaw=0,pitch=0,x=0,z=0,width=6.6,height=2.44,age=-1,clock=0,count=0,burst=0;
+ let mouseLook=false,wasLocked=false,previewClock=0,progress=0,lastCue=0;
+ const state=()=>round.state;
+ const label=()=>EXERCISES.find(m=>m.id===mode);
+ const duration=()=>Number($('rangeTime').value);
+ const format=t=>Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+ const print=n=>n.toLocaleString('ko-KR');
+ const locked=()=>document.pointerLockElement===field;
+ const buttons=[...ui.querySelectorAll('[data-drill]')];
+ const fields=['rangeTime','rangeControl','rangeGear'];
+ for(const [key,w] of Object.entries(WEAPONS))$('rangeGear').add(new Option(w.name,key));
+ if(matchMedia('(pointer:coarse)').matches)$('rangeControl').value='cursor';
+ function info(){
+  const timed=duration()>0,best=records.best(mode,duration());
+  $('rangeBest').textContent=timed?(best?print(best):'—'):'자유 연습';
+  $('drillHint').textContent=label().help;
+  $('rangeTips').textContent=($('rangeControl').value==='look'?'마우스로 시점 회전　·　좌클릭으로 표적 선택':'표적을 직접 클릭하거나 탭하세요')+
+   '　　/　　WASD 이동　　1 · 2 장비 전환　　R 다시 시작　　ESC 일시정지';
+  buttons.forEach(b=>b.setAttribute('aria-pressed',String(mode===b.dataset.drill)));
+ }
+ function chooseMode(){
+  round=practiceRound({mode,duration:duration()});previewClock=0;info();
+ }
+ buttons.forEach(b=>b.onclick=()=>{mode=b.dataset.drill;chooseMode();});
+ for(const id of fields)$(id).onchange=chooseMode;
+ function change(key){
+  equipment?.g.removeFromParent();
+  equipment=kit.equip(key);equipment.g.visible=true;
+  equipment.pulse(-1);rig.add(equipment.g);age=-1;progress=0;
+  rig.scale.x=settings.handSide==='left'?-1:1;
+  const printName=PRINTS.find(p=>p.id===kit.skins.get(key)).label;
+  $('rangeLoad').textContent=WEAPONS[key].name+'　/　'+printName+'　·　∞';
+ }
+ function release(){
+  held.clear();wasLocked=false;
+  if(locked())document.exitPointerLock();
+ }
+ function panel(which){
+  screen=which;
+  const play=which==='play',ready=which==='setup';
+  ui.classList.toggle('running',play);
+  $('rangeDeck').hidden=!ready;
+  $('rangeLive').hidden=field.hidden=!play;
+  $('rangeShade').hidden=ready||play;
+  $('rangeExit').innerHTML=play?'일시정지　<kbd>ESC</kbd>':ready?'로비로 돌아가기　<kbd>ESC</kbd>':'로비로 돌아가기';
+  if(!play)release();
+ }
+ function setup(){
+  panel('setup');chooseMode();court.clear();yaw=pitch=x=z=0;
+  $('rangeGo').focus({preventScroll:true});
+ }
+ function open(){
+  if(screen!=='closed')return;
+  court??=createCourt(T);
+  $('rangeGear').value=$('loadout').value;show('menu',false);show('practice');setup();
+ }
+ function close(){
+  screen='closed';release();equipment?.g.removeFromParent();equipment=null;court.clear();
+  show('practice',false);show('menu');$('openRange').focus({preventScroll:true});
+ }
+ function mark(px,py){
+  pointer.set(2*px/innerWidth-1,1-2*py/innerHeight);
+  reticle.style.left=px+'px';reticle.style.top=py+'px';
+ }
+ function guide(){
+  $('rangeTip').textContent=label().label+'　/　'+(mouseLook?'시점 회전':'커서 클릭')+'　·　R 재시작　·　ESC 일시정지';
+ }
+ function moveToPlay(){
+  audioStart();panel('play');field.focus({preventScroll:true});held.clear();
+  mark(innerWidth/2,innerHeight/2);
+  mouseLook=false;wasLocked=false;
+  if($('rangeControl').value==='look'&&field.requestPointerLock){
+   if(locked()){mouseLook=true;wasLocked=true;}
+   else try{field.requestPointerLock()?.catch(()=>{});}catch{}
+  }
+  guide();hud();
+ }
+ function begin(){
+  chosen=$('rangeGear').value;
+  side=WEAPONS[chosen].side?$('loadout').value:$('sidearm').value;
+  round=practiceRound({mode,duration:duration()});
+  yaw=pitch=x=z=clock=burst=0;count=1.5;lastCue=0;
+  court.clear();change(chosen);moveToPlay();
+  $('rangeCount').textContent='3';$('rangePop').textContent='';
+ }
+ function results(paused){
+  const s=state(),newRecord=!paused&&records.record(s);
+  panel(paused?'paused':'result');
+  $('recapTitle').textContent=paused?'일시정지':'연습 완료';
+  $('recapMode').textContent=label().label+'　/　'+(s.duration?s.duration+'초':'무제한');
+  $('recapScore').textContent=print(s.score);
+  $('rangePB').textContent=newRecord?'최고 기록 갱신':s.duration?'최고 '+print(records.best(mode,s.duration)):format(Math.floor(s.elapsed));
+  const cells=[['성공 / 시도',s.hits+' / '+s.shots],['정확도',round.accuracy+'%'],['최대 연속',s.maxCombo],
+   mode==='pulse'?['시간 초과',s.expired]:['경과 시간',format(Math.floor(s.elapsed))]];
+  $('rangeBreakdown').innerHTML=cells.map(([a,b])=>'<div>'+a+'<b>'+b+'</b></div>').join('');
+  $('rangeResume').hidden=!paused;$('rangeEnd').hidden=!paused;
+  $('rangeRetry').classList.toggle('main',!paused);
+  $(paused?'rangeResume':'rangeRetry').focus({preventScroll:true});
+ }
+ function pause(){
+  if(screen!=='play')return;
+  round.pause();results(true);
+ }
+ function resume(){
+  if(screen!=='paused')return;
+  if(!count)round.start();
+  moveToPlay();
+ }
+ function hud(){
+  const s=state();
+  $('rangeScore').textContent=print(s.score);
+  $('rangeClock').textContent=format(s.duration?Math.ceil(s.timeToGo):Math.floor(s.elapsed));
+  $('rangeAccuracy').textContent=round.accuracy+'%';
+  $('rangeCombo').textContent='×'+s.combo;
+  $('rangeBar').style.transform='scaleX('+(s.duration?s.timeToGo/s.duration:1)+')';
+ }
+ function hit(){
+  if(screen!=='play'||count>0||state().phase!=='live')return;
+  const lens=court.lens;
+  beam.set(pointer.x,pointer.y,.5).unproject(lens).sub(lens.position);
+  const k=(COURT.z-lens.position.z)/beam.z;
+  const result=round.tap(lens.position.x+beam.x*k,lens.position.y+beam.y*k-COURT.eye,width,height);
+  age=0;burst=.38;
+  if(result){
+   court.feedback(result);
+   tone(650+Math.min(12,state().combo)*39,.11,.087,'sine',790+state().combo%10*38);
+   $('rangePop').textContent='+'+result.points;$('rangePop').style.color='#ffdd85';
+  }else{
+   tone(135,.054,.036,'sine',88);$('rangePop').textContent='×';$('rangePop').style.color='#ff9e88';
+  }
+  hud();
+ }
+ function escape(){
+  if(screen==='play')pause();
+  else if(screen==='setup')close();
+  else setup();
+ }
+ $('openRange').onclick=open;
+ $('rangeExit').onclick=()=>screen==='play'?pause():close();
+ $('rangeGo').onclick=$('rangeRetry').onclick=begin;
+ $('rangeEnd').onclick=()=>{round.finish();results(false);};
+ $('rangeResume').onclick=resume;$('rangeOptions').onclick=setup;
+ document.addEventListener('pointerlockchange',()=>{
+  if(locked()){
+   if(screen!=='play'){document.exitPointerLock();return;}
+   mouseLook=wasLocked=true;mark(innerWidth/2,innerHeight/2);guide();
+  }else if(wasLocked){mouseLook=wasLocked=false;pause();}
+ });
+ document.addEventListener('mousemove',e=>{
+  if(screen!=='play')return;
+  if(!mouseLook){mark(e.clientX,e.clientY);return;}
+  const sensitivity=settings.sensitivity*.002;
+  yaw=clamp(yaw-e.movementX*sensitivity,-.99,.99);
+  pitch=clamp(pitch-e.movementY*sensitivity,-.54,.54);
+  court.lens.rotation.set(pitch,yaw,0,'YXZ');court.lens.updateMatrixWorld();
+ });
+ field.onpointerdown=e=>{
+  if(e.button!==0||!e.isPrimary)return;
+  if(!mouseLook)mark(e.clientX,e.clientY);
+  hit();
+ };
+ window.addEventListener('blur',pause);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+ document.addEventListener('keyup',e=>held.delete(e.code));
+ function keyboard(e){
+  if(e.code==='Escape'){e.preventDefault();if(!e.repeat)escape();return;}
+  if(e.target?.tagName==='SELECT')return;
+  if(e.code==='Enter'&&e.target?.tagName!=='BUTTON'&&!e.repeat){
+   if(screen==='paused')resume();else if(screen!=='play')begin();
+   return;
+  }
+  if(screen!=='play')return;
+  if(['KeyW','KeyA','KeyS','KeyD'].includes(e.code))held.add(e.code);
+  if(e.repeat)return;
+  if(e.code==='KeyR')begin();
+  if(e.code==='Digit1')change(WEAPONS[chosen].side?side:chosen);
+  if(e.code==='Digit2')change(WEAPONS[chosen].side?chosen:side);
+ }
+ function render(delta){
+  const s=state(),lens=court.lens,dt=Math.min(.1,delta),ready=screen==='setup',playing=screen==='play';
+  const aspect=innerWidth/innerHeight;
+  if(ready){
+   previewClock+=dt;
+   if(mode==='drift')s.targets.forEach((t,i)=>{t.x=.85*Math.sin(i*1.7+.54+previewClock*(.94+.15*i));});
+  }
+  if(playing){
+   if(count>0){
+    const remaining=count-delta;
+    count=Math.max(0,remaining);
+    const n=Math.ceil(count*2);
+    if(n!==lastCue){lastCue=n;tone(n?412:822,.094,.048);$('rangeCount').textContent=n?String(n):'';}
+    if(!count){round.start();round.tick(-remaining);}
+   }else round.tick(delta);
+   clock+=dt;progress=Math.min(1,progress+dt*3.8);
+   const dx=Number(held.has('KeyD'))-Number(held.has('KeyA')),dz=Number(held.has('KeyS'))-Number(held.has('KeyW'));
+   const speed=4.6*dt/Math.max(1,Math.hypot(dx,dz));
+   x=clamp(x+speed*dx,-2.85,2.85);z=clamp(z+speed*dz,-1.3,1.55);
+   if(age>=0)age+=dt;
+   burst=Math.max(0,burst-dt);
+   $('rangePop').style.opacity=String(Math.min(1,burst*6));
+   $('rangePop').style.transform='translateY('+(-26*(1-burst/.38))+'px)';
+   hud();
+   if(s.phase==='finished'){results(false);tone(874,.28,.067,'sine',1268);}
+  }
+  lens.fov=ready?65:settings.fov;
+  lens.aspect=aspect;
+  const half=Math.tan(lens.fov*Math.PI/360)*COURT.depth;
+  width=Math.min(6.55,Math.max(2.45,half*aspect*.7));
+  height=2.43;
+  lens.position.set(x,ready?1.81:COURT.eye,z+COURT.z+COURT.depth);
+  lens.rotation.set(pitch,yaw,0,'YXZ');lens.updateProjectionMatrix();
+  if(!mouseLook&&!ready){
+   // Preserve click access to the outer lanes in a narrow or zoomed window.
+   lens.fov=Math.max(lens.fov,Math.atan((width+Math.abs(x)+.77)/((COURT.depth+z)*aspect))*360/Math.PI);
+   lens.updateProjectionMatrix();
+  }
+  court.draw(renderer,s,width,height,playing?dt:0);
+  if(ready||!equipment)return;
+  cam.fov=2*Math.atan(Math.tan(29*Math.PI/180)*100/settings.modelSize)*180/Math.PI;
+  cam.aspect=aspect;cam.updateProjectionMatrix();
+  rig.position.y=mouseLook?0:-.094;
+  placeGun(equipment,{time:clock,shotAge:age,shotIndex:s.shots,dim:settings.flare==='dim',draw:1-progress,
+   bob:held.size?.48:0,motion:settings.movement/100});
+  renderer.clearDepth();renderer.render(foreground,cam);
+ }
+ function snapshot(){
+  if(screen==='closed')return null;
+  const s=state(),lens=court.lens;
+  return {screen,phase:s.phase,mode,duration:s.duration,remaining:s.timeToGo,control:mouseLook?'look':'cursor',
+   score:s.score,shots:s.shots,hits:s.hits,streak:s.combo,elapsed:s.elapsed,best:records.best(mode,s.duration),
+   gear:screen==='setup'?$('rangeGear').value:equipment.key,
+   targets:s.targets.map(t=>{
+    const p=new T.Vector3(t.x*width,COURT.eye+t.y*height,COURT.z).project(lens);
+    return [Math.round((p.x+1)*innerWidth/2),Math.round((1-p.y)*innerHeight/2)];
+   })};
+ }
+ return {get active(){return screen!=='closed'},keyboard,render,snapshot};
+}

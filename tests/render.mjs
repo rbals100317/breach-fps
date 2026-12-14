@@ -2,6 +2,7 @@
 import {Match} from '../dist/core.js';
 import {summarizeMatch} from '../dist/record.js';
 import {captureReel} from './reel.mjs';
+import {reviewPractice} from './range-preview.mjs';
 import {reviewMotion} from './preview.mjs';
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -135,6 +136,7 @@ try{
    assert.ok(Math.max(...corner)<48,'map colour spilled outside '+label+': '+corner);
   }
  };
+ await reviewPractice(page,base,snap);
  if(!galleryOnly){
  await snap('lobby');
  await page.click('#openLab');

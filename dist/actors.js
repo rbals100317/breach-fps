@@ -2,7 +2,8 @@ import {rightGloves} from './gloves.js';
 import {pulseArt} from './flair.js';
 import {applyInertia} from './hands.js';
 import {createCloseMotion,createRibbon,motionRamp} from './motion.js';
-import {bladeArt} from './blades.js';
+import {bladeArt,BLADE_KEYS} from './blades.js';
+import {createSkinRack} from './skins.js';
 import {UTILITIES,GEAR_KEYS} from './utility.js';
 import {WEAPONS} from './core.js';
 // Artist-authored silhouette ratios for the seven fictional models. Pivoting
@@ -26,6 +27,7 @@ function artPivot(T,x,y,z,sx,sy,sz){
 
 // Original game-only silhouettes. Geometry is merged by pose group to minimise draw calls.
 export function modelFactory(T,audit){
+ const skins=createSkinRack(T,[...Object.keys(WEAPONS),...BLADE_KEYS]);
  const pi=Math.PI,sin=Math.sin,cos=Math.cos,v=(x,y,z)=>new T.Vector3(x,y,z);
  const steel=0x41474c,edge=0x53595b,carbon=0x26282b,black=0x17191c,canvas=0x595c4b,thread=0x817c68;
  const fabric=new T.MeshStandardMaterial({vertexColors:true,roughness:.87,metalness:0});
@@ -979,6 +981,7 @@ export function modelFactory(T,audit){
   const flash=group(g,0,.008,tip-.037);
   flash.position.applyMatrix4(bodyTransform);
   const pulse=pulseArt(T,g,flash,key);
+  skins.bind(key,display);
   return {g,flash,display,aim,poseHands,key,pulse};
  }
 
@@ -1535,7 +1538,10 @@ export function modelFactory(T,audit){
  // Cached stage art is shared by the gallery and the two animation previews.
  const cutlery=new Map();
  function blade(key){
-  if(!cutlery.has(key))cutlery.set(key,bladeArt(T,key,audit));
+  if(!cutlery.has(key)){
+   const art=bladeArt(T,key,audit);
+   skins.bind(key,art);cutlery.set(key,art);
+  }
   return cutlery.get(key);
  }
  // Cuffs follow the wrist. The far end is constrained in camera space:
@@ -1769,6 +1775,6 @@ export function modelFactory(T,audit){
 
  const models=new Map();
  function equip(key){if(!models.has(key))models.set(key,view(key));return models.get(key);}
- return {bot,equip,utilityArt,token,blade,bladeView};
+ return {bot,equip,utilityArt,token,blade,bladeView,skins};
 }
 

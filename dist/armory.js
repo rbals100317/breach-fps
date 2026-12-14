@@ -1,3 +1,4 @@
+import {PRINTS} from './skins.js';
 import {castStudio} from './crew.js';
 import {createCasings} from './casings.js';
 import {pulsePreview} from './flair.js';
@@ -190,6 +191,36 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   yaw=BLADES[selected]?-.255:UTILITIES[selected]?-.34:Math.PI/2-.32;
   tilt=BLADES[selected]?.29:UTILITIES[selected]?.28:.205;zoom=1;drag=null;rotateIdle=true;
  }
+ const rack=$('skinList'),skinButtons=new Map();
+ function syncSkin(){
+  const current=PRINTS.find(s=>s.id===kit.skins.get(selected));
+  const entry=WEAPONS[selected]||BLADES[selected];
+  ui.style.setProperty('--finish',current.id==='stock'?entry.color:current.tint);
+  $('skinName').textContent=current.label;
+  $('skinAll').textContent='전체에 적용';
+  for(const [id,b] of skinButtons)b.setAttribute('aria-pressed',String(id===current.id));
+ }
+ function selectSkin(id,all=false){
+  if(!kit.skins.choose(selected,id,all))return;
+  syncSkin();
+  if(all)$('skinAll').textContent='전체 적용 ✓';
+ }
+ function skinPanel(showPanel){
+  $('skinRack').hidden=!showPanel;
+  if(!showPanel)return;
+  if(!skinButtons.size)for(const {id,label} of PRINTS){
+   const b=document.createElement('button');
+   b.type='button';b.dataset.skin=id;b.title=label;b.setAttribute('aria-label',label+' 스킨');
+   if(id!=='stock'){
+    const swatch=document.createElement('canvas');swatch.width=128;swatch.height=72;
+    swatch.getContext('2d').drawImage(kit.skins.sheet(id),450,28,820,462,0,0,128,72);
+    b.append(swatch);
+   }
+   b.onclick=()=>selectSkin(id);rack.append(b);skinButtons.set(id,b);
+  }
+  syncSkin();
+ }
+ $('skinAll').onclick=()=>selectSkin(kit.skins.get(selected),true);
  function pick(key){
   stop();
   const item=UTILITIES[key],knife=BLADES[key],character=crew.keys.includes(key);
@@ -219,7 +250,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
    b.classList.toggle('equipped',[$('loadout').value,$('sidearm').value,blade].includes(b.dataset.gear));
   }
   if(character){
-   selected=key;model=crew.card(key,comparing);wrap.clear();wrap.add(model.clone);
+   selected=key;skinPanel(false);model=crew.card(key,comparing);wrap.clear();wrap.add(model.clone);
    if(!comparing)reset();
    return;
   }
@@ -232,7 +263,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
   }
   wrap.clear();selected=key;model=cards.get(key);wrap.add(model.clone);reset();
   const w=item||knife||WEAPONS[key],slot=item?'투척 장비':knife?'근접 무기':w.side?'보조무기':'주무기';
-  ui.style.setProperty('--finish',w.color);
+  ui.style.setProperty('--finish',w.color);skinPanel(!item);
   $('armClass').textContent=slot+'　/　'+(item?w.name:w.label);
   $('armTitle').textContent=item?w.code:w.name;
   $('armTag').textContent=item?info[key].tag:w.tag;
@@ -383,5 +414,5 @@ export function createArmory(T,renderer,kit,$,show,stageEffect){
  function portrait(){
   open();pick(crew.current);crew.magnify();
  }
- return {showcase,portrait,get active(){return active},get preview(){return preview?.action||null},get casingCount(){return brass.count},get blade(){return blade},keyboard,render};
+ return {showcase,portrait,get selected(){return selected},get active(){return active},get preview(){return preview?.action||null},get casingCount(){return brass.count},get blade(){return blade},keyboard,render};
 }

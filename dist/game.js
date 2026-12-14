@@ -9,6 +9,7 @@ import {createBursts} from './effects.js';
 import {BLADES} from './blades.js';
 import {UTILITIES,GEAR_KEYS,throughMist,smokeCloud} from './utility.js';
 import {createObserver} from './observer.js';
+import {createPractice} from './range.js';
 import {createArmory,iconFor} from './armory.js';
 import * as THREE from './vendor/three.module.js';
 import {Match,WEAPONS,PRIMARY,SIDEARMS,clamp,dist,moveActor} from './core.js';
@@ -235,6 +236,7 @@ function applyQuality(){
 }
 setDisplay();
 selectMap(currentLevel.id);
+const practice=createPractice(THREE,renderer,modelKit,$,show,settings,audioStart,tone);
 for(const id of fields)$(id).oninput=()=>{
  const el=$(id);
  settings[id]=el.type==='range'?Number(el.value):el.value;
@@ -366,6 +368,7 @@ document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockEl
 document.addEventListener('pointerlockerror',()=>{dragLook=true;});
 document.addEventListener('contextmenu',e=>{if(started)e.preventDefault();});
 document.addEventListener('keydown',e=>{
+ if(practice.active){practice.keyboard(e);return;}
  if(recap.active){
   if(e.code==='Escape')started?lobby():recap.close();
   return;
@@ -772,9 +775,10 @@ function updateHUD(){teamDisplay();station.hud(match);const p=match.player,w=WEA
 let layoutDirty=false,studioFrame=false;
 function animate(now){
  requestAnimationFrame(animate);
- if(document.hidden||!layoutDirty&&(!started||paused||settingsOpen||match?.phase==='ended')&&now-lastFrame<1000/30)return;
+ if(document.hidden||!layoutDirty&&!practice.active&&(!started||paused||settingsOpen||match?.phase==='ended')&&now-lastFrame<1000/30)return;
  if(layoutDirty)syncLayout();
- const dt=Math.min(Math.max(0,now-lastFrame)/1000,.1);lastFrame=now;if(!started||!paused)renderTime+=dt;renderer.info.reset();monitor(now);
+ const elapsed=Math.max(0,now-lastFrame)/1000,dt=Math.min(elapsed,.1);lastFrame=now;if(!started||!paused)renderTime+=dt;renderer.info.reset();monitor(now);
+ if(practice.active){studioFrame=true;practice.render(elapsed);return;}
  if(observer.active){observer.render(dt);return;}
  if(armory.active){studioFrame=true;armory.render(renderTime);return;}
  if(studioFrame){studioFrame=false;renderer.shadowMap.needsUpdate=renderer.shadowMap.enabled;}
@@ -806,11 +810,12 @@ if(['#motion','#effects','#hands','#fire','#casings','#gloves'].includes(locatio
 if(location.hash==='#crew')armory.portrait();
 if(location.hash==='#relay')document.querySelector('[data-mode="relay"]').click();
 if(location.hash==='#cpu')$('openLab').click();
-if(location.hash==='#armory'||location.hash==='#blades')$('openArmory').click();
+if(location.hash==='#range'||location.hash==='#practice')$('openRange').click();
+if(['#armory','#skins','#blades'].includes(location.hash))$('openArmory').click();
 if(location.hash==='#blades')$('armBlades').click();
 requestAnimationFrame(animate);
 // Read-only diagnostics for local QA; no gameplay controls are exposed.
-window.breachDiagnostics=()=>({ready:true,gear:match?.player.melee?match.player.blade:match?.player.slot,blade:armory.blade,lastSwing:match?.player.swungAt,
+window.breachDiagnostics=()=>({ready:true,practice:practice.snapshot(),skins:Object.fromEntries([...Object.keys(WEAPONS),'edge'].map(key=>[key,modelKit.skins.get(key)])),gear:match?.player.melee?match.player.blade:match?.player.slot,blade:armory.blade,lastSwing:match?.player.swungAt,
  motion:{handSide:settings.handSide,focus:inspection,reload:stepMotion.reload,draw:drawProgress,alternate:otherSwing,preview:armory.preview,casings:armory.active?armory.casingCount:casings.count},
  utility:match?{held:match.player.held,stock:{...match.player.pack},casting:match.player.cast?.kind,
   flying:match.utility.flying.length,clouds:match.utility.clouds.length,dazzle:match.player.dazzle}:null,armory:armory.active,observation:observer.snapshot(),map:currentLevel.id,resources:{...renderer.info.memory},mode:match?.mode||'lobby',phase:match?.phase,round:match?.round,bomb:match?.bomb?{state:match.bomb.state,timer:match.bomb.timer}:null,actors:match?.actors.map(a=>({id:a.id,alive:a.alive,x:a.x,z:a.z,kills:a.kills,health:a.health})),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles});
