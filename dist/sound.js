@@ -28,9 +28,11 @@ export function renderReport(key,variation=0){
  const rand=fxRandom((variation+1)*713437+colour*53);
  const crack=1-Math.exp(-fxTau*colour*1.64/rate);
  const pitchEnd=pitch*.49*(1+rand()*.041);
+ const long=key==='sniper'||key==='nival';
+ const slap=long?.032/speed+.027:.027;
  const direct=new Float32Array(count),dryEnd=Math.min(count,Math.ceil(decay*5*rate));
  const tap1=.013/speed+.002*rand(),tap2=.041/speed+.004*rand();
- let air=0,edgeBand=0,grain=0,chest=0,rumble=0,phase=0;
+ let throat=0,air=0,edgeBand=0,grain=0,chest=0,rumble=0,phase=0;
  for(let i=0;i<dryEnd;i++){
   const t=i/rate,n=rand();
   air+=crack*(n-air);edgeBand+=.73*(air-edgeBand);grain+=.18*(edgeBand-grain);chest+=.034*(n-chest);rumble+=.005*(n-rumble);
@@ -43,14 +45,17 @@ export function renderReport(key,variation=0){
   const core=punch*(punchIn*body+2.55*low)*thump;
   const snap=fast*(1.6*edge+.14*thump)+mid*(1.53*thump+1.02*edge);
   const detail=(air-grain)*((t>tap1?.66*Math.exp((tap1-t)*330):0)+(t>tap2?.31*Math.exp((tap2-t)*240):0));
-  direct[i]=attack*(core+snap+detail);
+  throat+=.073*(grain-throat);
+  const thud=t>slap?Math.exp((slap-t)/(decay*.47)):0;
+  const texture=(1.75*(throat-rumble)+.46*fast)*thud*(long?1.33:.8);
+  direct[i]=attack*(core+snap+detail+texture);
  }
  // Short, uneven early returns followed by a diffuse, progressively
  // darker tail. Stereo channels share a mono anchor for small speakers.
  const stereo=[new Float32Array(count),new Float32Array(count)];
  for(const [side,out] of stereo.entries()){
   const scatter=1/speed;
-  for(const [at,gain,brightness] of [[.019,.34,.47],[.047,.27,.33],[.085,.20,.23],[.149,.14,.14],[.227,.092,.09]]){
+  for(const [at,gain,brightness] of [[.019,.34,.47],[.047,.27,.33],[.085,.20,.23],[.149,.18,.24],[.227,.132,.18]]){
    const offset=Math.round(at*scatter*(1+rand()*.13)*rate);
    let filtered=0;
    for(let i=offset;i<Math.min(count,dryEnd+offset);i++){
@@ -63,7 +68,7 @@ export function renderReport(key,variation=0){
   for(let i=0;i<count;i++){
    const n=rand(),u=i/count;
    light+=.32*(n-light);dark+=.063*(n-dark);deep+=.012*(n-deep);dc+=.004*(n-dc);
-   const fall=Math.exp(-u*5.45)*wet*clamp((i-offset)/650,0,1);
+   const fall=Math.exp(-u*4.95)*wet*clamp((i-offset)/650,0,1);
    const diffuse=fall*(1.69*(deep-dc)+.57*(dark-deep)+.22*(light-dark)*Math.exp(-u*5));
    const sample=direct[i]+out[i]+diffuse;
    // Rounded peaks at the source, with a short final fade for clean stops.
@@ -73,25 +78,30 @@ export function renderReport(key,variation=0){
  return stereo;
 }
 
-// Inharmonic decaying modes over a tiny noisy impact. Staggering the
-// second strike produces the rattle of a thin metallic object tipping over.
+// Inharmonic modes and contact noise. Short, uneven strikes inside each
+// impact suggest a thin metal object tipping and rattling against a surface.
 export function renderClink(variation=0){
  const rate=FX_RATE,out=new Float32Array(Math.ceil(.226*rate));
  const rand=fxRandom(8547381+variation*1267123);
- const pitch=(1+.068*rand())*fxTau/rate,second=Math.round(rate*(.012+.005*rand()));
- const modes=[[1640,.18,.027],[2684,.33,.049],[4263,.23,.036],[5380,.14,.020],[7537,.10,.016],[9368,.05,.012]];
+ const pitch=(1+.068*rand())*fxTau/rate,second=Math.round(rate*(.017+.008*rand()));
+ const modes=[[807,.14,.008],[1190,.17,.013],[1720,.18,.023],[2712,.22,.037],
+  [3045,.17,.028],[3920,.20,.032],[4644,.16,.024],[5793,.115,.021],[7580,.10,.013],[9368,.06,.011]];
+ const chatter=second+Math.round(rate*(.034+.016*rand()));
  for(const [frequency,amp,decay] of modes){
-  const step=pitch*frequency*(1+rand()*.033),loss=Math.exp(-1/(decay*rate));
-  for(let j=0;j<2;j++){
-   let level=amp*(j?.41:1);
-   for(let i=j*second;i<out.length;i++,level*=loss)out[i]+=level*Math.sin(step*(i-j*second));
+  const step=pitch*frequency*(1+rand()*.046),loss=Math.exp(-1/(decay*rate));
+  for(const [start,k] of [[0,1],[second,.65],[chatter,.33]]){
+   let level=amp*k*(1+.26*rand());
+   for(let i=start;i<out.length&&level>.00015;i++,level*=loss)out[i]+=level*Math.sin(step*(i-start));
   }
  }
- let low=0;
+ let low=0,body=0;
  for(let i=0;i<out.length;i++){
-  const n=rand();low+=.4*(n-low);
-  const knock=Math.exp(-i/(rate*.0021))+(i>=second?.49*Math.exp((second-i)/(rate*.002)):0);
-  out[i]=(.53*out[i]+.4*knock*(n-low))*Math.min(1,i/4,(out.length-i-1)/200);
+  const n=rand();low+=.57*(n-low);body+=.25*(low-body);
+  const dt=i/rate;
+  const knock=Math.exp(-dt/.004)+(i>=second?.65*Math.exp((second-i)/(rate*.003)):0)+
+   (i>=chatter?.39*Math.exp((chatter-i)/(rate*.002)):0);
+  const grit=knock*(.63*(n-low)+.54*low+.35*body);
+  out[i]=Math.tanh(.53*out[i]+grit)*Math.min(1,i/4,(out.length-i-1)/200);
  }
  return out;
 }

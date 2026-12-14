@@ -226,12 +226,14 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
  $('armPause').onclick=()=>pause(!preview?.paused);
  $('armSeek').oninput=e=>{
   if(!preview)return;
-  pause(true);
-  const seekTo=preview.duration*Number(e.target.value)/1000;
-  if(seekTo<preview.elapsed)brass.hear(preview.elapsed,seekTo,hand());
-  preview.elapsed=seekTo;
-  closeRig?.reset();
+  seek(preview.duration*Number(e.target.value)/1000);
  };
+ function seek(to){
+  pause(true);
+  if(to<preview.elapsed)brass.hear(preview.elapsed,to,hand());
+  preview.elapsed=to;
+  closeRig?.reset();
+ }
  function reset(){
   stop();enlarge(false);
   if(keys===crew.keys){
@@ -479,8 +481,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   if(preview&&!e.repeat&&e.code==='KeyZ')$('armExpand').click();
   if(preview&&(e.code==='Period'||e.code==='Comma')){
    e.preventDefault();
-   pause(true);preview.elapsed=clamp(preview.elapsed+(e.code==='Comma'?-1:1)/60,0,preview.duration);
-   closeRig?.reset();return;
+   seek(clamp(preview.elapsed+(e.code==='Comma'?-1:1)/60,0,preview.duration));return;
   }
   if(e.target===$('armSpeed')&&e.code.startsWith('Arrow'))return;
   if(!e.repeat&&e.code==='KeyW'&&!UTILITIES[selected])play('walk');
