@@ -191,7 +191,7 @@ export class Match{
   a.lastShotSlot=a.slot;ammo.mag--;a.invulnerable=0;a.lastSeen=this.time;
   this.emit('shot',{actor:a.id,weapon:a.slot});return true;
  }
- damage(target,amount,attacker,head=false,source=attacker.slot){
+ damage(target,amount,attacker,head=false,source=attacker.slot,origin=attacker){
   if(!target.alive||this.time<target.invulnerable||this.phase!=='live')return false;
   if(target!==attacker&&target.team===attacker.team)return false;
   const absorbed=Math.min(target.armor,amount*.38),loss=Math.min(target.health,Math.max(0,Math.round(amount-absorbed)));
@@ -200,7 +200,8 @@ export class Match{
    attacker.damageDone+=loss;
    if(loss>0)target.contributors.set(attacker.id,this.time);
   }
-  this.emit('hit',{actor:target.id,attacker:attacker.id,head,loss});
+  this.emit('hit',{actor:target.id,attacker:attacker.id,head,loss,
+   dx:origin.x-target.x,dz:origin.z-target.z,hp:target.health});
   if(target.health>0)return true;
   target.alive=false;target.held=target.cast=null;target.dazzle=0;target.deaths++;
   target.respawnAt=this.time+3;target.streak=0;

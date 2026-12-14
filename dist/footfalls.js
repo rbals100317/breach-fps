@@ -109,7 +109,7 @@ export function createFootprints(T,scene){
   for(let index=0;index<feet;index++){
    const side=feet===2?(index?1:-1):Math.sin(phase)<0?-1:1;
    const shift=land&&!snow?0:side*.131;
-   temp.position.set(x+Math.cos(yaw)*shift,.009,z-Math.sin(yaw)*shift);
+   temp.position.set(x+Math.cos(yaw)*shift,(actor.y||0)+.009,z-Math.sin(yaw)*shift);
    temp.rotation.set(-Math.PI/2,yaw-(snow?.103*side:0),0,'YXZ');
    temp.scale.set(w,stride?w*1.93:w,1);temp.updateMatrix();
    pool.setMatrixAt(next,temp.matrix);
@@ -119,5 +119,14 @@ export function createFootprints(T,scene){
   until=Math.max(until,clock.value+floor.life);pool.visible=true;
   pool.instanceMatrix.needsUpdate=true;meta.needsUpdate=true;
  }
- return {clear,update,stamp};
+ function refit(level){
+  if(!pool.visible)return;
+  const m=pool.instanceMatrix.array;
+  for(let i=0;i<pool.count;i++){
+   const j=i*16+12;
+   if(Math.abs(m[j+1]-.009-groundY(level,m[j],m[j+2]))>.032)meta.setW(i,0);
+  }
+  meta.needsUpdate=true;
+ }
+ return {clear,update,stamp,refit};
 }

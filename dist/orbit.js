@@ -179,6 +179,12 @@ export function buildOrbit({T,root,level,geo,styles,put,block,beam,badge,glow,fa
   faces(b,({part,at,text,j,span})=>{
    const front=gallery?!!(j%2)===gallery.alongX:span>=Math.min(7.5,Math.max(w,d));
    const bays=Math.max(2,Math.round(span/2.7));
+   // Independently breakable bays inside the structural mullions.
+   for(let i=0;i<bays;i++){
+    const width=(span-.14)/bays,u=(i+.5-bays/2)*width;
+    if(Math.abs(u)<1.46&&span>4.5)continue;
+    part(u,h-1.22,.017,width-.13,1.14,.024,glass,'glass');
+   }
    for(let i=0;i<=bays;i++)part((i/bays-.5)*(span-.14),h-1.22,.044,.125,1.4,.117,iron,'fine');
    part(0,h-.592,.093,span-.28,.06,.073,lamp,'unlit');
    part(0,h-1.86,.063,span,.131,.092,iron,'fine');
@@ -230,7 +236,12 @@ export function buildOrbit({T,root,level,geo,styles,put,block,beam,badge,glow,fa
      const colored=(i===0&&j%2===1)||(i===count-1&&j%2===0);
      part(u,.566+H/2,.045,len-.035,H,.105,colored?trim:slab);
      if(colored&&len>1.6&&outside)text(u,1.96,.103,1.47,1.22,site?(W?'A':'B'):W?'03':'02','#10243500','#ebf5fe','flat');
-     else if(i===1&&len>1.55){
+     else if(!pier&&len>1.53&&!colored&&!(j%2&&u<0&&span>5.5)){
+      part(u,1.83,.117,len-.34,1.19,.066,iron);
+      part(u,1.83,.157,len-.48,1.04,.026,glass,'glass');
+      part(u,2.409,.16,len-.4,.026,.05,light,'unlit');
+      part(u,1.21,.135,len-.28,.065,.14,iron);
+     }else if(i===1&&len>1.55){
       for(let k=0;k<4;k++)part(u,.83+k*.082,.106,len*.63,.041,.028,iron,'fine');
      }
     }

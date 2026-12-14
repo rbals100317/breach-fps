@@ -1,3 +1,4 @@
+import {cameraKick} from './feedback.js';
 import {createCasings,projectBrass} from './casings.js';
 import {stageMeter} from './awakening.js';
 import {practiceRound,practiceRecords,EXERCISES} from './practice.js';
@@ -37,10 +38,10 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
  let mouseLook=false,wasLocked=false,previewClock=0,progress=0,lastCue=-1;
  const state=()=>round.state;
  const stride=createStride(),surface=courtSurface(),wrists=handDynamics(),gait=stride.frame;
- const runner={};
+ const runner={},kick=cameraKick();
  let stepTime=0,hand=null,run=0,walk=0;
  function centerView(){
-  stride.reset();wrists.reset();run=walk=stepTime=0;hand=null;
+  kick.reset();stride.reset();wrists.reset();run=walk=stepTime=0;hand=null;
   Object.assign(runner,{x:0,y:0,z:0,yaw:0,vy:0,airborne:false,move:0,crouch:0});
   yaw=pitch=x=z=0;
  }
@@ -67,6 +68,7 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
  buttons.forEach(b=>b.onclick=()=>{mode=b.dataset.drill;chooseMode();});
  for(const id of fields)$(id).onchange=chooseMode;
  function change(key){
+  kick.reset();
   equipment?.g.removeFromParent();
   equipment=kit.equip(key);equipment.g.visible=true;
   equipment.pulse(-1);rig.add(equipment.g);age=-1;progress=0;
@@ -169,7 +171,11 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
   const k=(COURT.z-lens.position.z)/beam.z;
   const result=round.tap(lens.position.x+beam.x*k,lens.position.y+beam.y*k-COURT.eye,width,height);
   age=0;burst=.38;
-  fx.shot(equipment.key);eject();
+  fx.shot(equipment.key,0,null,'hall');eject();
+  const bump=kick.fire(equipment.key,false,gait.crouch);
+  if(mouseLook){
+   yaw=clamp(yaw+bump.yaw,-.99,.99);pitch=clamp(pitch+bump.pitch,-.54,.54);
+  }
   if(result){
    court.feedback(result,state().combo);
    tone(650+Math.min(12,state().combo)*39,.11,.087,'sine',790+state().combo%10*38);
@@ -201,7 +207,7 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
   const sensitivity=settings.sensitivity*.002;
   yaw=clamp(yaw-e.movementX*sensitivity,-.99,.99);
   pitch=clamp(pitch-e.movementY*sensitivity,-.54,.54);
-  court.lens.rotation.set(pitch,yaw,0,'YXZ');court.lens.updateMatrixWorld();
+  court.lens.rotation.set(pitch+kick.state.pitch,yaw+kick.state.yaw,0,'YXZ');court.lens.updateMatrixWorld();
  });
  field.onpointerdown=e=>{
   if(e.button!==0||!e.isPrimary)return;
@@ -247,7 +253,12 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
    stepTime+=dt;
    while(stepTime>=1/60-1e-8){
     const turn=mouseLook?yaw:0;
+    kick.tick(1/60);
+    const prevFoot=gait.foot;
     stride.tick(runner,held,turn,1/60,surface);
+    if(gait.justSlid)fx.step('hall',gait.phase,1,'slide');
+    else if(gait.justLanded||prevFoot!==gait.foot&&gait.speed>1.2)
+     fx.step('hall',gait.phase,Math.min(1,gait.speed/5),gait.justLanded?'land':'walk',gait.crouch);
     const weight=settings.movement/100;
     hand=wrists.advance(1/60,{front:-(gait.vx*Math.sin(turn)+gait.vz*Math.cos(turn))/6.6,
      side:(gait.vx*Math.cos(turn)-gait.vz*Math.sin(turn))/5.3,air:runner.airborne,
@@ -274,7 +285,7 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
   const view=strideCamera(body,settings.movement/100);
   const eye=COURT.eye+body.y-.6*body.crouch+view.height;
   lens.position.set(body.x,ready?1.81:cursor?COURT.eye-.88:eye,body.z+COURT.z+COURT.depth);
-  lens.rotation.set(cursor?0:pitch,cursor?0:yaw,mouseLook?view.roll:0,'YXZ');
+  lens.rotation.set(cursor?0:pitch+kick.state.pitch,cursor?0:yaw+kick.state.yaw,mouseLook?view.roll:0,'YXZ');
   if(cursor){
    // Frame the clickable field above the hands and below the score clock.
    const clearance=Math.max((width+Math.abs(x)+.77)/aspect,(height+.88+.6)/.68);
@@ -283,7 +294,11 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
   lens.updateProjectionMatrix();
   if(playing){
    spent.scale.setScalar((lens.position.y-COURT.floor)/1.65);
-   casings.advance(dt,flat);
+   casings.advance(dt,flat,(at,size,hit,speed)=>{
+     const dx=at.x-lens.position.x/spent.scale.x,dz=at.z-lens.position.z/spent.scale.x;
+     const d=Math.hypot(dx,dz);
+     fx.brass('hall',size,hit,speed,(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(.6,d),d);
+    });
   }
   court.draw(renderer,s,width,height,playing?dt:0,cursor);
   if(ready||!equipment)return;
@@ -292,7 +307,7 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
   rig.position.y=mouseLook?0:-.094;
   const stage=meter.sync(equipment.key,s.combo,s.elapsed);
   kit.skins.frame(equipment.key,clock,burst/.38,false,stage);
-  placeGun(equipment,{time:clock,shotAge:age,shotIndex:s.shots,dim:settings.flare==='dim',draw:1-progress,
+  placeGun(equipment,{time:clock,recoil:kick.state.hand,swayX:.012*kick.state.tilt,shotAge:age,shotIndex:s.shots,dim:settings.flare==='dim',draw:1-progress,
    hand,step:body.phase,jump:hand?.height||0,slide:body.slide*settings.movement/100,
    bob:walk*settings.movement/100,run:run*settings.movement/100,motion:settings.movement/100});
   renderer.clearDepth();renderer.render(foreground,cam);

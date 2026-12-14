@@ -52,7 +52,7 @@ function travel(p,level,dt){
    const v='v'+axis,step=p[v]*dt/n;
    if(Math.abs(step)<1e-10)continue;
    let dest=p[axis]+step;
-   if(axis==='y')dest=Math.max(pebble,dest);
+   if(axis==='y')dest=Math.max(pebble+(level.relief?.(p.x,p.z)||0),dest);
    else dest=Math.max(-BOUNDS[axis]+pebble,Math.min(BOUNDS[axis]-pebble,dest));
    const x=axis==='x'?dest:p.x,y=axis==='y'?dest:p.y,z=axis==='z'?dest:p.z;
    for(const o of level.occluders){
@@ -131,7 +131,7 @@ export class UtilitySystem{
     a.dazzle=Math.max(a.dazzle,2.45*strength);
    }else{
     const points=Math.round(174*ease(1-d/range));
-    if(points>0)m.damage(a,points,owner,false,'frag');
+    if(points>0)m.damage(a,points,owner,false,'frag',p);
    }
   }
  }

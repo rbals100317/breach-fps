@@ -144,6 +144,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
  function stop(){
   silence();
   if(!preview)return;
+  if(preview.action==='effect')fx.resetStageFloor?.();
   brass.clear();
   if(preview.model){preview.model.pulse(-1);take.remove(preview.model.g);}
   closeRig?.reset();preview=null;pivot.visible=true;
@@ -174,8 +175,8 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   if(model){model.g.visible=true;model.flash.visible=false;take.add(model.g);}
   else if(knife){closeRig??=kit.bladeView(take);mock.player.blade=selected;}
   if(action==='swing')lastSwing=!lastSwing;
-  const duration=item?{frag:2.18,flash:1.38,smoke:11}[selected]:poseDuration(selected,action);
-  const hasSound=action==='fire';
+  const duration=item?{frag:2.55,flash:1.38,smoke:11}[selected]:poseDuration(selected,action);
+  const hasSound=action==='effect'&&selected==='frag'||action==='fire'||action==='walk'||action==='reload'&&selected==='crown';
   preview={action,elapsed:0,last:null,model,duration,hasSound,audible:hasSound&&user};
   if(preview.audible)fx.start(selected);
   if(model)brass.prepare(model,action,duration,time=>placeGun(model,action==='fire'?
@@ -195,7 +196,22 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   const before=p.elapsed;
   if(!p.paused)p.elapsed+=dt*Number($('armSpeed').value);
   if(p.audible&&p.elapsed>before){
-   for(const cue of previewShots)if(before<cue&&cue<=p.elapsed)fx.shot(selected);
+   const crossed=t=>before<t&&t<=p.elapsed;
+   const pan=take.scale.x*.57;
+   if(p.action==='effect'&&crossed(.32))fx.blast();
+   if(p.action==='fire'){
+    for(const cue of previewShots){
+     if(crossed(cue))fx.shot(selected);
+     if(selected!=='crown'&&crossed(cue+.69))fx.brass('deck',WEAPONS[selected].side||selected==='swift'?.041:.049,1,5,pan);
+     if(selected!=='crown'&&crossed(cue+.972))fx.brass('deck',.049,2,2,pan);
+    }
+   }else if(p.action==='walk'){
+    for(const [i,cue] of [.18,.6,.92,1.25,2.16,2.59,3,3.41,3.79,3.96].entries()){
+     if(crossed(cue))fx.step('deck',i%2?-1.57:1.57,i<2?.62:1,i===4?'land':i===9?'slide':'walk');
+    }
+   }else if(p.action==='reload'){
+    for(const cue of [1.3,1.37,1.44,1.58])if(crossed(cue))fx.brass('deck',.049,1,4,pan);
+   }
   }
   if(p.action==='effect'&&p.elapsed>=p.duration&&!p.paused){
    p.elapsed=p.duration;pause(true);
@@ -564,7 +580,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
    preview.elapsed=.212;$('armSpeed').value='0.5';enlarge(true);return;
   }
   const effects=mode==='effects',hands=mode==='hands';
-  open();pick(effects?'frag':blade);play(effects?'effect':hands?'walk':'inspect');
+  open();pick(effects?'frag':blade);play(effects?'effect':hands?'walk':'inspect',false);
   if(hands){preview.elapsed=.78;$('armSpeed').value='0.5';enlarge(true);}
   if(effects){preview.elapsed=.584;pause(true);}
  }

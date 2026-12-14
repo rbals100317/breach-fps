@@ -120,7 +120,7 @@ function trackArt(T,scene,kit){
  return {root,mark,update,pulse,aim,drawHands};
 }
 
-export function createTrack({T,scene,camera,renderer,kit,settings,$,show,adaptive,tone,audioStart,stepAudio,skidAudio,prints}){
+export function createTrack({T,scene,camera,renderer,kit,settings,$,show,adaptive,tone,audioStart,clearAudio,stepAudio,skidAudio,prints}){
  let art,trial,level,world,active=false,paused=false,ghost=true,store;
  let yaw=0,pitch=0,flash=0,carry=0,clock=0,locked=false,loose=false,first=true;
  let hudTime=0,splitAge=0;
@@ -177,7 +177,7 @@ export function createTrack({T,scene,camera,renderer,kit,settings,$,show,adaptiv
  }
  function leave(){
   if(!active)return;
-  prints.clear();active=false;paused=false;unlock();trial=null;level=null;world=null;art.root.visible=false;
+  clearAudio();prints.clear();active=false;paused=false;unlock();trial=null;level=null;world=null;art.root.visible=false;
   show('runHUD',false);show('menu');adaptive.reset();
   $('mapRun').focus({preventScroll:true});
  }
@@ -199,7 +199,7 @@ export function createTrack({T,scene,camera,renderer,kit,settings,$,show,adaptiv
  }
  function dialog(end){
   const s=trial.state;
-  paused=true;unlock();
+  clearAudio();paused=true;unlock();
   $('runDialog').hidden=false;$('runResume').hidden=end;
   $('runStatus').textContent=(end?'FINISH   /   ':'PAUSED   /   ')+level.title;
   $('runTitle').textContent=end?(s.improved?'최고 기록 갱신':'코스 완주'):'잠시 정지';

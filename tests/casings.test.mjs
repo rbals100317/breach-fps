@@ -70,24 +70,28 @@ test('Casing anchors keep the same projected position across zoom, FOV and hand 
  }
 });
 
-test('Brass still spins, rebounds, settles and expires without any sound events',()=>{
+test('Brass spins, reports only physical contacts, settles and expires',()=>{
  const scene=new T.Scene(),pings=[];
- const fx=createCasings(T,scene,4,(size,hit,speed,sign)=>pings.push({hit,speed,sign})),mesh=scene.children[0];
+ const fx=createCasings(T,scene,4),mesh=scene.children[0];
+ const contact=(point,size,hit,speed,own,floor)=>pings.push({hit,speed,own,y:point.y,floor});
  fx.emit('ar',new T.Vector3(0,1.3,0),null,1,true);
  fx.advance(.01,plain);
  const first=matrix(mesh);let prev=position(mesh),down=false,bounce=false;
  fx.advance(.02,plain);assert.notEqual(matrix(mesh).elements[0],first.elements[0]);
  for(let i=0;i<152;i++){
-  fx.advance(1/90,plain);
+  fx.advance(1/90,plain,contact);
   const p=position(mesh);
   assert.ok(p.y>0&&p.x>0);
   if(down&&p.y>prev.y+.0001)bounce=true;
   if(p.y<prev.y)down=true;
   prev=p;
  }
- assert.ok(bounce&&prev.y<.013);assert.equal(pings.length,0);
- fx.advance(.32,plain);assert.deepEqual(prev,position(mesh));
- fx.advance(5,plain);assert.equal(fx.count,0);assert.equal(mesh.visible,false);assert.equal(pings.length,0);
+ assert.ok(bounce&&prev.y<.013);
+ assert.deepEqual(pings.map(s=>s.hit),[1,2,3]);
+ assert.ok(pings.every(s=>s.own&&s.floor===0&&s.y<.013));
+ assert.ok(pings[0].speed>pings[1].speed&&pings[1].speed>pings[2].speed);
+ fx.advance(.32,plain,contact);assert.deepEqual(prev,position(mesh));
+ fx.advance(5,plain,contact);assert.equal(fx.count,0);assert.equal(mesh.visible,false);assert.equal(pings.length,3);
 });
 
 test('Mirrored bursts and sustained fire keep one bounded instance buffer',()=>{

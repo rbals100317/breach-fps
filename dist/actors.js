@@ -1,3 +1,4 @@
+import {detailPass} from './finish.js';
 import {createTextiles} from './textiles.js';
 import {rightGloves} from './gloves.js';
 import {supportGlove} from './palm.js';
@@ -46,7 +47,9 @@ export function modelFactory(T,audit){
    vec2 local=vec2(texPos.x-texPos.z*.73,texPos.y+texPos.z*.52);
    float n=fract(sin(dot(floor(local*1520.),vec2(3.113,48.781)))*1373.);
    float worn=sin(local.x*320.)*cos(local.y*245.+sin(local.x*12.));
-   diffuseColor.rgb*=.90+n*.20+.048*worn;
+   float pixelWidth=length(fwidth(local));
+    float resolved=1.-smoothstep(.00037,.0024,pixelWidth);
+    diffuseColor.rgb*=1.+(n-.5)*.2*resolved+.048*worn;
    diffuseColor.rgb*=.92+.12*smoothstep(-.08,.06,texPos.y);
    `+(mat===fabric?'diffuseColor.rgb*=.96+.11*sin(1650.*local.x)*sin(1920.*local.y);float dye=sin(local.x*201.+sin(local.y*111.))+sin(local.y*167.+2.*cos(local.x*103.))+sin(local.x*317.+local.y*278.);diffuseColor.rgb*=1.-.2*smoothstep(.25,.51,dye)+.095*smoothstep(1.4,1.55,-dye);':
     'diffuseColor.rgb+=.012*step(.985,n)*step(.5,fract(texPos.z*300.));'));
@@ -104,15 +107,27 @@ export function modelFactory(T,audit){
      float grain=fract(sin(dot(floor(local*vec2(176.,2150.)),vec2(7.753,17.15)))*2527.);
      float wear=smoothstep(.95,1.,grain)*step(.75,fract(local.x*79.+grain*.05));
      float sheen=smoothstep(.005,.088,lum);
-     outgoingLight*=.956+.082*grain;
-     outgoingLight+=vec3(.85,.926,1.)*(.006+.053*softbox+.018*strip+.068*rim+.046*wear)*(.36+.81*sheen);
+     // Broad highlights move across the coating while the grain is
+     // filtered away before it turns into white flicker at a distance.
+     float satin=1.-.86*darkRubber-.54*walnut;
+     float fineLines=.5+.5*sin(4610.*texPos.z+63.*texPos.y+1.6*grain);
+     float brushed=mix(.5,fineLines,resolved);
+     float ribbon=1.-smoothstep(.01,.20,abs(reflected.y-.34*reflected.x-.17));
+     float top=smoothstep(.13,.88,reflected.y);
+     float grazing=pow(1.-clamp(dot(normal,eyeRay),0.,1.),4.);
+     float scar=wear*resolved*(.65+.35*broad);
+     outgoingLight*=.98+.07*(brushed-.5);
+     outgoingLight+=vec3(.177,.209,.241)*satin*(.21*top+.36*ribbon+.27*grazing)*(.53+.57*sheen);
+     outgoingLight+=vec3(.125,.094,.057)*max(0.,reflected.x)*satin*brushed*.46;
+     outgoingLight*=.88+.13*sheen;
+     outgoingLight+=vec3(.85,.926,1.)*(.006+.053*softbox+.018*strip+.068*rim+.068*scar)*(.36+.81*sheen);
      vec3 localNormal=normalize(vNorm);
      vec3 invBox=vec3(1./.34,1./.68,1./1.76);
      vec3 stp=texPos+vec3(.17,.34,1.34);
      float nearAO=textureLod(contactMap,(stp+localNormal*.013)*invBox,1.26).r;
      float farAO=textureLod(contactMap,(stp+localNormal*.033)*invBox,2.76).r;
-     outgoingLight*=clamp(1.075-.56*nearAO-.61*farAO,.39,1.);
-     outgoingLight+=vec3(.136,.168,.216)*chips*sheen;
+     outgoingLight*=clamp(1.085-.69*nearAO-.72*farAO,.32,1.);
+     outgoingLight+=vec3(.136,.168,.216)*chips*(.41+.79*sheen);
      outgoingLight+=vec3(.72,.86,1.)*(.095*bevelBand+.062*highlight)*(.31+.76*sheen);
      outgoingLight+=vec3(.062,.045,.028)*smoothstep(.79,.98,-reflected.x)*(.25+sheen);
      outgoingLight+=vec3(.09,.129,.18)*enamel*pow(max(0.,dot(reflected,normalize(vec3(-.18,.67,.7)))),14.);
@@ -922,6 +937,7 @@ export function modelFactory(T,audit){
    });
   }
 
+  detailPass(art,key);
   const lip=key==='crown'?.015:p?.014:key==='swift'?.004:key==='forge'?.012:key==='nival'?.006:.008;
   const r=side?.019:key==='swift'?.038:key==='forge'||key==='nival'?.033:.022;
   pipe(lip,tip-.001,.008,r,edge);pipe(lip,tip-.005,.002,r*.73,0x0d0e11);
@@ -973,11 +989,13 @@ export function modelFactory(T,audit){
   const ink=stamp.getContext('2d');
   ink.fillStyle=p?'#20282c':'#eee8df';ink.font='bold 62px monospace';
   ink.fillText(w.name,14,62);
-  ink.font='bold 31px monospace';ink.fillText('BRCH   0'+(Object.keys(WEAPONS).indexOf(key)+1)+'    S-03',14,106);ink.fillStyle=w.color;
-  for(let j=0;j<20;j++)ink.fillRect(352+j*7,17,2+j%3,79);
+  ink.font='bold 31px monospace';ink.fillText('BRCH / 0'+(Object.keys(WEAPONS).indexOf(key)+1)+'  E-62',14,106);ink.fillStyle=w.color;
+  for(let j=0;j<21;j++)ink.fillRect(373+j*6,18,1+(j*7%4),67);
+  for(let j=0;j<3;j++)ink.fillRect(371+j*43,94,36,9);
+  ink.fillRect(0,8,6,103);
   ink.globalCompositeOperation='destination-out';
-  for(let j=0;j<757;j++)ink.fillRect(j*37%512,j*71%128,j%4+1,2);
-  const map=new T.CanvasTexture(stamp);map.colorSpace=T.SRGBColorSpace;
+  for(let j=0;j<344;j++)ink.fillRect(j*37%512,j*71%128,j%4+1,2);
+  const map=new T.CanvasTexture(stamp);map.anisotropy=4;map.colorSpace=T.SRGBColorSpace;
   const decal=new T.Mesh(new T.PlaneGeometry(side?.085:.111,side?.021:.027),new T.MeshBasicMaterial({map,transparent:true,opacity:.92,depthWrite:false}));
   decal.rotation.y=-pi/2;
   const stamps={pistol:[-.035,.012,-.27],crown:[-.037,.015,-.377],ar:[-.05,.043,-.161],sniper:[-.05,.043,-.161],swift:[-.055,.011,-.236],forge:[-.065,.011,-.159],nival:[-.054,.006,-.187]};

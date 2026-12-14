@@ -78,7 +78,7 @@ function fakeContext(){
  return {context,starts,stops,fades};
 }
 
-test('Cold output starts with silence and a full-level first report, with no separate contact samples',()=>{
+test('Cold output starts with silence and a full-level first report, before the first physical contact',()=>{
  const {context,starts}=fakeContext(),rack=soundRack(context,context.createGain());
  rack.prime();rack.prime();rack.shot('ar');
  assert.equal(starts.length,2);
@@ -86,7 +86,7 @@ test('Cold output starts with silence and a full-level first report, with no sep
  assert.ok(starts[1].time>context.currentTime);
  assert.equal(starts[1].buf.channels,2);
  assert.deepEqual(starts[1].buf.data,renderReport('ar',0));
- assert.equal(rack.clink,undefined);
+ assert.equal(typeof rack.foley.brass,'function');
 });
 
 test('A new player shot fades the previous local tail only. CPU shots do not change its take or level',()=>{

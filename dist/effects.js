@@ -1,11 +1,11 @@
 // Pooled, clock-driven visual effects for the three arena items. No per-pixel
 // ray queries, material creation at burst time, or changes to match state.
 export function burstField(T){
- const n=128,data=new Uint8Array(n*n*4);
+ const n=256,data=new Uint8Array(n*n*4);
  let seed=12345678;
  for(let channel=0;channel<2;channel++){
   const values=new Float32Array(n*n);
-  for(let size=4;size<=64;size*=2){
+  for(let size=4;size<=128;size*=2){
    const grid=Float32Array.from({length:size*size},()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)-.5);
    for(let i=0;i<n*n;i++){
     const x=(i%n)*size/n,y=(i/n|0)*size/n,a=x|0,b=y|0,c=(a+1)%size,d=(b+1)%size;
@@ -55,14 +55,18 @@ const burstFrag=`
  varying vec4 style;
  varying float alpha,life;
  void main(){
-  float id=style.x,r=length(p),a=alpha;
+  // Perspective interpolation can turn a constant 7 into 6.999999.
+  // Quantize the layer before selecting a blend to avoid scan lines.
+  float id=floor(style.x+.5),r=length(p),a=alpha;
   if(r>=1. || a<.001)discard;
   vec3 c=vec3(0.);
   if(id<1.5 || id==4. || id==7.){
    vec2 uv=p*.36+style.z+vec2(.095,-.23)*life;
    vec2 low=texture2D(field,uv).rg-.5;
    vec2 hi=texture2D(field,uv*2.8+.31*low+vec2(.54,-.38*life)).gr-.5;
-   float billow=.57*low.x+.37*low.y+.27*hi.x+.16*hi.y;
+   vec2 roll=texture2D(field,uv*6.63+hi*.26-low*.31+vec2(.07,-.94)*life).rg-.5;
+   float billow=.57*low.x+.37*low.y+.27*hi.x+.16*hi.y+.123*roll.x+.08*roll.g;
+   float shading=smoothstep(-.26,.36,billow+hi.x*.27+.36*p.y-.21*p.x);
    float f=1.-r+.66*billow;
    a*=smoothstep(.01,.26,1.-r);
    if(id==7.){
@@ -70,14 +74,21 @@ const burstFrag=`
     a*=smoothstep(.013,.63,f+.31*hi.y)*.796;
    }else if(id==0.){
     // Hot core breaks into dark, rising lobes, each on its own clock.
-    float fire=clamp(.558*f+.872*billow+.44+.357*style.w-life*1.816,0.,1.);
+    float curl=.26*roll.g+.23*hi.x-.1*low.y;
+    float fire=clamp(.522*f+.93*billow+.403+.369*style.w-life*1.99+curl,0.,1.);
+    float lineHeat=1.-smoothstep(.016,.13,abs(fire-.49));
+    float vein=smoothstep(.07,.29,hi.x+.39*roll.x)*lineHeat;
     float rind=clamp(.59*low.g+.266*hi.r+.621*billow+.27*p.y,0.,1.);
     c=mix(vec3(.017,.016,.019),vec3(.129,.102,.085),rind+.21*life);
     c=mix(c,vec3(.473,.033,.002),smoothstep(.123,.465,fire));
     c=mix(c,vec3(1.47,.193,.003),smoothstep(.392,.69,fire));
     c=mix(c,vec3(1.92,.727,.077),smoothstep(.659,.897,fire));
     c=mix(c,vec3(2.11,1.33,.568),smoothstep(.88,1.,fire));
-    c+=vec3(.193,.17,.154)*max(0.,p.y*.53+billow+.17)*life;
+    c+=vec3(.33,.267,.208)*shading*life;
+    c+=vec3(.46,.142,.037)*vein;
+    c*=.68+.4*shading+.18*smoothstep(.74,.94,fire);
+    c+=vec3(.25,.076,.012)*max(0.,.56-life)*smoothstep(.09,.26,f);
+    c+=vec3(.11,.108,.106)*max(0.,p.y*.53+billow+.17)*life;
     a*=smoothstep(.073,.353,f-.137*life);
    }else if(id==4.){
     float wave=abs(r+.064*billow-.809);
@@ -106,11 +117,12 @@ const burstFrag=`
    float breaks=smoothstep(.22,.61,fold);
    float thread=1.-smoothstep(.002,.013,abs(r-.74-.072*fold));
    c=mix(vec3(1.,.14,.01),vec3(1.4,.86,.32),rim);
-   a*=(rim+.44*halo+.48*thread)*(.17+breaks);
+   a*=(rim+.4*halo+.45*thread)*(.035+.68*breaks)*(.46+.54*cos(31.*theta+fold*4.));
   }else if(id==8.){
    float edge=max(abs(p.x+.31*p.y),abs(p.y-.24*p.x));
+    edge=max(edge,abs(p.x*.87-p.y*.74)+style.z*.27);
    float facet=step(.01,p.x-.36*p.y+.19);
-   c=mix(vec3(.036,.024,.021),vec3(.144,.11,.067),facet*style.w);
+   c=mix(vec3(.013,.012,.011),vec3(.184,.142,.102),facet*style.w);
    c+=vec3(.76,.154,.013)*smoothstep(.6,.81,edge)*max(0.,1.-2.5*life);
    a*=1.-smoothstep(.66,.82,edge+.154*p.x*style.z);
   }else if(id==3.){
@@ -166,6 +178,10 @@ export function createBursts(T,scene,light=null){
  const haze=pool(false),glow=pool(true);
  let cursor=0,lightweight=false;
  const slots=Array.from({length:count},()=>({age:0,duration:0}));
+ const pulse={life:1,x:0,y:0,z:0,power:0};
+ function illuminate(point,power){
+  pulse.life=0;pulse.x=point.x;pulse.y=point.y;pulse.z=point.z;pulse.power=power;
+ }
  const highlights=Array.from({length:14},()=>({life:1}));
  let index=0;
  function glint(point,dim=true){
@@ -192,7 +208,7 @@ export function createBursts(T,scene,light=null){
   }
   if(frag){
    const blast=a/.53,heat=Math.max(0,1-blast)**2,soft=dim?.69:1;
-   const power=13.6*heat*soft;
+   const power=(21.6*heat+1.67*Math.exp(-a*4.5)*(1+Math.cos(61*a)))*soft;
    if(light&&power>light.intensity){
     light.position.set(x,y+.82,z);light.intensity=power;
    }
@@ -207,7 +223,7 @@ export function createBursts(T,scene,light=null){
    }
    if(y-ground<1.6){
     // A single footprint under the expanding pressure front and its dust.
-    haze.write(7,x,base,z,u,3.62,3.16,seed,.85*(1-u*u),.151+seed);
+    haze.write(7,x,base,z,u,3.62,3.16,seed,.77*(1-u)**2,.151+seed);
     haze.write(4,x,base+.022,z,w,r,r,seed,.79*(1-w),seed);
     glow.write(4,x,base+.052,z,w,r*.952,r*.952,seed,.61*(1-w)**2*soft,seed);
     for(let i=0;i<11;i++){
@@ -238,18 +254,19 @@ export function createBursts(T,scene,light=null){
    const t=(a-.006*i)/(1.18+.72*c);
    if(t<0||t>=1)continue;
    const lift=1-(1-t)**8,d=i===0?0:lift*(.411+1.273*b);
-   const size=(i?1.083:1.851)*(.427+lift*1.006+t*.919+b*.323);
-   const up=i===0?.492:i%4===1?1.347:.176+c*.952;
-   haze.write(0,x+Math.sin(ang)*d+.362*t*t,y+.167+lift*up+t*(.76+1.54*c),z+Math.cos(ang)*d,
+   const size=(i?1.18:1.83)*(.401+lift*1.041+t*.91+b*.39);
+   const up=i===0?.461:i%4===1?1.53:.173+c*.957;
+   haze.write(0,x+Math.sin(ang)*d+.453*t*t+.17*t*Math.cos(8*t+ang),y+.127+lift*up+t*(.96+1.95*c),z+Math.cos(ang)*d,
     t,size,size*(1+.36*c),b*6+(b-.5)*3*t,1-t**1.8,c,i===0?1:rand(j+33));
   }
   // Silhouetted grit drops behind the bright trails. Each is a spun,
   // irregular shape in the dust draw, with no new geometry at runtime.
   for(let i=0;i<22;i++){
+    // Project a smaller, sharp-edged silhouette against the hot gas.
    const j=i+seed,b=rand(j+14),c=rand(j+7),ang=2.4*j;
    const t=a/(.65+.85*b);
    if(t>=1)continue;
-   const d=(1.43+c*3.46)*(1-(1-t)**2.4),size=.086+.139*rand(j+132);
+   const d=(1.43+c*3.46)*(1-(1-t)**2.4),size=.042+.14*rand(j+132);
    const height=y+.216+4*t*(1-t)*(.491+1.957*b)-t*(y-ground);
    haze.write(8,x+Math.sin(ang)*d,height,z+Math.cos(ang)*d,t,
     size,size*(.317+.568*b),ang+t*(7+13*b),.978*(1-t**3),b,c);
@@ -259,15 +276,20 @@ export function createBursts(T,scene,light=null){
    const t=(a-.023*rand(j+5))/(.551+b*.727);
    if(t<0||t>=1)continue;
    const radius=1.342+4.16*c,drift=1-(1-t)**2.63,d=radius*drift;
-   const h=.211+2.779*b*b+.328*c,vy=4*h*(1-2*t)/Math.max(.25,2.63*radius*(1-t)**1.63);
-   const size=.044+c*.087,span=.088+(.59+1.057*c)*(1-t)**3.1;
+   const h=.129+3.46*b*b+.346*c,vy=4*h*(1-2*t)/Math.max(.25,2.63*radius*(1-t)**1.63);
+   const size=.024+c*.059,span=.035+(.29+1.23*c)*(1-t)**3.37;
    const sy=y+.178+4*t*(1-t)*h-t*(y-ground);
    glow.write(2,x+Math.sin(ang)*d,sy,z+Math.cos(ang)*d,t,
-    span,size,0,1.24*(1-t)**.54,ang,vy);
+    span,size,0,1.57*(1-t)**.5,ang,vy);
   }
  }
  function update(dt){
   if(light)light.intensity=0;
+  if(light&&pulse.life<1){
+   light.position.set(pulse.x,pulse.y,pulse.z);
+   light.intensity=pulse.power*(1-pulse.life)**2;
+   pulse.life+=dt/.119;
+  }
   haze.mesh.geometry.instanceCount=glow.mesh.geometry.instanceCount=0;
   for(const s of slots)if(s.age<s.duration){
    s.age+=dt;
@@ -282,8 +304,8 @@ export function createBursts(T,scene,light=null){
   }
   haze.flush();glow.flush();
  }
- function clear(){for(const s of slots)s.duration=0;for(const f of highlights)f.life=1;update(0);cursor=index=0;}
- return {emit,update,clear,glint,quality(q){lightweight=q==='low';}};
+ function clear(){pulse.life=1;for(const s of slots)s.duration=0;for(const f of highlights)f.life=1;update(0);cursor=index=0;}
+ return {emit,update,clear,glint,illuminate,quality(q){lightweight=q==='low';}};
 }
 
 // Only the active prefix changes. Hidden or offscreen meshes may skip an upload,
@@ -348,13 +370,14 @@ export function createImpactPool(T,scene,capacity=240){
    a.size=(.6+Math.random())*(big?.23:small?.098:lit?.115:.025);
   }
  }
- function step(dt,height){
+ function step(dt,height,relief){
   material.uniforms.height.value=height;
   for(let i=0;i<active;){
    const a=slots[i];a.t+=dt;
    if(a.t>=a.life){slots[i]=slots[--active];slots[active]=a;continue;}
    a.p.addScaledVector(a.v,dt);a.v.y-=dt*5.4;
-   if(a.p.y<.015){a.p.y=.015;a.v.y=Math.abs(a.v.y)*.35;}
+   const base=.015+(a.p.y<.24&&relief?relief(a.p.x,a.p.z):0);
+   if(a.p.y<base){a.p.y=base;a.v.y=Math.abs(a.v.y)*.35;}
    const fade=Math.sqrt(1-a.t/a.life);
    center.setXYZ(i,a.p.x,a.p.y,a.p.z);
    color.setXYZW(i,a.tint.r,a.tint.g,a.tint.b,a.hot*fade);

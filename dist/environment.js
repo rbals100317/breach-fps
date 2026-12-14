@@ -1,3 +1,4 @@
+import {surfaceIndex,createScars} from './scars.js';
 import {createSceneryCuller,createCrowdCuller} from './visibility.js';
 import {furnish} from './props.js';
 import {districts} from './districts.js';
@@ -201,8 +202,12 @@ export function createEnvironment(T,scene,level,renderer){
  geo.lamp=new T.SphereGeometry(.5,14,9);
  geo.leaf=new T.IcosahedronGeometry(.5,0);
  geo.tile=new T.CylinderGeometry(.5,.5,1,8);
- const groups=new Map(),obj=new T.Object3D();
+ const groups=new Map(),obj=new T.Object3D(),facades=surfaceIndex();
  function put(shape,x,y,z,w,h,d,color,type='metal',rotation=0){
+  if(shape==='box'&&d<.81&&w>.13&&h>.13&&type!=='far'){
+   const angle=typeof rotation==='number'?rotation:Array.isArray(rotation)&&!rotation[0]&&!rotation[2]?rotation[1]:null;
+   if(angle!==null&&Math.abs(sin(2*angle))<.001)facades.register(x,y,z,w,h,d,angle,type);
+  }
   if(shape==='dome'&&w<.6)shape='lamp';
   else if(shape==='bush'&&type==='fine'&&w<.79)shape='leaf';
   else if(shape==='orb'&&type==='fine'&&w<.2)shape='leaf';
@@ -731,13 +736,13 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
    if(j%2){
     for(let l=0;l<5;l++){
      const u=-7+l*1.397;
-     part(u,4.36,.14,1.38,1.58,.13,trim);part(u,4.36,.215,1.25,1.43,.034,0x304e5e);
+     part(u,4.36,.14,1.38,1.58,.13,trim);part(u,4.36,.215,1.25,1.43,.034,0x304e5e,'glass');
      for(const t of [-1,0,1])part(u+t*.34,4.36,.244,.033,1.5,.045,0x889cac);
      part(u,4.36,.23,1.35,.041,.051,trim);
     }
     part(-4.16,1.476,.127,1.64,2.95,.155,0x334953);
     part(-4.16,1.45,.22,1.48,2.77,.041,0x557482);
-    part(-4.16,2.14,.24,1.04,.64,.041,0x2b3942);
+    part(-4.16,2.14,.24,1.04,.64,.041,0x2b3942,'glass');
     part(-4.62,1.24,.27,.34,.06,.05,0xb5b197);
     text(-1.96,1.67,.071,1.24,.78,'NOTICE','#e9e4db','#243849','poster');
    }
@@ -1540,14 +1545,15 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
    if(filter)crowdCuller.restore();
   }
  }
+ const scars=createScars(T,root,level,floor,facades);
  function dispose(){
-  scene.remove(root);quad.geometry.dispose();post.dispose();shadeTarget.dispose();wet.dispose();sun.shadow.dispose();
+  scars.clear();scene.remove(root);quad.geometry.dispose();post.dispose();shadeTarget.dispose();wet.dispose();sun.shadow.dispose();
   root.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.material?.dispose();o.geometry?.dispose();});
   for(const map of textures)map.dispose();
   for(const g of Object.values(geo))g.dispose();
   for(const m of Object.values(styles))m.dispose();
  }
- return {render,prepare,configure,dispose,solidsMeshes};
+ return {render,prepare,configure,dispose,solidsMeshes,scars};
 }
 
 // Avoid a second full scene draw on every frame. Check the pose against the

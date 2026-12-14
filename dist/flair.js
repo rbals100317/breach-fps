@@ -21,41 +21,52 @@ const flareFragment=`
   float life=clamp(age/.46,0.,1.);
   float wake=clamp(age/.105,0.,1.);
   vec2 v=card;
+   vec2 jet=normalize(vec2(-.49+.15*sin(seed*3.),.69));
+   float reach=dot(v,jet);
+   v-=jet*.065*wake;
   float angle=seed*2.441+.4*wake;
   mat2 spin=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
   vec2 uv=spin*v;
   vec2 low=texture2D(field,v*.49+vec2(seed*.17,-.62*life)).rg-.5;
   vec2 hi=texture2D(field,v*1.536+.244*low+vec2(.113*seed,-.82*life)).rg-.5;
-  float noise=.64*low.x+.45*low.y+.34*hi.x+.21*hi.y;
+  vec2 curls=texture2D(field,v*3.51+.31*hi+.22*low-jet*life*1.27+seed*.731).rg-.5;
+   float noise=.64*low.x+.45*low.y+.34*hi.x+.21*hi.y+.22*curls.g;
+   float billow=.38*low.g+.23*hi.y+.19*curls.x;
   vec2 plume=(v-vec2(-.078-.136*life,.04+.581*life))/
     vec2(.213+.244*life,.235+.24*life);
   float cloud=1.-smoothstep(.05,1.04,length(plume)+noise*1.49);
+   float filament=1.-smoothstep(.015,.19,abs(v.x+.46*v.y+billow*.66+.064*cos(v.y*15.-life*5.)));
+   cloud=clamp(cloud+filament*(.5+.55*noise)*smoothstep(.1,.32,v.y),0.,1.);
   float tendril=1.-smoothstep(.01,.22,abs(v.x+.095+.09*life+.12*sin(9.*v.y-5.*life)+.51*noise));
-  float vapour=(cloud*(.35+.16*low.g)+tendril*.105*smoothstep(0.,.54,v.y)*cloud)*
+  float vapour=(cloud*(.43+.31*low.g)+tendril*.16*smoothstep(0.,.54,v.y)*cloud)*
     smoothstep(.002,.057,age)*(1.-life);
   vec3 soot=mix(vec3(.092,.109,.132),vec3(.56,.62,.66),clamp(.56+noise,0.,1.));
   float dist=length(v),a=atan(uv.y,uv.x+.0001);
-  float ray=pow(max(0.,cos(5.*a+sin(3.*a)*.72+noise*1.24)),3.);
-  float secondary=pow(max(0.,sin(8.*a+noise)),8.);
-  float lobes=(.248+.342*ray+.135*secondary+.17*noise)*(.71+.5*sin(wake*3.14));
-  float heat=1.-smoothstep(.17,1.,wake);
-  float core=1.-smoothstep(.21,.991,dist/max(lobes,.06)-.65*noise);
-  float base=exp(-dist*8.4),halo=exp(-dist*4.9);
-  float streak=exp(-abs(v.y+v.x*.034)*138.)*exp(-abs(v.x)*3.56);
-  float fire=clamp(core*.786+base*.65+noise*.61-.26*wake,0.,1.);
-  vec3 warm=mix(vec3(.904,.102,.01),vec3(1.,.513,.065),smoothstep(.13,.76,fire));
-  warm=mix(warm,vec3(1.29,1.16,.77),smoothstep(.66,1.,fire));
-  float corona=exp(-abs(dist-lobes*.64)*17.)*(.3+.7*ray);
-  float flash=(core+.59*halo+.5*base+.52*streak+.48*corona)*heat;
+  float ray=pow(max(0.,cos((3.+mod(seed,3.))*a+sin(3.*a)*.74+noise*2.36)),4.);
+  float secondary=pow(max(0.,sin(7.*a+1.73*noise)),6.);
+  float lobes=(.26+.178*ray+.155*secondary+.26*billow+.21*max(0.,reach))*(.62+.54*sin(wake*3.14));
+  float heat=1.-smoothstep(.08,1.,wake);
+  float flame=dist/max(.088,lobes)-noise*.93-.29*curls.y;
+  float core=1.-smoothstep(.29,1.17,flame);
+  float base=exp(-dist*9.1),halo=exp(-dist*4.66);
+  float streak=exp(-abs(v.y+v.x*.051)*105.)*exp(-abs(v.x)*4.);
+  float fire=clamp(core*.69+base*.85+noise*.72-.38*wake-.32*billow,0.,1.);
+  vec3 warm=mix(vec3(.85,.045,.003),vec3(1.24,.337,.017),smoothstep(.14,.68,fire));
+  warm=mix(warm,vec3(1.67,1.31,.78),smoothstep(.56,.96,fire));
+  float corona=exp(-abs(flame-.76)*5.)*(.59+.41*ray);
+  float flash=(core+.51*halo+.72*base+.37*streak+.32*corona)*heat;
+  float after=exp(-dist*6.)*smoothstep(.013,.043,age)*(1.-smoothstep(.055,.18,age));
+  flash+=.22*after;
+  soot+=after*vec3(.47,.20,.044);
   float motes=0.;
   if(age<.215){
-   for(int i=0;i<14;i++){
+   for(int i=0;i<16;i++){
     float j=float(i),phase=angle+j*2.4;
-    vec2 path=vec2(cos(phase),sin(phase));
+    vec2 path=normalize(vec2(cos(phase),sin(phase))+.31*jet);
     float cycle=clamp(age*(4.9+2.61*fract(j*.713)),0.,1.);
     float reach=(.148+.793*(1.-pow(1.-cycle,3.)))*(.62+.37*fract(j*.211));
-    vec2 local=v+vec2(0.,cycle*cycle*.133)-path*reach;
-    vec2 diff=vec2(dot(local,path)*(7.1+cycle*8.),dot(local,vec2(-path.y,path.x))*119.);
+    vec2 local=v+vec2(0.,cycle*cycle*.235)-path*reach;
+    vec2 diff=vec2(dot(local,path)*(7.1+cycle*8.),dot(local,vec2(-path.y,path.x))*155.);
     motes+=max(0.,1.-length(diff))*(1.-cycle);
    }
   }
@@ -91,7 +102,8 @@ export function pulseArt(T,root,anchor,key){
   uniforms.age.value=age;
   uniforms.seed.value=seed%47;
   uniforms.fade.value=(dim?.755:1)*(1-zoom*.66);
-  uniforms.energy.value=.93+.085*Math.sin(seed*8.17);
+  uniforms.energy.value=.99+.11*Math.sin(seed*8.17);
+  uniforms.span.value=span*(.964+.093*Math.sin(seed*3.71)+.16*Math.min(1,age/.13));
   uniforms.guard.value=preview?0:1;
   amber.intensity=Math.max(0,1-age/.149)**2*(dim?.32:.65)*(1-.78*zoom)*span;
  };

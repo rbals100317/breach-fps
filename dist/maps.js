@@ -262,5 +262,5 @@ export function groundY(level,x,z){
   const depth=Math.min(t.width-(BOUNDS.x-t.dir*x),z-t.minZ,t.maxZ-z);
   if(depth>=0)return t.rise*Math.min(t.steps.length,1+Math.floor(depth/t.run));
  }
- return 0;
+ return level.relief?level.relief(x,z):0;
 }

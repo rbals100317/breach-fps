@@ -79,7 +79,7 @@ export function createCasings(T,parent,capacity=96){
  function launch(s,key,origin,q,sign,index,own){
   const wheel=key==='crown',n=index*7;
   const a=brassNoise(n),b=brassNoise(n+1),c=brassNoise(n+2),d=brassNoise(n+3);
-  s.active=true;s.asleep=false;s.age=0;s.hits=0;
+  s.own=own;s.active=true;s.asleep=false;s.age=0;s.hits=0;
   s.life=(own?4.3:2.4)+a*.74;
   s.size=(key==='forge'?.054:WEAPONS[key].side||key==='swift'?.041:.049)*(own?1:.92);
   s.p.copy(origin);
@@ -97,12 +97,13 @@ export function createCasings(T,parent,capacity=96){
    launch(slot,key,origin,rotation,sign,++sequence,own);
   }
  }
- function integrate(s,dt,level){
+ function integrate(s,dt,level,contact){
   const {p,v,r,spin}=s;
   const x=p.x,z=p.z;
   p.addScaledVector(v,dt);p.y-=5.8*dt*dt;v.y-=11.6*dt;
   r.addScaledVector(spin,dt);
-  let floor=groundY(level,p.x,p.z);
+  const ground=groundY(level,p.x,p.z);
+  let floor=ground;
   for(const b of level.solids){
    const w=b.w*.5,d=b.d*.5;
    if(Math.abs(p.x-b.x)>w||Math.abs(p.z-b.z)>d||p.y<(b.bottom||0))continue;
@@ -113,10 +114,11 @@ export function createCasings(T,parent,capacity=96){
   const base=floor+s.size*.185;
   if(p.y>base||v.y>0)return;
   p.y=base;s.hits++;
+  if(contact)contact(p,s.size,s.hits,-v.y,s.own,floor);
   v.y*=-.36;v.x*=.61;v.z*=.61;spin.multiplyScalar(.51);
   if(s.hits>=3||v.y<.36){
    r.set(0,r.y,Math.PI*.5);
-   s.asleep=true;
+   s.asleep=true;s.onGround=floor===ground;
   }
  }
  function draw(s,i){
@@ -129,7 +131,7 @@ export function createCasings(T,parent,capacity=96){
   mesh.count=n;mesh.visible=n>0;
   if(n)mesh.instanceMatrix.needsUpdate=true;
  }
- function advance(dt,level){
+ function advance(dt,level,contact){
   let n=0;
   for(const s of slots){
    if(!s.active)continue;
@@ -139,11 +141,18 @@ export function createCasings(T,parent,capacity=96){
    // remain visible without running any more collision tests.
    for(let left=Math.min(dt,.15);left>1e-8&&!s.asleep;){
     const step=Math.min(left,1/90);
-    integrate(s,step,level);left-=step;
+    integrate(s,step,level,contact);left-=step;
    }
    draw(s,n++);
   }
   finish(n);
+ }
+ // Re-seat resting instances only when the mesh changes. No extra
+ // rebounds or duplicate audio when a crater is added or recycled.
+ function refit(level){
+  for(const s of slots)if(s.active&&s.asleep&&s.onGround){
+   s.p.y=groundY(level,s.p.x,s.p.z)+s.size*.185;
+  }
  }
  function clear(){
   for(const s of slots)s.active=false;
@@ -179,5 +188,5 @@ export function createCasings(T,parent,capacity=96){
   }
   finish(n);
  }
- return {emit,advance,clear,prepare,seek,get count(){return mesh.count;}};
+ return {emit,advance,refit,clear,prepare,seek,get count(){return mesh.count;}};
 }
