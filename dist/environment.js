@@ -1604,7 +1604,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   for(const g of Object.values(geo))g.dispose();
   for(const m of Object.values(styles))m.dispose();
  }
- return {render,prepare,configure,dispose,solidsMeshes,scars};
+ return {render,prepare,configure,dispose,sunDirection:sun.position.clone().normalize(),solidsMeshes,scars};
 }
 
 // Avoid a second full scene draw on every frame. Check the pose against the

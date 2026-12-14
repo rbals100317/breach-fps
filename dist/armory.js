@@ -39,11 +39,56 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
  const node=$('turntable'),list=$('collection'),ui=$('armory');
  const crew=castStudio(T,kit,$,list,pick);
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(27,1,.01,48),pivot=new T.Group();
- const lamp=(hex,l,x,y,z)=>{const light=new T.DirectionalLight(hex,l);light.position.set(x,y,z);scene.add(light);};
- scene.add(pivot,new T.HemisphereLight(0xeef6ff,0x656772,1.77));
- lamp(0xffe4bf,2.77,-3,5,2);
- lamp(0xcfedff,3.05,1,3,-2);
- lamp(0xbedaef,1.04,2,1,3);
+ const lamp=(hex,l,x,y,z)=>{const light=new T.DirectionalLight(hex,l);light.position.set(x,y,z);scene.add(light);return light;};
+ const hemi=new T.HemisphereLight(0xeef6ff,0x656772,1.77);
+ scene.add(pivot,hemi);
+ const lights=[lamp(0xffe4bf,2.77,-3,5,2),lamp(0xcfedff,3.05,1,3,-2),lamp(0xbedaef,1.04,2,1,3)];
+ const rigs=[
+  [[0xffefd6,3.8,-3.4,4.3,2.7],[0xc7e3ff,4.4,.3,2.65,-3.2],[0xe7f4ff,1.63,2,.8,4.8],[0xd7edff,0x756253,1.69],[1.29,.48,-.09]],
+  [[0xffe0ae,4.82,4.6,3.1,2.4],[0xffdb9c,2.9,.6,.67,-1.2],[0xc2dcff,1.36,-3,.6,1],[0xf2f7ff,0xb59d80,2.33],[1.43,.87,1.08]],
+  [[0x98c8f4,1.61,-3,3,1.3],[0xfe9564,4.9,2,1,-2],[0x96c1ff,.57,.8,1,3],[0xaddbff,0x51444d,1.04],[.77,.015,-1.61]],
+  [[0xffe4bf,2.77,-3,5,2],[0xcfedff,3.05,1,3,-2],[0xbedaef,1.04,2,1,3],[0xeef6ff,0x656772,1.77],[1,.49,0]]
+ ];
+ // Only the inspection copy casts a close-up shadow. Leave the map
+ // shadow update pending across a visit to the standalone studio scene.
+ const keyLamp=lights[0],localShadow=keyLamp.shadow;
+ scene.add(keyLamp.target);
+ localShadow.mapSize.set(1024,1024);
+ localShadow.bias=-.00011;localShadow.radius=1.6;
+ const lightOffset=new T.Vector3();
+ let lastPose='';
+ let lightMode=0,priorRig=-1,panX=0,panY=0,translating=false;
+ function studioLights(){
+  const mode=WEAPONS[selected]?(ui.classList.contains('expanded')&&!preview?lightMode:0):3;
+  if(mode!==priorRig){
+   priorRig=mode;
+   const rig=rigs[mode];
+   for(const [i,light] of lights.entries()){
+    const [hex,power,x,y,z]=rig[i];light.color.setHex(hex);light.intensity=power;light.position.set(x,y,z);
+   }
+   const [sky,ground,power]=rig[3];
+   hemi.color.setHex(sky);hemi.groundColor.setHex(ground);hemi.intensity=power;
+  }
+  const shadowed=mode!==3&&!preview&&renderer.shadowMap.enabled;
+  keyLamp.castShadow=shadowed;
+  if(shadowed){
+   const frame=rigs[mode][0],span=Math.max(model.size.y,model.size.z)*.587;
+   keyLamp.target.position.copy(pivot.position);
+   lightOffset.set(frame[2],frame[3],frame[4]);
+   keyLamp.position.copy(pivot.position).add(lightOffset);
+   const depth=lightOffset.length();
+   Object.assign(localShadow.camera,{left:-span,right:span,bottom:-span,top:span,near:depth-span*1.8,far:depth+span*1.8});
+   localShadow.camera.updateProjectionMatrix();
+   localShadow.normalBias=span*.0021;
+   const key=selected+'/'+mode+'/'+tilt+'/'+wrap.rotation.y.toFixed(4)+'/'+panX+'/'+panY+'/'+zoom;
+   if(lastPose!==key)renderer.shadowMap.needsUpdate=true;
+   lastPose=key;
+  }else{
+   keyLamp.position.fromArray(rigs[mode][0],2);
+   keyLamp.target.position.set(0,0,0);lastPose='';
+  }
+  kit.reflectedLight(...rigs[mode][4]);
+ }
  const sky=makeStudioSky(T,scene);
  const wrap=new T.Group();pivot.add(wrap);
  const cards=new Map(),center=new T.Vector3();
@@ -51,12 +96,15 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
  const back=document.createElement('canvas');back.width=1200;back.height=800;
  const ctx=back.getContext('2d'),texture=new T.CanvasTexture(back);texture.colorSpace=T.SRGBColorSpace;
  const base=new T.Color(0x101820);scene.background=texture;
- let studioTint;
+ let studioTint,backdrop=-1;
  function background(tint=null){
-  if(tint===studioTint)return;
+  const set=ui.classList.contains('model-study')?lightMode:-1;
+  if(tint===studioTint&&backdrop===set)return;
+  backdrop=set;
   studioTint=tint;
   const grad=ctx.createRadialGradient(634,300,40,610,380,700);
-  grad.addColorStop(0,'#465461');grad.addColorStop(.68,'#23303c');grad.addColorStop(1,'#101820');
+  const tones=set===1?['#8b8778','#464a4b','#1a2127']:set===2?['#263646','#14212b','#080e14']:['#465461','#23303c','#101820'];
+  grad.addColorStop(0,tones[0]);grad.addColorStop(.68,tones[1]);grad.addColorStop(1,tones[2]);
   ctx.fillStyle=grad;ctx.fillRect(0,0,1200,800);
   if(tint){
    const glow=ctx.createRadialGradient(618,356,0,610,356,664);
@@ -72,7 +120,13 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
    }
    ctx.restore();
   }
-  ctx.strokeStyle='#a6cce10b';ctx.lineWidth=1;
+  if(set>=0){
+   const wash=ctx.createLinearGradient(70,0,935,675);
+   wash.addColorStop(0,'#080b0f92');wash.addColorStop(.39,set===2?'#759de022':'#edeaea0c');
+   wash.addColorStop(1,set===2?'#842e140f':'#03070e32');
+   ctx.fillStyle=wash;ctx.fillRect(0,0,1200,800);
+  }
+  ctx.strokeStyle=set<0?'#a6cce10b':'#a6cce106';ctx.lineWidth=1;
   for(let i=-28;i<=28;i++){
    ctx.beginPath();ctx.moveTo(600+i*46,0);ctx.lineTo(600+i*46,800);ctx.stroke();
    if(i>0){ctx.beginPath();ctx.moveTo(0,i*46);ctx.lineTo(1200,i*46);ctx.stroke();}
@@ -134,8 +188,26 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
  $('tryGloves').onclick=()=>{
   play('inspect');seek(preview.duration*(BLADES[selected]?.28:.418));pause(true);
  };
+ const expandModel=$('showModel'),lightStudy=$('lightStudy');
+ function modelControls(){
+  const visible=!preview&&!!WEAPONS[selected],full=visible&&ui.classList.contains('expanded');
+  ui.classList.toggle('model-study',full);
+  expandModel.hidden=!visible;expandModel.setAttribute('aria-pressed',String(full));
+  expandModel.querySelector('span').textContent=full?'축소':'모델 확대';
+  lightStudy.hidden=$('panHelp').hidden=$('finishTitle').hidden=!full;
+  if(full){
+   $('finishName').textContent=WEAPONS[selected].name;
+   $('finishSub').textContent=WEAPONS[selected].label+'　·　'+$('armFinish').textContent;
+  }
+ }
+ expandModel.onclick=()=>enlarge(!ui.classList.contains('expanded'));
+ for(const button of lightStudy.children)button.onclick=()=>{
+  lightMode=Number(button.dataset.lit);
+  for(const b of lightStudy.children)b.setAttribute('aria-pressed',String(b===button));
+ };
  function enlarge(on){
-  ui.classList.toggle('expanded',on);
+  ui.classList.toggle('expanded',on);modelControls();
+  if(!on){panX=panY=0;zoom=Math.min(zoom||1,1.86);}
   $('clipNav').hidden=!on||keys.length<2;
   $('armExpand').textContent=on?'축소':'확대';
   $('armExpand').setAttribute('aria-pressed',String(on));
@@ -177,7 +249,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   if(action==='swing')lastSwing=!lastSwing;
   const duration=item?{frag:3.54,flash:1.38,smoke:11}[selected]:poseDuration(selected,action);
   const hasSound=action==='effect'&&selected==='frag'||action==='fire'||action==='walk'||action==='reload'&&selected==='crown';
-  preview={action,elapsed:0,last:null,model,duration,hasSound,audible:hasSound&&user};
+  preview={action,elapsed:0,last:null,model,duration,hasSound,audible:hasSound&&user};modelControls();
   if(preview.audible)fx.start(selected);
   if(model)brass.prepare(model,action,duration,time=>placeGun(model,action==='fire'?
    {time,...pulsePreview(time,true)}:{time,refill:time/duration}));
@@ -271,7 +343,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   closeRig?.reset();
  }
  function reset(){
-  stop();enlarge(false);
+  stop();enlarge(false);panX=panY=0;
   if(keys===crew.keys){
    yaw=Math.PI+.61;tilt=.02;zoom=1;drag=null;rotateIdle=true;
    crew.reset();return;
@@ -417,12 +489,17 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
    b.classList.toggle('equipped',[$('loadout').value,$('sidearm').value,blade].includes(b.dataset.gear));
   }
   if(character){
-   selected=key;skinPanel(false);model=crew.card(key,comparing);wrap.clear();wrap.add(model.clone);
+   selected=key;modelControls();skinPanel(false);model=crew.card(key,comparing);wrap.clear();wrap.add(model.clone);
    if(!comparing)reset();
    return;
   }
   if(!cards.has(key)){
    const clone=(item?kit.token(key):knife?kit.blade(key):kit.equip(key).display).clone();
+   if(WEAPONS[key])clone.traverse(part=>{
+    if(part.isMesh&&part.geometry.hasAttribute('finishCode')){
+     part.receiveShadow=part.castShadow=true;
+    }
+   });
    if(!item)kit.skins.mirror(key,clone);
    clone.getObjectByName('Inset')?.position.set(0,0,0);
    const bounds=new T.Box3().setFromObject(clone);
@@ -449,7 +526,11 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
  function compare(key){
   const previous=preview,wide=ui.classList.contains('expanded');
   const alternate=lastSwing;
+  const before={yaw,tilt,zoom,panX,panY,rotateIdle};
   pick(key);
+  if(!previous&&wide&&WEAPONS[key]){
+   ({yaw,tilt,zoom,panX,panY,rotateIdle}=before);enlarge(true);
+  }
   if(previous){
    play(previous.action,previous.audible);
    lastSwing=alternate;
@@ -486,7 +567,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   enlarge(false);active=false;drag=null;show('armory',false);show('menu');$('openArmory').focus({preventScroll:true});
  }
  $('openArmory').onclick=open;$('armBack').onclick=close;
- $('armReset').onclick=reset;
+ $('armReset').onclick=resetView;
  $('armWeapons').onclick=()=>pick(lastGun||$('loadout').value);
  $('armBlades').onclick=()=>pick(blade);
  $('armItems').onclick=()=>pick(lastItem);
@@ -497,24 +578,42 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   $(WEAPONS[selected].side?'sidearm':'loadout').value=selected;
   save();pick(selected);
  };
+ node.oncontextmenu=e=>{if(ui.classList.contains('model-study'))e.preventDefault();};
  node.onpointerdown=e=>{
-  if(e.button!==0||preview||e.target.closest('#stagePanel, #gloveRack, #tryGloves'))return;
+  translating=ui.classList.contains('model-study')&&(e.button===2||e.button===0&&e.shiftKey);
+  if((e.button!==0&&!translating)||preview||e.target.closest('#stagePanel, #gloveRack, button, #lightStudy'))return;
   node.setPointerCapture(e.pointerId);drag=e.pointerId;lastPos=[e.clientX,e.clientY];rotateIdle=false;
  };
  node.onpointermove=e=>{
   if(e.pointerId!==drag)return;
+  if(translating){
+   panX=clamp(panX+2*(e.clientX-lastPos[0])/node.clientWidth,-2.8,2.8);
+   panY=clamp(panY-2*(e.clientY-lastPos[1])/node.clientHeight,-2.8,2.8);
+   lastPos=[e.clientX,e.clientY];return;
+  }
   yaw+=(e.clientX-lastPos[0])*.009;
   tilt=clamp(tilt+(e.clientY-lastPos[1])*.009,-1.5,1.5);
   lastPos=[e.clientX,e.clientY];
  };
  node.onlostpointercapture=()=>{drag=null;};
- node.onwheel=e=>{e.preventDefault();if(preview)return;zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.68,1.86);};
- node.ondblclick=e=>{if(!e.target.closest('button'))reset();};
+ node.onwheel=e=>{
+  e.preventDefault();if(preview)return;
+  const full=ui.classList.contains('model-study'),before=zoom;
+  zoom=clamp(zoom*Math.exp(-e.deltaY*.001),.68,full?4.2:1.86);
+  if(full){
+   const b=node.getBoundingClientRect(),x=(e.clientX-b.left)*2/b.width-1,y=1-(e.clientY-b.top)*2/b.height;
+   panX=clamp(x+(panX-x)*zoom/before,-2.8,2.8);panY=clamp(y+(panY-y)*zoom/before,-2.8,2.8);
+  }
+ };
+ function resetView(){
+  const full=ui.classList.contains('model-study');reset();if(full)enlarge(true);
+ }
+ node.ondblclick=e=>{if(!e.target.closest('button'))resetView();};
  function keyboard(e){
   if(e.code==='Escape'){if(ui.classList.contains('expanded'))enlarge(false);else close();return;}
   if(e.code==='Space'&&(e.target===listen||wardrobe.contains(e.target)||e.target===$('tryGloves')||$('skinRack').contains(e.target)||$('stagePanel').contains(e.target)))return;
   if(keys===crew.keys)crew.keyboard(e);
-  if(preview&&!e.repeat&&e.code==='KeyZ')$('armExpand').click();
+  if(!e.repeat&&e.code==='KeyZ'&&(preview||WEAPONS[selected]))enlarge(!ui.classList.contains('expanded'));
   if(preview&&(e.code==='Period'||e.code==='Comma')){
    e.preventDefault();
    seek(clamp(preview.elapsed+(e.code==='Comma'?-1:1)/60,0,preview.duration));return;
@@ -540,7 +639,13 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   const {size}=model;
   const extent=BLADES[selected]?Math.max((size.y+size.z*.32)*1.21,size.x*1.21/cam.aspect):
    Math.max((size.y+size.x*.2)*1.38,size.z*1.228/cam.aspect);
-  cam.position.set(0,0,Math.max(size.z*.68,extent/(2*zoom*Math.tan(cam.fov*Math.PI/360))));
+  const full=ui.classList.contains('model-study');
+  if(backdrop!==(full?lightMode:-1))background(studioTint);
+  const safety=full?Math.max(.2,.57*Math.abs(Math.cos(yaw))+.10):.68;
+  const distance=Math.max(size.z*safety,extent/(2*zoom*Math.tan(cam.fov*Math.PI/360)));
+  cam.position.set(0,0,distance);
+  const plane=distance*Math.tan(cam.fov*Math.PI/360);
+  pivot.position.set(full?panX*plane*cam.aspect:0,full?panY*plane:0,0);
   pivot.rotation.set(tilt,0,BLADES[selected]?.078:-.033);
   wrap.rotation.y=yaw+(rotateIdle?.08*Math.sin(t*.83):0);
   if(keys===crew.keys)crew.draw(t,cam,pivot,wrap,yaw,tilt,zoom,rotateIdle);
@@ -554,15 +659,21 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
    sky.frame(t,cam.aspect,!preview&&(WEAPONS[selected]||BLADES[selected])?level:0,$('quality').value==='low');
    if(!preview)kit.skins.frame(selected,t,0,false,level);
    const lens=preview?stage(t):cam;
-   if(lens)renderer.render(scene,lens);
+   if(lens){
+    const lastMapPass=renderer.shadowMap.needsUpdate;
+    renderer.shadowMap.needsUpdate=false;
+    try{studioLights();renderer.render(scene,lens);}
+    finally{renderer.shadowMap.needsUpdate=lastMapPass;}
+   }
   }finally{
-   renderer.setScissorTest(false);
+   kit.reflectedLight();renderer.setScissorTest(false);
    renderer.setViewport(0,0,innerWidth,innerHeight);
   }
  }
  function showcase(mode){
   // Use the same timeline and camera as the normal inspection. The
   // saved hand preference and the selected match loadout stay intact.
+  if(mode==='studio'){open();enlarge(true);return;}
   if(mode==='sound'){
    open();pick('sniper');listen.focus({preventScroll:true});return;
   }

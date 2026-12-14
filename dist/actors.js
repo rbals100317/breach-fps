@@ -1,3 +1,5 @@
+import {bindPatina,surfaceCode} from './patina.js';
+import {castPanels,reliefForms} from './relief.js';
 import {detailPass} from './finish.js';
 import {createTextiles} from './textiles.js';
 import {rightGloves} from './gloves.js';
@@ -33,6 +35,10 @@ function artPivot(T,x,y,z,sx,sy,sz){
 import {bevelLibrary,shadeGarment,outfitDetail} from './sculpt.js';
 export function modelFactory(T,audit){
  const bevelPart=bevelLibrary(T);
+ const room={value:new T.Vector4(1,.49,0,1)};
+ function reflectedLight(strength=1,warmth=.49,angle=0){
+  room.value.set(strength,warmth,Math.sin(angle),Math.cos(angle));
+ }
  const skins=createSkinRack(T,[...Object.keys(WEAPONS),...BLADE_KEYS]);
  const pi=Math.PI,sin=Math.sin,cos=Math.cos,v=(x,y,z)=>new T.Vector3(x,y,z);
  const dotShell=new T.SphereGeometry(.5,6,4),piping=new T.CylinderGeometry(.5,.5,1,6);
@@ -44,6 +50,10 @@ export function modelFactory(T,audit){
   mat.customProgramCacheKey=()=>mat===fabric?'cloth':'coating';
   mat.onBeforeCompile=function(s){
    s.vertexShader='varying vec3 texPos;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntexPos=position;');
+   if(mat===coating){
+    s.fragmentShader='varying vec3 texPos;\n'+s.fragmentShader;
+    bindPatina(T,s,this.userData.field,room);return;
+   }
    s.fragmentShader='varying vec3 texPos;\n'+s.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    vec2 local=vec2(texPos.x-texPos.z*.73,texPos.y+texPos.z*.52);
@@ -54,7 +64,7 @@ export function modelFactory(T,audit){
     diffuseColor.rgb*=1.+(n-.5)*.2*resolved+.048*worn;
    diffuseColor.rgb*=.92+.12*smoothstep(-.08,.06,texPos.y);
    `+(mat===fabric?'diffuseColor.rgb*=.96+.11*sin(1650.*local.x)*sin(1920.*local.y);float dye=sin(local.x*201.+sin(local.y*111.))+sin(local.y*167.+2.*cos(local.x*103.))+sin(local.x*317.+local.y*278.);diffuseColor.rgb*=1.-.2*smoothstep(.25,.51,dye)+.095*smoothstep(1.4,1.55,-dye);':
-    'diffuseColor.rgb+=.012*step(.985,n)*step(.5,fract(texPos.z*300.));'));
+    ''));
    if(mat===fabric){
     s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
      vec2 pores=vec2(local.x+.374*local.y,local.y-.21*local.x);
@@ -75,91 +85,6 @@ export function modelFactory(T,audit){
      outgoingLight*=.88+.15*binding;
      outgoingLight+=clothBand*(.73+.61*binding);
      outgoingLight+=vec3(.019,.021,.023)*(1.-binding)*pow(max(normal.y,0.),4.);
-     #include <opaque_fragment>
-    `);
-   }
-   if(mat===coating){
-    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`
-     #include <normal_fragment_maps>
-     vec3 grainX=normalize(dFdx(vViewPosition)+vec3(.0000001));
-     vec3 grainY=normalize(dFdy(vViewPosition)+vec3(.0000001));
-     float fleck=(n-.5)*.093*resolved;
-     float machining=.029*resolved*cos(local.y*2569.+.16*sin(texPos.z*421.));
-     normal=normalize(normal+grainX*(fleck+machining)+grainY*fleck*.56);
-    `);
-    s.uniforms.contactMap={value:this.userData.field};
-    s.vertexShader='attribute vec3 boxPosition,boxExtents; attribute float finishCode; varying vec3 vBox,vExtent,vNorm; varying float vFinish;\n'+
-     s.vertexShader.replace('texPos=position;','texPos=position;vBox=boxPosition;vExtent=boxExtents;vNorm=normal;vFinish=finishCode;');
-    s.fragmentShader='uniform highp sampler3D contactMap; varying vec3 vBox,vExtent,vNorm; varying float vFinish;\n'+s.fragmentShader;
-    s.fragmentShader=s.fragmentShader.replace('#include <roughnessmap_fragment>',`
-     #include <roughnessmap_fragment>
-     vec3 inset=max(vec3(0.),vExtent-abs(vBox));
-     float d=max(min(inset.x,inset.y),min(inset.z,max(inset.x,inset.y)));
-     float abrasion=(1.-smoothstep(.00005,.00195,d))*smoothstep(.003,.008,max(vExtent.x,max(vExtent.y,vExtent.z)));
-     float broad=.52+.21*sin(130.*local.x+cos(82.*local.y))+.18*cos(72.*local.y-1.3*sin(47.*local.x));
-     float chips=abrasion*(.16+.72*smoothstep(.71,1.08,n*.56+broad*.77));
-     float darkRubber=1.-smoothstep(.009,.028,dot(diffuseColor.rgb,vec3(.30,.55,.15)));
-     float walnut=1.-step(.1,abs(vFinish-1.));
-     float enamel=1.-step(.1,abs(vFinish-2.));
-     float streaks=sin(1112.*(texPos.z-.56*texPos.y)+sin(87.*texPos.y)*2.+sin(texPos.z*121.+4.*texPos.y)*5.);
-     float grainDetail=sin(local.x*1878.+15.*sin(local.y*67.));
-     diffuseColor.rgb*=.92+.12*broad+walnut*(streaks*.18+.078*grainDetail);
-     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.28,.29,.285),chips*(1.-.63*darkRubber-.78*walnut)*.56);
-     roughnessFactor=clamp(.475-.17*enamel+darkRubber*.18-.17*chips+.16*(broad-.5)+.078*n,.22,.89);
-    `);
-    s.fragmentShader=s.fragmentShader.replace('#include <metalnessmap_fragment>',`
-     #include <metalnessmap_fragment>
-     metalnessFactor=clamp(.45+chips*.34-.41*darkRubber-.35*walnut-.15*enamel,.03,.85);
-    `);
-
-    // Painted layers and a broad studio reflection keep bevels readable in the dark.
-    s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>', `
-     vec3 eyeRay=normalize(vViewPosition);
-     float rim=pow(1.-max(0.,dot(eyeRay,normal)),3.);
-     vec3 reflected=reflect(-eyeRay,normal);
-     float softbox=smoothstep(.36,.90,reflected.y+.23*reflected.x);
-     float bevelBand=1.-smoothstep(.016,.117,abs(reflected.y-.27*reflected.x-.61));
-     float highlight=pow(1.-abs(dot(normal,eyeRay)),2.2);
-     float strip=1.-smoothstep(.035,.29,abs(reflected.x+.47*reflected.y+.31));
-     float lum=dot(diffuseColor.rgb,vec3(.24,.62,.14));
-     float grain=fract(sin(dot(floor(local*vec2(176.,2150.)),vec2(7.753,17.15)))*2527.);
-     float wear=smoothstep(.95,1.,grain)*step(.75,fract(local.x*79.+grain*.05));
-     float sheen=smoothstep(.005,.088,lum);
-     // Broad highlights move across the coating while the grain is
-     // filtered away before it turns into white flicker at a distance.
-     float satin=1.-.86*darkRubber-.54*walnut;
-     float fineLines=.5+.5*sin(4610.*texPos.z+63.*texPos.y+1.6*grain);
-     float brushed=mix(.5,fineLines,resolved);
-     float ribbon=1.-smoothstep(.01,.20,abs(reflected.y-.34*reflected.x-.17));
-     float top=smoothstep(.13,.88,reflected.y);
-     float grazing=pow(1.-clamp(dot(normal,eyeRay),0.,1.),4.);
-     float scar=wear*resolved*(.65+.35*broad);
-     outgoingLight*=.98+.07*(brushed-.5);
-     outgoingLight+=vec3(.177,.209,.241)*satin*(.21*top+.36*ribbon+.27*grazing)*(.53+.57*sheen);
-     outgoingLight+=vec3(.125,.094,.057)*max(0.,reflected.x)*satin*brushed*.46;
-     outgoingLight*=.88+.13*sheen;
-     outgoingLight+=vec3(.85,.926,1.)*(.006+.053*softbox+.018*strip+.068*rim+.068*scar)*(.36+.81*sheen);
-     // Broad sky reflection, narrow moving edge highlights, and dark
-     // polymer inserts retain separate values under the same key light.
-     float along=reflected.y+.36*reflected.x;
-     float softEdge=1.-smoothstep(.014,.129,abs(along+.38));
-     float lineLight=exp(-32.*abs(reflected.x-.27*reflected.z-.431));
-     float polish=clamp(.72*satin+.47*metalnessFactor,.06,1.);
-     float curveLight=smoothstep(.18,.88,abs(dot(normal,vec3(.18,.89,.42))));
-     outgoingLight*=.80+.14*top+.077*curveLight;
-     outgoingLight+=polish*vec3(.133,.178,.204)*(.31*softEdge+.68*lineLight+.59*pow(grazing,.51));
-     outgoingLight+=vec3(.121,.107,.085)*max(0.,reflected.x)*chips;
-     vec3 localNormal=normalize(vNorm);
-     vec3 invBox=vec3(1./.34,1./.68,1./1.76);
-     vec3 stp=texPos+vec3(.17,.34,1.34);
-     float nearAO=textureLod(contactMap,(stp+localNormal*.013)*invBox,1.26).r;
-     float farAO=textureLod(contactMap,(stp+localNormal*.033)*invBox,2.76).r;
-     outgoingLight*=clamp(1.085-.69*nearAO-.72*farAO,.32,1.);
-     outgoingLight+=vec3(.136,.168,.216)*chips*(.41+.79*sheen);
-     outgoingLight+=vec3(.72,.86,1.)*(.095*bevelBand+.062*highlight)*(.31+.76*sheen);
-     outgoingLight+=vec3(.062,.045,.028)*smoothstep(.79,.98,-reflected.x)*(.25+sheen);
-     outgoingLight+=vec3(.09,.129,.18)*enamel*pow(max(0.,dot(reflected,normalize(vec3(-.18,.67,.7)))),14.);
-
      #include <opaque_fragment>
     `);
    }
@@ -260,8 +185,7 @@ export function modelFactory(T,audit){
    if(mat===coating){
     if(!g.boundingBox)g.computeBoundingBox();
     const b=g.boundingBox,half=b.getSize(v()).multiply(obj.scale).multiplyScalar(.5),center=b.getCenter(v());
-    const special=color===0x754530||color===0x552d25||color===0x905339?1:
-     (color===0x98aabc||color===0xae582d||color===0x7c795a||color===0xb97a4a?2:0);
+    const special=surfaceCode(color);
     if(shells){
      // Test-only access to each transformed surface before batching.
      shells.push(Object.assign(b.clone().applyMatrix4(obj.matrix),{g,mat:obj.matrix.clone()}));
@@ -507,7 +431,13 @@ export function modelFactory(T,audit){
   const guard=wood?.106:short?.091:.106,back=grip-half*.93-.006;
   const arc=[[0,-.071],[.17,-.099],[.34,-.107],[.72,-.107],[.87,-.1],[.97,-.078],[1,-.039]]
    .map(([r,y])=>[0,y,back-guard*r]);
-  for(let i=1;i<arc.length;i++)link(arc[i-1],arc[i],.008,.011,wood?0x374553:carbon);
+  if(detail){
+   const curve=new T.CatmullRomCurve3(arc.map(p=>v(...p)),false,'centripetal');
+   const border=new T.TubeGeometry(curve,34,.0051,10);
+   border.scale(1.54,1,1);
+   art.insert(border,0,0,0,1,1,1,wood?0x374553:0x303538);
+   border.dispose();
+  }else for(let i=1;i<arc.length;i++)link(arc[i-1],arc[i],.008,.011,wood?0x374553:carbon);
   if(detail){
    link([0,-.049,back-.038],[0,-.077,back-.034],.012,.012,steel);
    link([0,-.077,back-.034],[0,-.091,back-.025],.011,.011,steel);
@@ -515,12 +445,18 @@ export function modelFactory(T,audit){
     const x=d*(width*.5+.001);
     profile([point(.22,-.76),point(.68,-.73),point(.921,-.84),point(.952,.76),
      point(.88,.81),point(.51,.73),point(.32,.68),point(.234,.79)],.004,panel,x,.0009);
-    for(let j=0;j<13;j++){
-     const t=.315+j*.044;
-     const shade=wood?(j%3?0x562f23:0x955738):j%3?0x23262a:0x44484b;
-     const [z,y]=point(t,-.023);
-     box(x+d*.0029,y,z,.0016,.0026,half*(j<2?1:1.17),shade,[wood?.19:.095,0,0]);
+    const trim=[point(.312,-.65),point(.584,-.62),point(.88,-.74),point(.91,.56),
+      point(.79,.669),point(.45,.57),point(.316,.65)];
+    profile(trim,.0023,wood?0x4a3023:0x282f32,x+d*.0031,.0006);
+    for(const lean of [-1,1]){
+     const edge=[.343,.53,.73,.842].map(t=>point(t,lean*(t>.6?.673:.615)));
+     for(let i=0;i<3;i++){
+      const [z1,y1]=edge[i],[z2,y2]=edge[i+1];
+      link([x+.00405*d,y1,z1],[x+.00405*d,y2,z2],.0018,.0018,wood?0x955738:0x42484b);
+     }
     }
+    const [brandZ,brandY]=point(.57,0);
+    reliefForms(T).coin(art,x+(short?.00255:.0042)*d,brandY,brandZ,.007,wood?0xa07854:0x485055);
     for(const t of [.278,.883]){
      const [z,y]=point(t,.02);
      link([x,y,z],[x+d*.0044,y,z],.009,.009,wood?0xa07854:edge);
@@ -587,16 +523,18 @@ export function modelFactory(T,audit){
   const lensFrame=upper(l?-.219:-.224);
   const archFrame=upper(key==='swift'?-.117:-.096);
   const finish=new T.Color(w.color);
+  const {coin,curvedBand}=reliefForms(T);
   const rings=(z,y,r,length,count,space,c)=>{for(let j=0;j<count;j++)pipe(y,z-j*space,length,r,c)};
   function rivet(x,y,z,r=.006){
-   const d=Math.sign(x);
-   link([x-d*.005,y,z],[x+d*.0015,y,z],r*2,r*2,edge);
-   link([x+d*.0014,y,z],[x+d*.002,y,z],r,r,black);
-   box(x+d*.002,y,z,.001,.0016,r,0x787d7b,[z*29,0,0]);
+   coin(art,x,y,z,r,0x697077);
   }
   function pad(z,y,width,height,fill){
    shell(0,y,z,width,height,.027,.012,fill);
-   for(let i=-3;i<=3;i++)box(0,y+i*height*.111,z+.015,width*.86,.006,.005,0x373a3e);
+   for(let i=-5;i<=5;i++){
+    const fraction=Math.abs(i)*.2;
+    box(0,y+i*height*.084,z+.0155,width*(.91-.19*fraction),.006,.0065,0x282f32);
+   }
+   for(const s of [-1,1])box(.49*width*s,y,z,.004,height*.82,.013,0x282f32);
   }
   function arch(z,y,a,b,depth,fill){
    const strut=(x1,y1,x2,y2)=>box((x1+x2)*.5,y+(y1+y2)*.5,z,.009,Math.hypot(x2-x1,y2-y1)+.003,depth,fill,[0,0,-Math.atan2(x2-x1,y2-y1)]);
@@ -628,15 +566,9 @@ export function modelFactory(T,audit){
     shell(x*.037,-.026,-.156,.017,.027,.044,.004,copper,[.22,0,0]);
     rivet(x*.044,-.026,-.159);
     rivet(x*.035,-.041,-.327);
-    for(let j=0;j<3;j++)box(x*.034,.014,-.447-j*.012,.004,.033,.006,black,[.18,0,0]);
-   }
+    }
    pipe(-.008,-.248,.119,.063,black);
-   pipe(-.008,-.25,.1,.0638,0x465462);
-   rings(-.193,-.008,.065,.006,2,.108,copper);
-   for(let j=0;j<8;j++){
-    const a=j*pi/4;
-    oval(.061*Math.cos(a),-.008+.061*Math.sin(a),-.256,.011,.03,.073,0x222c37,[0,0,a]);
-   }
+   pipe(-.008,-.25,.1,.0638,0x364252);
    profile([[-.151,.023],[-.132,.049],[-.085,.04],[-.085,.031],[-.115,.022],[-.121,-.004]],.029,steel);
    for(let j=0;j<4;j++)box(0,.042+j*.001,-.091-j*.008,.032,.003,.004,copper);
    pipe(.015,-.495,.002,.018,black);
@@ -652,7 +584,6 @@ export function modelFactory(T,audit){
     shell(.052*d,-.029,-.226,.011,.025,.235,.004,black);
     shell(.054*d,-.027,-.206,.011,.008,.135,.002,mist);
     for(let j=0;j<4;j++)box(.054*d,.002,-.037-j*.017,.006,.058,.009,j===3?orange:mist,[.32,0,0]);
-    for(let j=0;j<6;j++)box(.048*d,.004,-.363-j*.021,.006,.046,.011,0x191f25,[.25,0,0]);
     for(const z of [-.14,-.317])rivet(d*.057,.012,z,.008);
     for(const y of [-.033,.019])link([d*.033,y,-.034],[d*.033,y-.016,.143],.018,.021,mist);
    }
@@ -682,13 +613,6 @@ export function modelFactory(T,audit){
    shell(0,.058,-.519,.052,.019,.413,.004,gun);
    shell(0,.066,-.257,.061,.014,.434,.003,gun);
    for(let d of [-1,1]){
-    for(let j=0;j<8;j++){
-     box(.045*d,.02,-.418-j*.041,.005,.023,.032,slate,[0,0,0]);
-     box(.046*d,.022,-.417-j*.041,.005,.013,.022,black);
-     box(.045*d,-.011,-.423-j*.041,.004,.015,.028,ice);
-     if(j%2)box(.044*d,.003,-.407-j*.041,.005,.054,.008,ice,[-.2,0,0]);
-    }
-    for(let j=0;j<6;j++)box(.051*d,.01,-.33-j*.01,.003,.052,.006,j%2?ice:slate,[-.34,0,0]);
     for(let j=0;j<3;j++)box(.051*d,.01,-.036-j*.015,.006,.047,.01,j===2?0xbed9e7:ice,[.3,0,0]);
     for(const z of [-.084,-.266,-.319])rivet(.052*d,.009,z,.008);
     shell(.053*d,.042,-.179,.008,.014,.199,.003,black);
@@ -737,7 +661,6 @@ export function modelFactory(T,audit){
     for(let j=0;j<9;j++)box(d*.072,.054,-.063-j*.016,.003,.008,.008,edge);
     for(const z of [-.047,-.234,-.375])rivet(d*.065,.009,z,.009);
     shell(d*.06,-.021,-.579,.013,.039,.212,.005,black);
-    for(let j=0;j<7;j++)box(d*.068,-.021,-.49-j*.029,.005,.034,.013,khaki,[.23,0,0]);
     for(let j=0;j<3;j++)box(d*.053,.005,.034+j*.016,.004,.046,.01,j?steel:yellow,[-.25,0,0]);
    }
    for(let j=0;j<16;j++)box(0,.092,-.041-j*.022,.084,.014,.012,steel);
@@ -760,7 +683,6 @@ export function modelFactory(T,audit){
    shell(0,-.038,-.264,.076,.061,.262,.011,carbon);
    shell(0,.014,-.275,.067,.071,.269,.012,0x75818b);
    shell(0,.042,-.279,.046,.023,.25,.005,0x535d69);
-   for(let i=0;i<9;i++)box(-.034,.012,-.159-i*.006,.003,.044,.003,black,[.25,0,0]);
    fit(upper(-.156),()=>{for(const x of [-.024,.024]){
     shell(x,.063,-.156,.018,.024,.026,.003,black);
     oval(x,.065,-.142,.008,.008,.003,0xf6eed2);
@@ -782,11 +704,6 @@ export function modelFactory(T,audit){
    shell(0,.027,-.174,.096,.082,.35,.015,0x30353b);
    const center=(front-.343)/2;
    shell(0,.012,center,.087,.098,-front-.327,.02,l?canvas:0x474640);
-   for(let i=0;i<10;i++){
-    const z=-.356-(i+.14)*(-front-.342)/10;
-    shell(-.043,.024,z,.006,.014,.016,.001,black);
-    box(-.044,-.001,z,.004,.007,.015,0x262929);
-   }
    for(let k=0;k<2;k++){
     const x=(k?1:-1)*.049;
     pipe(.022,-.192,.252,.005,0x4a4f51,x);
@@ -835,19 +752,27 @@ export function modelFactory(T,audit){
     const u=-.582;
     fit(upper(u),()=>{
     shell(0,.052,u,.047,.026,.061,.006,steel);
-    shell(0,.078,u,.03,.077,.039,.005,carbon);
+    profile([[u-.024,.059],[u-.012,.111],[u+.014,.108],[u+.021,.091],[u+.025,.062]],.029,carbon,0,.0023);
+    for(const s of [-1,1]){
+     profile([[u-.019,.062],[u-.008,.09],[u+.005,.089],[u+.015,.064]],.003,0x3f474e,s*.016,.0005);
+     coin(art,.0172*s,.072,u,.0061,0x697374);
+
+    }
     for(const x of [-1,1])shell(.019*x,.115,u,.009,.031,.027,.002,black,[0,0,-x*.18]);
     shell(0,.115,u,.006,.026,.012,.002,steel);
     });
     fit(upper(-.105),()=>{
     shell(0,.088,-.105,.057,.022,.061,.006,black);
+    for(const s of [-1,1]){
+     shell(.03*s,.092,-.103,.008,.019,.032,.003,0x333a40);
+     coin(art,.034*s,.092,-.103,.0071,0x4d565a);
+    }
     for(const x of [-1,1])shell(x*.024,.105,-.096,.012,.039,.042,.004,0x35393a,[0,0,-x*.17]);
     });
    }
   }
   if(p){
    for(const d of [-1,1]){
-    for(let j=0;j<6;j++)box(d*.034,.016,-.345-j*.009,.003,.033,.004,gun,[.24,0,0]);
     rivet(d*.039,-.034,-.176);
     rivet(d*.039,-.031,-.278);
     shell(d*.036,-.023,-.212,.012,.017,.048,.003,steel);
@@ -864,8 +789,6 @@ export function modelFactory(T,audit){
     for(let j=0;j<4;j++)box(.045*d,.013,.049+j*.019,.003,.027,.008,carbon,[-.22,0,0]);
     for(let j=0;j<10;j++){
      const z=-.36-j*(l?.03:.022);
-     box(.044*d,.026,z,.005,.022,.016,black);
-     box(.046*d,.026,z,.002,.012,.007,0x303237);
      if(j%3===0)rivet(d*.045,-.009,z,.005);
     }
     shell(d*.045,-.018,-.44,.009,.018,.152,.002,carbon);
@@ -945,10 +868,14 @@ export function modelFactory(T,audit){
    const z=l?.018:-.021;
    fit(lensFrame,()=>{
    pipe(y,z,.019,.065,0x212529);
-   for(let j=0;j<44;j++){
-    const t=j*2*pi/44;
-    box(.065*cos(t),y+.065*sin(t),z,.003,.005,.016,j%11===0?color:steel,[0,0,t]);
-   }
+   curvedBand(art,0,y,z,.069,.021,0x323941,48,.042);
+    curvedBand(art,0,y,z-.013,.067,.004,color,0,0);
+    curvedBand(art,0,y,l?-.47:-.451,.078,.032,0x292f33,40,.038);
+    curvedBand(art,0,y,l?-.491:-.473,.076,.005,l?0x7e8765:steel,0,0);
+    for(let j=0;j<12;j++){
+     const a=j*pi/6;
+     box(.068*cos(a),y+.068*sin(a),z,.003,.0031,.012,j%3?steel:color,[0,0,a]);
+    }
    for(const d of [-1,1]){
     for(let j=0;j<6;j++)box(d*.026,.126,-.237+j*.008,.004,.013,.004,0x272c2f);
    }
@@ -974,9 +901,11 @@ export function modelFactory(T,audit){
    });
   }
 
-  detailPass(art,key);
+  detailPass(art,key);castPanels(T,art,key);
   const lip=key==='crown'?.015:p?.014:key==='swift'?.004:key==='forge'?.012:key==='nival'?.006:.008;
   const r=side?.019:key==='swift'?.038:key==='forge'||key==='nival'?.033:.022;
+   curvedBand(art,0,lip,tip+.008,r*1.16,.017,0x2c3439,22,.04);
+   curvedBand(art,0,lip,tip-.004,r*.98,.006,0x454e52,0,0);
   pipe(lip,tip-.001,.008,r,edge);pipe(lip,tip-.005,.002,r*.73,0x0d0e11);
   });
   lowerArt(key,art,grip,true);
@@ -997,6 +926,7 @@ export function modelFactory(T,audit){
      void main(){
       vec2 p=(lensUV-.5)*2.;float r=length(p);
       vec3 eye=normalize(observer),normal=normalize(surface);
+      normal=normalize(normal+vec3(p*.104,0.));
       vec2 bias=eye.xy-normal.xy;
       vec2 q=p+.67*bias;
       float reflection=exp(-pow(abs((q.y-.44*q.x-.5)*3.39),2.));
@@ -1005,7 +935,13 @@ export function modelFactory(T,audit){
       c+=vec3(.079,.251,.329)*reflection*.61+vec3(.15,.27,.35)*streak*.62;
       c+=vec3(.112,.018,.088)*exp(-7.*length(q+vec2(.4,.62)));
       c+=vec3(.56,.77,.84)*exp(-39.*length(q-vec2(-.24,.5)));
-      c*=1.-.76*smoothstep(.59,1.,r);
+      float fresnel=pow(1.-clamp(dot(normal,eye),0.,1.),2.);
+      vec2 disc=q-vec2(.44,-.71);
+      float curved=abs(length(disc)-.87);
+      c+=vec3(.031,.154,.185)*exp(-curved*29.)*smoothstep(.01,.67,r);
+      c+=vec3(.37,.134,.061)*exp(-abs(length(p-.18*bias)-.812)*37.)*(.11+.54*fresnel);
+      c+=vec3(.043,.057,.066)*fresnel;
+      c*=1.-.73*smoothstep(.59,1.,r);
       c+=vec3(.102,.135,.106)*(1.-smoothstep(.002,.022,abs(r-.933)));
       gl_FragColor=vec4(c,1.);
       #include <tonemapping_fragment>
@@ -1022,20 +958,26 @@ export function modelFactory(T,audit){
    }
   }
 
-  const stamp=document.createElement('canvas');stamp.width=512;stamp.height=128;
+  const stamp=document.createElement('canvas');stamp.width=768;stamp.height=192;
   const ink=stamp.getContext('2d');
-  ink.fillStyle=p?'#20282c':'#eee8df';ink.font='bold 62px monospace';
-  ink.fillText(w.name,14,62);
-  ink.font='bold 31px monospace';ink.fillText('BRCH / 0'+(Object.keys(WEAPONS).indexOf(key)+1)+'  E-62',14,106);ink.fillStyle=w.color;
-  for(let j=0;j<21;j++)ink.fillRect(373+j*6,18,1+(j*7%4),67);
-  for(let j=0;j<3;j++)ink.fillRect(371+j*43,94,36,9);
-  ink.fillRect(0,8,6,103);
+  const id=Object.keys(WEAPONS).indexOf(key)+1;
+  ink.fillStyle='#d2cdc2';ink.font='bold 84px monospace';
+  ink.fillText(w.name,33,89);
+  ink.font='bold 45px monospace';ink.fillText('BRCH  0'+id+'   F-64',35,157);
+  ink.fillStyle=w.color;ink.fillRect(5,15,9,148);
+  for(let j=0;j<3;j++)ink.fillRect(566+j*58,149,49,9);
+  ink.fillStyle='#c1c8c7';
+  for(let j=0;j<11;j++)for(let k=0;k<11;k++){
+   const tile=(j<3&&k<3)||(j>7&&k<3)||(k>7&&j<3);
+   const centre=(j===1||j===9)&&(k===1||k===9);
+   if(tile?!centre:(j*59+k*29+j*k*31+id*57)%23>11)ink.fillRect(586+j*11,16+k*11,11,11);
+  }
   ink.globalCompositeOperation='destination-out';
-  for(let j=0;j<344;j++)ink.fillRect(j*37%512,j*71%128,j%4+1,2);
+  for(let j=0;j<402;j++)ink.fillRect(j*37%768,j*71%192,j%4+1,2);
   const map=new T.CanvasTexture(stamp);map.anisotropy=4;map.colorSpace=T.SRGBColorSpace;
-  const decal=new T.Mesh(new T.PlaneGeometry(side?.085:.111,side?.021:.027),new T.MeshBasicMaterial({map,transparent:true,opacity:.92,depthWrite:false}));
+  const decal=new T.Mesh(new T.PlaneGeometry(side?.085:.111,side?.021:.027),new T.MeshBasicMaterial({map,transparent:true,opacity:.79,depthWrite:false}));
   decal.rotation.y=-pi/2;
-  const stamps={pistol:[-.035,.012,-.27],crown:[-.037,.015,-.377],ar:[-.05,.043,-.161],sniper:[-.05,.043,-.161],swift:[-.055,.011,-.236],forge:[-.065,.011,-.159],nival:[-.054,.006,-.187]};
+  const stamps={pistol:[-.03955,.013,-.273],crown:[-.037,.015,-.377],ar:[-.05,.043,-.161],sniper:[-.05,.043,-.161],swift:[-.055,.011,-.236],forge:[-.065,.011,-.159],nival:[-.054,.006,-.187]};
   decal.position.set(...stamps[key]);
   decal.applyMatrix4(bodyTransform);display.add(decal);
   const other=decal.clone();other.rotation.y=pi/2;other.position.x*=-1;display.add(other);
@@ -2012,6 +1954,6 @@ export function modelFactory(T,audit){
 
  const models=new Map();
  function equip(key){if(!models.has(key))models.set(key,view(key));return models.get(key);}
- return {bot,equip,utilityArt,token,blade,bladeView,skins,textiles,runner};
+ return {bot,equip,reflectedLight,utilityArt,token,blade,bladeView,skins,textiles,runner};
 }
 

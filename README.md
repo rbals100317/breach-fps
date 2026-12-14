@@ -1,8 +1,17 @@
-# BREACH 6.3 · RESONANCE
+# BREACH 6.4 · FOUNDRY
 
-**[게임 시작](https://rbals100317.github.io/breach-fps/)**　·　[소리 비교](https://rbals100317.github.io/breach-fps/#audio)　·　[대원 확대](https://rbals100317.github.io/breach-fps/#crew)　·　[발사 장면](https://rbals100317.github.io/breach-fps/#fire)　·　[폭발 장면](https://rbals100317.github.io/breach-fps/#effects)
+**[게임 시작](https://rbals100317.github.io/breach-fps/)**　·　[3D 모델 확대](https://rbals100317.github.io/breach-fps/#studio)　·　[소리 비교](https://rbals100317.github.io/breach-fps/#audio)　·　[대원 확대](https://rbals100317.github.io/breach-fps/#crew)　·　[발사 장면](https://rbals100317.github.io/breach-fps/#fire)　·　[폭발 장면](https://rbals100317.github.io/breach-fps/#effects)
 
 [오프라인 실행판](https://rbals100317.github.io/breach-fps/BREACH.html)을 내려받아 데스크톱 Chrome 또는 Edge로 열 수 있습니다. 직접 빌드하려면 프로젝트 폴더에서 `node build-standalone.mjs`를 실행하세요.
+
+## 6.4 · 일곱 모델의 표면과 조명
+
+[무기고의 확대 화면](https://rbals100317.github.io/breach-fps/#studio)에서 스튜디오, 자연광, 야간 조명을 바꿔 보세요. 같은 모델의 금속 마감, 미세한 흠집, 고무와 나뭇결이 빛에 따라 다르게 보입니다. 측면 패널의 홈과 가장자리, 장식 띠에는 입체적인 단차를 넣었습니다.
+
+- **Z** 키 또는 **모델 확대** 버튼으로 큰 화면을 열 수 있습니다. 드래그로 돌리고 마우스 휠로 확대합니다. 확대 화면에서 우클릭 드래그나 Shift와 드래그로 모델을 옮길 수 있습니다.
+- **← / →** 키로 같은 각도와 조명을 유지한 채 일곱 모델을 비교합니다. 더블 클릭은 시점을 초기화하고 Esc는 확대 화면을 닫습니다.
+- 경기의 1인칭 화면에도 같은 모델과 표면을 사용합니다. 다섯 맵의 햇빛 방향과 실내외 밝기에 맞춰 장갑, 소매와 장비의 밝기가 함께 변합니다.
+- 확대 화면의 세부 그림자는 그래픽 설정이 낮음일 때 꺼집니다. 이 버전은 외형과 조명에 집중했으며 경기 규칙과 판정은 그대로입니다.
 
 ## 6.3 · 소리와 화면의 변화
 

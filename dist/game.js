@@ -58,6 +58,33 @@ const station=stationDisplay(THREE,scene,$);
 const viewScene=new THREE.Scene(),viewCamera=new THREE.PerspectiveCamera(58,camera.aspect,.015,5);
 const viewLight=new THREE.DirectionalLight(0xfff3d7,3.25),viewAmbient=new THREE.HemisphereLight(0xe1efff,0xbbaf9e,2.07);
 const invLight=new THREE.Quaternion();
+const samplePoint=new THREE.Vector3(),lightTarget=new THREE.Vector3(),lightOrigin=new THREE.Vector3();
+let sunCoverage=1,skyCoverage=1,skyLevel,sunGoal=1,skyGoal=1;
+function shadeViewModel(dt){
+ const axis=world.sunDirection,refresh=skyLevel!==currentLevel;
+ if(refresh||lightOrigin.distanceToSquared(camera.position)>.024){
+  lightOrigin.copy(camera.position);
+  let visible=0;
+  for(const offset of [-.26,0,.26]){
+   samplePoint.copy(lightOrigin);
+   samplePoint.x+=offset*axis.z;samplePoint.z-=offset*axis.x;
+   samplePoint.y-=.18;
+   lightTarget.copy(samplePoint).addScaledVector(axis,43);
+   if(!lineBlocked(samplePoint,lightTarget,currentLevel))visible++;
+  }
+  sunGoal=visible/3;
+  lightTarget.copy(lightOrigin);lightTarget.y+=6.5;
+  skyGoal=lineBlocked(lightOrigin,lightTarget,currentLevel)?.59:1;
+  skyLevel=currentLevel;
+ }
+ sunCoverage=refresh?sunGoal:THREE.MathUtils.damp(sunCoverage,sunGoal,12,dt);
+ skyCoverage=refresh?skyGoal:THREE.MathUtils.damp(skyCoverage,skyGoal,7,dt);
+ invLight.copy(camera.quaternion).invert();
+ viewLight.position.copy(axis).applyQuaternion(invLight);
+ viewLight.intensity=(currentLevel.id==='akari'?1.94:2.77)*(.14+.86*sunCoverage);
+ viewAmbient.intensity=2.18*skyCoverage;
+ rimLight.intensity=.61+.47*sunCoverage;
+}
 const bounceLight=new THREE.PointLight(0xff8e47,0,2.2,1.53);
  const flashPosition=new THREE.Vector3(),flashAxis=new THREE.Vector3();
  viewScene.add(bounceLight);
@@ -814,7 +841,6 @@ function updateCamera(dt){
  camera.updateProjectionMatrix();
 }
 function updateModels(dt){
- const dir=yaw-.77;viewLight.position.set(Math.sin(dir)*2,3,Math.cos(dir)*2);
  const alpha=stepAccumulator*60;
  for(const a of match.actors)if(a.id){
   const model=botModels.get(a.id);
@@ -1014,15 +1040,20 @@ function animate(now){
  const scale=settings.quality==='auto'?adaptive.sample(elapsed,!paused&&!shopOpen&&!settingsOpen&&match.phase==='live'):1;
  world.render(camera,renderTime,match.utility.clouds,scale,botModels,visibleWave(camera));renderer.clearDepth();
  if(match.player.alive){
+  shadeViewModel(dt);
   const reach=burstLight.position.distanceTo(camera.position);
   const power=burstLight.intensity*Math.max(0,1-reach/7.2)**2;
   bounceLight.intensity=Math.min(2.61,power*.157);
   if(power>.003){
    bounceLight.position.copy(burstLight.position).sub(camera.position)
-    .applyQuaternion(invLight.copy(camera.quaternion).invert()).normalize().multiplyScalar(.96);
+    .applyQuaternion(invLight).normalize().multiplyScalar(.96);
    bounceLight.position.y+=.14;
   }
+  const look=currentLevel.id;
+  modelKit.reflectedLight((look==='akari'?.59:look==='alpine'?1.18:.88)*(.32+.46*skyCoverage+.22*sunCoverage),
+   look==='solara'?.93:look==='orbit'?.16:look==='akari'?.23:.48,yaw);
   renderer.render(viewScene,viewCamera);
+  modelKit.reflectedLight();
  }
  }else{
   menuTime+=dt;
@@ -1051,7 +1082,7 @@ function openLink(){
  if(link==='tour'||link.startsWith('tour-')&&arena){startTour();return;}
  if(link==='run'||link.startsWith('run-')&&arena){station.render(null);course.open(currentLevel,world);return;}
  if(link==='audio')openSettings('menu');
- if(['motion','effects','hands','fire','casings','gloves','sound'].includes(link))armory.showcase(link);
+ if(['motion','effects','hands','fire','casings','gloves','sound','studio'].includes(link))armory.showcase(link);
  if(link==='crew')armory.portrait();
  if(link==='relay')document.querySelector('[data-mode="relay"]').click();
  if(link==='cpu')$('openLab').click();

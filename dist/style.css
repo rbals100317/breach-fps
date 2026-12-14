@@ -782,3 +782,17 @@ body:has(#armory:not(.hidden),#lab:not(.hidden),#results:not(.hidden)) #fps{disp
  #tour :is(#tourPrev,#tourNext,#tourPause,#tourBack){width:34px}
  #tourMap{font-size:min(11vw,13vh);margin:2vh 0}
 }
+#showModel,#lightStudy{position:absolute;display:flex;align-items:center;z-index:3}
+#showModel{top:14px;right:121px;gap:7px;background:#0b1723dc;border:1px solid #cae5ff30;color:#e5f2fa;font-size:12px;font-weight:700;padding:6px 9px}
+#showModel svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.6}
+#showModel:hover,#showModel:focus-visible{border-color:var(--finish);color:var(--finish)}
+#finishTitle{position:absolute;top:5.8%;left:4%;display:grid;gap:5px;color:#ecf2f6;text-shadow:0 2px 11px #0d161f;pointer-events:none}
+#finishTitle small{font-size:10px;letter-spacing:.19em;color:var(--finish);font-weight:800}
+#finishTitle b{font-size:clamp(23px,3.3vw,48px);line-height:1.18;font-weight:900;letter-spacing:-.04em;font-style:italic}
+#finishTitle span{font-size:12px;color:#b6c5d1}
+#lightStudy{bottom:5%;right:3%;padding:3px;background:#0c151ecc;border:1px solid #c9e4f232;gap:2px}
+#lightStudy button{padding:7px 14px;background:transparent;color:#c3d0d9;border:1px solid transparent;font-size:12px;font-weight:600}
+#lightStudy button:hover{color:white}
+#lightStudy button[aria-pressed=true]{color:var(--finish);border-color:currentColor;background:#ffffff0a}
+#armory.model-study #armLegend,#showModel[hidden],#lightStudy[hidden],#finishTitle[hidden],#panHelp[hidden]{display:none}
+@media(max-width:740px){#showModel{right:110px}#lightStudy button{padding:5px 8px;font-size:11px}#finishTitle small,#finishTitle span{display:none}#finishTitle{top:15px}}
