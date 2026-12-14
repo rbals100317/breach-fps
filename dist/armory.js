@@ -175,7 +175,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   if(model){model.g.visible=true;model.flash.visible=false;take.add(model.g);}
   else if(knife){closeRig??=kit.bladeView(take);mock.player.blade=selected;}
   if(action==='swing')lastSwing=!lastSwing;
-  const duration=item?{frag:2.55,flash:1.38,smoke:11}[selected]:poseDuration(selected,action);
+  const duration=item?{frag:3.54,flash:1.38,smoke:11}[selected]:poseDuration(selected,action);
   const hasSound=action==='effect'&&selected==='frag'||action==='fire'||action==='walk'||action==='reload'&&selected==='crown';
   preview={action,elapsed:0,last:null,model,duration,hasSound,audible:hasSound&&user};
   if(preview.audible)fx.start(selected);
@@ -234,7 +234,7 @@ export function createArmory(T,renderer,kit,$,show,stageEffect,chime,tryRange,fx
   }
   $('armSeconds').textContent=Math.min(p.elapsed,p.duration).toFixed(2)+'s';
   if(p.action==='effect'){
-   stageEffect(selected,p.elapsed,cam.aspect);
+   stageEffect(selected,p.elapsed,cam.aspect,p.audible&&p.elapsed>before?before:null);
    return null;
   }
   const charge=p.action==='inspect'?Math.sin(ratio*Math.PI):p.action==='draw'?Math.sin(draw*Math.PI):

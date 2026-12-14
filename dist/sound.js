@@ -1,3 +1,4 @@
+import {createAcousticStage} from './acoustic.js';
 import {WEAPONS,clamp} from './core.js';
 
 // Original offline-ready effects, rendered once per variation. The direct
@@ -145,7 +146,7 @@ export function fxCeiling(ctx){
  return limiter;
 }
 export function soundRack(ctx,master){
- const jitter=fxRandom(344713),foley=foleyRack(ctx,master);
+ const stage=createAcousticStage(ctx,master),jitter=fxRandom(344713),foley=foleyRack(ctx,master,stage);
  const samples=new Map(),voices=new Set(),turns=new Map();
  const reports=ctx.createGain();
  reports.connect(master);
@@ -190,9 +191,9 @@ export function soundRack(ctx,master){
  }
  function clear(){
   for(const v of voices)release(v,ctx.currentTime);
-  voices.clear();foreground=null;foley.clear();
+  voices.clear();foreground=null;foley.clear();stage.clear();
  }
- function shot(key,distance=0,when=0,room='open',pan=0,blocked=false){
+ function shot(key,distance=0,when=0,room='open',pan=0,blocked=false,clip=null,comparisonTake=null){
   if(!acoustics[key]||!reports.gain.value||!master.gain.value||ctx.state==='closed')return;
   const far=distance>0;
   if(voices.size>=40){
@@ -201,15 +202,16 @@ export function soundRack(ctx,master){
    const drop=oldest||voices.values().next().value;
    release(drop,ctx.currentTime);voices.delete(drop);
   }
-  const take=(far?'cpu:':'local:')+key,index=turns.get(take)||0;
-  turns.set(take,(index+1)%3);
+  const take=(far?'cpu:':'local:')+key,index=comparisonTake??(turns.get(take)||0);
+  if(comparisonTake===null)turns.set(take,(index+1)%3);
   const source=ctx.createBufferSource(),env=ctx.createGain();
   source.buffer=buffer(key,index,room);
-  let at=Math.max(ctx.currentTime,when,readyAt);
+  let at=Math.max(ctx.currentTime,when,readyAt)+(clip?.delay||0);
   let stereo,filter;
   if(far){
    source.playbackRate.value=1+jitter()*.021;
    env.gain.value=(blocked?.19:.43)/(1+(distance/20)**2);
+   if(clip){source.connect(env);}else{
    filter=ctx.createBiquadFilter();
    filter.type='lowpass';filter.frequency.value=Math.max(650,(blocked?1950:9400)/(1+distance/15));filter.Q.value=-3;
    source.connect(filter);
@@ -217,6 +219,7 @@ export function soundRack(ctx,master){
     stereo=ctx.createStereoPanner();stereo.pan.value=clamp(pan,-.86,.86);
     filter.connect(stereo);stereo.connect(env);
    }else filter.connect(env);
+   }
   }else{
    // Retire only the previous local tail. On a slow render frame, two
    // simulation ticks can arrive together. Keep their attacks distinct.
@@ -226,15 +229,16 @@ export function soundRack(ctx,master){
    }
    env.gain.value=1;source.connect(env);
   }
-  env.connect(reports);
+  const releaseRoom=clip&&stage.route(env,reports,clip,'shot',reports.gain.value);
+  if(!releaseRoom)env.connect(reports);
   const voice={source,env,at,background:far};
   voices.add(voice);
   if(!far)foreground=voice;
   source.onended=()=>{
    if(voice===foreground)foreground=null;
-   voices.delete(voice);source.disconnect();env.disconnect();filter?.disconnect();stereo?.disconnect();
+   releaseRoom?.();voices.delete(voice);source.disconnect();env.disconnect();filter?.disconnect();stereo?.disconnect();
   };
   source.start(at);
  }
- return {shot,mix,clear,warm,prime,foley};
+ return {shot,mix,clear,warm,prime,foley,stage};
 }

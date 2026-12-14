@@ -261,7 +261,9 @@ export function createScars(T,root,level,floor,index){
    if(glass)broken.get(face.p).spot=cursor;
    mark(point,normal,face?.p.type,glass?.102:.146+.048*noise(cursor),hit.object===floor);
   }
-  return {point,glass,normal};
+  return {point,glass,normal,shattered:!!(glass&&broken.get(face.p)?.gone),
+   surface:glass?'glass':hit.object===floor?(level.id==='alpine'?'powder':level.id==='orbit'?'metal':'stone'):
+    ['wood','timber'].includes(face?.p.type)?'wood':['metal','paint'].includes(face?.p.type)?'metal':'stone'};
  }
  function blast(e){
   const base=groundY(level,e.x,e.z);

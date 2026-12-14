@@ -188,6 +188,12 @@ export function buildOrbit({T,root,level,geo,styles,put,block,beam,badge,glow,fa
    for(let i=0;i<=bays;i++)part((i/bays-.5)*(span-.14),h-1.22,.044,.125,1.4,.117,iron,'fine');
    part(0,h-.592,.093,span-.28,.06,.073,lamp,'unlit');
    part(0,h-1.86,.063,span,.131,.092,iron,'fine');
+   part(0,h-1.792,.091,span-.12,.028,.155,slab,'fine');
+   part(0,h-.661,.054,span-.12,.045,.082,iron,'fine');
+   for(let k=1;k<bays;k++){
+    const u=(k/bays-.5)*(span-.14);
+    part(u,h-1.755,.115,.136,.081,.031,trim,'fine');
+   }
    for(const side of [-1,1]){
     const u=side*(span*.5-.42);
     part(u,h-1.27,.13,.55,1.78,.23,skin);

@@ -91,10 +91,11 @@ const burstFrag=`
     c+=vec3(.11,.108,.106)*max(0.,p.y*.53+billow+.17)*life;
     a*=smoothstep(.073,.353,f-.137*life);
    }else if(id==4.){
-    float wave=abs(r+.064*billow-.809);
+    float wave=abs(r+.14*billow+.036*hi.r-.809);
     float front=1.-smoothstep(.002,.019+.063*life,wave);
-    a*=(front+.4*exp(-10.*wave))*(.86+.731*billow);
-    c=mix(vec3(.47,.214,.076),vec3(1.,.784,.439),front);
+    float dust=clamp(.27+billow*1.81+hi.g*.67,0.,1.);
+    a*=(front*.57+.63*exp(-10.*wave))*(.19+.97*dust);
+    c=mix(vec3(.27,.185,.107),vec3(.85,.633,.36),front*dust);
    }else{
     float rim=clamp(.49+.4*p.y+.91*billow+.47*low.y,0.,1.);
     c=mix(vec3(.068,.049,.042),vec3(.38,.298,.213),rim);
@@ -208,7 +209,7 @@ export function createBursts(T,scene,light=null){
   }
   if(frag){
    const blast=a/.53,heat=Math.max(0,1-blast)**2,soft=dim?.69:1;
-   const power=(21.6*heat+1.67*Math.exp(-a*4.5)*(1+Math.cos(61*a)))*soft;
+   const power=(32.6*heat+8.18*Math.exp(-a*3.71)*(1+.39*Math.cos(61*a)+.23*Math.sin(29*a)))*soft;
    if(light&&power>light.intensity){
     light.position.set(x,y+.82,z);light.intensity=power;
    }
@@ -224,8 +225,8 @@ export function createBursts(T,scene,light=null){
    if(y-ground<1.6){
     // A single footprint under the expanding pressure front and its dust.
     haze.write(7,x,base,z,u,3.62,3.16,seed,.77*(1-u)**2,.151+seed);
-    haze.write(4,x,base+.022,z,w,r,r,seed,.79*(1-w),seed);
-    glow.write(4,x,base+.052,z,w,r*.952,r*.952,seed,.61*(1-w)**2*soft,seed);
+    if(w<1)haze.write(4,x,base+.022,z,w,r,r,seed,.79*(1-w),seed);
+    if(w<1)glow.write(4,x,base+.052,z,w,r*.952,r*.952,seed,.61*(1-w)**2*soft,seed);
     for(let i=0;i<11;i++){
      const j=i+seed,c=rand(56+j),ang=j*2.4,t=(a-.014*c)/(.86+.51*c);
      if(t<0||t>=1)continue;
@@ -277,10 +278,11 @@ export function createBursts(T,scene,light=null){
    if(t<0||t>=1)continue;
    const radius=1.342+4.16*c,drift=1-(1-t)**2.63,d=radius*drift;
    const h=.129+3.46*b*b+.346*c,vy=4*h*(1-2*t)/Math.max(.25,2.63*radius*(1-t)**1.63);
-   const size=.024+c*.059,span=.035+(.29+1.23*c)*(1-t)**3.37;
+   const foil=rand(j+54);
+   const size=.017+foil*.051,span=.035+(.23+1.13*c)*(.21+foil*foil)*(1-t)**3.37;
    const sy=y+.178+4*t*(1-t)*h-t*(y-ground);
    glow.write(2,x+Math.sin(ang)*d,sy,z+Math.cos(ang)*d,t,
-    span,size,0,1.57*(1-t)**.5,ang,vy);
+    span,size,0,(.81+.97*foil)*(1-t)**.5,ang,vy);
   }
  }
  function update(dt){
@@ -305,7 +307,12 @@ export function createBursts(T,scene,light=null){
   haze.flush();glow.flush();
  }
  function clear(){pulse.life=1;for(const s of slots)s.duration=0;for(const f of highlights)f.life=1;update(0);cursor=index=0;}
- return {emit,update,clear,glint,illuminate,quality(q){lightweight=q==='low';}};
+ function wave(){
+  let recent=null;
+  for(const s of slots)if(s.kind==='frag'&&s.age<s.duration&&s.age<.83&&(!recent||s.age<recent.age))recent=s;
+  return recent;
+ }
+ return {emit,update,clear,glint,illuminate,wave,quality(q){lightweight=q==='low';}};
 }
 
 // Only the active prefix changes. Hidden or offscreen meshes may skip an upload,

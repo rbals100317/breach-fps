@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="해상 관측소 오비트를 포함한 전장 5개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전과 거점전. 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 6.2 — ECHO</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="해상 관측소 오비트를 포함한 전장 5개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전과 거점전. 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 6.3 — RESONANCE</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
@@ -267,12 +267,15 @@
 <div class="setting"><label for="stepVolume">발걸음</label><input id="stepVolume" type="range" min="0" max="1" step="0.05" value=".85"><output id="stepValue">85%</output></div>
 <div class="setting"><label for="brassVolume">탄피 충돌음</label><input id="brassVolume" type="range" min="0" max="1" step="0.05" value=".7"><output id="brassValue">70%</output></div>
 <div class="setting"><label for="shotVolume">발사음</label><input id="shotVolume" type="range" min="0" max="1" step="0.05" value="1"><output id="shotValue">100%</output></div>
+<div class="setting"><label for="spatial">공간 음향</label><select id="spatial"><option value="headphones">헤드폰 · 3D 입체 음향</option><option value="stereo">스피커 · 스테레오</option></select></div>
 <section id="listenFX" aria-label="효과음 미리 듣기">
  <div><b>미리 듣기</b><select id="sampleFloor" aria-label="발걸음과 탄피 소리 바닥 선택">
   <option value="deck">금속 갑판</option><option value="powder">눈길</option><option value="rain">빗길</option>
   <option value="stone">돌바닥</option><option value="pier">부두</option><option value="hall">실내 통로</option><option value="stair">계단</option>
  </select><button data-clip="walk">발걸음</button><button data-clip="brass">탄피</button></div>
- <div><b>공간과 충격</b><button data-clip="open">야외 발사음</button><button data-clip="hall">실내 발사음</button><button data-clip="glass">유리</button><button data-clip="blast">폭발</button></div>
+ <div><b>공간 비교</b><button data-clip="pass" title="왼쪽에서 뒤쪽을 지나 오른쪽으로 이동합니다">지나가는 발걸음</button><button data-clip="wall" title="같은 소리를 열린 곳과 벽 뒤에서 비교합니다">벽 앞과 뒤</button><button data-clip="lane">골목 잔향</button></div>
+ <div><b>공간과 충격</b><button data-clip="open">야외 발사음</button><button data-clip="hall">실내 발사음</button><button data-clip="glass">유리 파손</button><button data-clip="blast">폭발</button></div>
+ <div><b>표면 충돌음</b><button data-clip="material-stone">돌</button><button data-clip="material-wood">나무</button><button data-clip="material-metal">금속</button><button data-clip="material-glass">유리 균열</button><button data-clip="material-powder">눈</button></div>
 </section>
 <div class="setting"><label for="quality">그래픽</label><select id="quality"><option value="ultra">최고 · 고해상도 그림자와 반사</option><option value="high" selected>높음 · 그림자와 반사</option><option value="auto">자동 · 60 FPS 목표, 배경 해상도 조절</option><option value="low">성능 · 그림자와 반사 끄기</option></select></div><div class="setting"><label for="fov">시야각</label><input id="fov" type="range" min="62" max="94" step="1" value="75"><output id="fovValue">75°</output></div>
 <div class="setting"><label for="handSide">주로 쓰는 손 · H</label><select id="handSide"><option value="right">오른손</option><option value="left">왼손</option></select></div>

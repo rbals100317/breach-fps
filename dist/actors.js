@@ -30,7 +30,9 @@ function artPivot(T,x,y,z,sx,sy,sz){
 }
 
 // Original game-only silhouettes. Geometry is merged by pose group to minimise draw calls.
+import {bevelLibrary,shadeGarment,outfitDetail} from './sculpt.js';
 export function modelFactory(T,audit){
+ const bevelPart=bevelLibrary(T);
  const skins=createSkinRack(T,[...Object.keys(WEAPONS),...BLADE_KEYS]);
  const pi=Math.PI,sin=Math.sin,cos=Math.cos,v=(x,y,z)=>new T.Vector3(x,y,z);
  const dotShell=new T.SphereGeometry(.5,6,4),piping=new T.CylinderGeometry(.5,.5,1,6);
@@ -55,6 +57,14 @@ export function modelFactory(T,audit){
     'diffuseColor.rgb+=.012*step(.985,n)*step(.5,fract(texPos.z*300.));'));
    if(mat===fabric){
     s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+     vec2 pores=vec2(local.x+.374*local.y,local.y-.21*local.x);
+     float weaveSlope=.5+.5*sin(pores.x*1637.)*cos(pores.y*1374.);
+     float shadePatch=smoothstep(.012,.055,diffuseColor.g);
+     vec3 eye=normalize(vViewPosition);
+     vec3 fiberNormal=normalize(normal+vec3(.047*(weaveSlope-.5),.046*(n-.5),0.)*resolved);
+     float softSheen=pow(max(0.,dot(reflect(-eye,fiberNormal),normalize(vec3(-.42,.68,.7)))),15.);
+     outgoingLight*=.89+.16*shadePatch;
+     outgoingLight+=vec3(.061,.072,.078)*softSheen*(.83-.53*shadePatch);
      float fresnel=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
      float meshFade=1.-smoothstep(.00034,.00186,length(fwidth(local)));
      float weave=.52+.48*sin(2590.*local.x+1310.*local.y)*cos(2230.*local.y-1760.*local.x);
@@ -69,6 +79,14 @@ export function modelFactory(T,audit){
     `);
    }
    if(mat===coating){
+    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_maps>',`
+     #include <normal_fragment_maps>
+     vec3 grainX=normalize(dFdx(vViewPosition)+vec3(.0000001));
+     vec3 grainY=normalize(dFdy(vViewPosition)+vec3(.0000001));
+     float fleck=(n-.5)*.093*resolved;
+     float machining=.029*resolved*cos(local.y*2569.+.16*sin(texPos.z*421.));
+     normal=normalize(normal+grainX*(fleck+machining)+grainY*fleck*.56);
+    `);
     s.uniforms.contactMap={value:this.userData.field};
     s.vertexShader='attribute vec3 boxPosition,boxExtents; attribute float finishCode; varying vec3 vBox,vExtent,vNorm; varying float vFinish;\n'+
      s.vertexShader.replace('texPos=position;','texPos=position;vBox=boxPosition;vExtent=boxExtents;vNorm=normal;vFinish=finishCode;');
@@ -121,6 +139,16 @@ export function modelFactory(T,audit){
      outgoingLight+=vec3(.125,.094,.057)*max(0.,reflected.x)*satin*brushed*.46;
      outgoingLight*=.88+.13*sheen;
      outgoingLight+=vec3(.85,.926,1.)*(.006+.053*softbox+.018*strip+.068*rim+.068*scar)*(.36+.81*sheen);
+     // Broad sky reflection, narrow moving edge highlights, and dark
+     // polymer inserts retain separate values under the same key light.
+     float along=reflected.y+.36*reflected.x;
+     float softEdge=1.-smoothstep(.014,.129,abs(along+.38));
+     float lineLight=exp(-32.*abs(reflected.x-.27*reflected.z-.431));
+     float polish=clamp(.72*satin+.47*metalnessFactor,.06,1.);
+     float curveLight=smoothstep(.18,.88,abs(dot(normal,vec3(.18,.89,.42))));
+     outgoingLight*=.80+.14*top+.077*curveLight;
+     outgoingLight+=polish*vec3(.133,.178,.204)*(.31*softEdge+.68*lineLight+.59*pow(grazing,.51));
+     outgoingLight+=vec3(.121,.107,.085)*max(0.,reflected.x)*chips;
      vec3 localNormal=normalize(vNorm);
      vec3 invBox=vec3(1./.34,1./.68,1./1.76);
      vec3 stp=texPos+vec3(.17,.34,1.34);
@@ -165,13 +193,17 @@ export function modelFactory(T,audit){
    float tape=abs(cloth.x+.024+.005*sin(29.*cloth.y));
    float seam=1.-smoothstep(.003-aa,.003+aa,tape);
    float twill=sin(561.*(cloth.x-cloth.y))*cos(491.*cloth.y);
-   float fold=.16*twill*(1.-smoothstep(.001,.006,aa));
+   float wrinkle=sin(cloth.y*98.+.83*cos(cloth.x*43.)+1.8*sin(cloth.x*18.+cloth.y*7.));
+    float herringbone=sin(1250.*(cloth.y+.26*abs(fract(cloth.x*56.)-.5)/56.));
+    float fold=(.093*twill+.052*herringbone)*(1.-smoothstep(.001,.006,aa))+.089*wrinkle;
+    float seamStitch=(1.-smoothstep(.00028,.00076+aa,abs(tape-.00465)))*smoothstep(.18,.42,fract(cloth.y*223.));
    vec2 cells=floor(cloth*vec2(122.,143.));
    float tiles=fract(sin(dot(cells,vec2(94.1,281.16)))*911.663);
    float camo=.81+.11*step(.38,tiles)+.11*step(.79,tiles);
    float embroidery=1.-smoothstep(.0018-aa,.0018+aa,abs(tape-.009));
    vec3 clothDye=outgoingLight*vec3(.70,.83,1.04)*(camo+fold);
-   clothDye=mix(clothDye,clothDye*.34,seam);
+       clothDye=mix(clothDye,clothDye*.24,seam);
+    clothDye+=vec3(.08,.096,.085)*seamStitch*(1.-smoothstep(.0004,.0017,aa));
    clothDye+=vec3(.076,.121,.164)*embroidery*(1.-smoothstep(.101,.19,cloth.y));
    outgoingLight=mix(outgoingLight,clothDye,sleeve);
    #include <opaque_fragment>
@@ -250,7 +282,11 @@ export function modelFactory(T,audit){
    }
    if(g.index)for(const i of g.index.array)idx.push(offset+i);
   }
-  const box=(...a)=>insert(cube,...a),oval=(...a)=>insert(mat===crowd?(Math.max(a[3],a[4],a[5])<.081?dotShell:low):sphere,...a);
+  const box=(...a)=>{
+    const w=a[3],h=a[4],d=a[5],min=Math.min(w,h,d);
+    const shaped=mat!==crowd&&min>.0036&&Math.max(w,h,d)>.015;
+    insert(shaped?bevelPart(w,h,d):cube,...a);
+   },oval=(...a)=>insert(mat===crowd?(Math.max(a[3],a[4],a[5])<.081?dotShell:low):sphere,...a);
   function link(a,b,w,d,c,soft=false){
    const start=v(...a),end=v(...b),dir=end.clone().sub(start),p=start.lerp(end,.5);
    insert(soft?(mat===crowd?low:sphere):(mat===crowd&&w<.026?piping:mat===crowd||mat===cuffFabric||mat===fabric&&w<.004?tubeLow:tube),p.x,p.y,p.z,w,dir.length()*(soft?1.15:1),d,c,new T.Quaternion().setFromUnitVectors(up,dir.normalize()));
@@ -312,6 +348,7 @@ export function modelFactory(T,audit){
    for(const [name,array] of [['position',pos],['normal',norm],['color',rgb]])g.setAttribute(name,new T.Float32BufferAttribute(array,3));
    g.setIndex(idx);g.computeBoundingSphere();
    let material=mat;
+   if(mat===crowd||mat===cuffFabric||mat===fabric)shadeGarment(g);
    if(mat===crowd){
     const glass=new Uint8Array(pos.length/3);
     for(const [first,last] of lenses)glass.fill(1,first,last);
@@ -341,7 +378,7 @@ export function modelFactory(T,audit){
    if(inset.length)parent.children.reverse();
    return mesh;
   }
-  return {box,oval,shell,link,profile,contour,sweep,fit,done,accentLayer};
+  return {box,oval,shell,link,profile,contour,sweep,fit,done,accentLayer,insert};
  }
  // Glove sections follow the knuckle and then taper into a flattened
  // finger pad. The far end overlaps the next pivot through the full curl.
@@ -1018,7 +1055,29 @@ export function modelFactory(T,audit){
  const shadow=new T.MeshBasicMaterial({map:new T.CanvasTexture(shade),transparent:true,depthWrite:false});
  const friendMark=new T.MeshBasicMaterial({color:0xa8f6fa}),dummy=new T.MeshBasicMaterial({visible:false});
  // Low-detail shared silhouettes for remote characters.
- const outlines=new Map();
+ const outlines=new Map(),decalQuad=new T.PlaneGeometry();
+ // Use a separate finish on carried props so clothing dye and folds never
+ // cross onto a hard surface in an enlarged portrait or in the world.
+ const carriedFinish=new T.MeshLambertMaterial({vertexColors:true});
+ carriedFinish.customProgramCacheKey=()=>'carried-satin';
+ carriedFinish.onBeforeCompile=s=>{
+  s.vertexShader='varying vec3 objectPoint;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n objectPoint=position;');
+  s.fragmentShader='varying vec3 objectPoint;\n'+s.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 look=normalize(vViewPosition);
+   vec3 reflected=reflect(-look,normal);
+   float satin=smoothstep(.007,.079,diffuseColor.g);
+   float grazing=pow(clamp(1.-abs(dot(normal,look)),0.,1.),3.);
+   float band=1.-smoothstep(.025,.23,abs(reflected.y-.36*reflected.x-.24));
+   float sky=smoothstep(.18,.78,reflected.y);
+   vec2 uvDetail=objectPoint.zy+objectPoint.x*vec2(.47,.31);
+   float resolved=1.-smoothstep(.0004,.004,length(fwidth(uvDetail)));
+   float grain=fract(sin(dot(floor(uvDetail*vec2(324.,1221.)),vec2(3.17,42.19)))*7853.);
+   float glint=pow(max(0.,dot(reflected,normalize(vec3(-.29,.59,.79)))),38.);
+   outgoingLight*=1.+.16*resolved*(grain-.5);
+   outgoingLight+=vec3(.124,.157,.201)*(.19+.77*satin)*(.5*sky+.41*band+.63*grazing+1.11*glint);
+   outgoingLight+=vec3(.093,.078,.058)*max(0.,reflected.x)*satin;
+   #include <opaque_fragment>`);
+ };
  function silhouette(key){
   if(outlines.has(key))return outlines.get(key);
   const art=batch(new T.Group()),{box,link,done,sweep,shell,fit}=art,w=WEAPONS[key],side=w.side;
@@ -1033,7 +1092,7 @@ export function modelFactory(T,audit){
   shell(0,.014,center,thick+.003,.047,span*1.53,.008,tint);
   for(const sign of [-1,1]){
    for(let i=0;i<3;i++)box(sign*(thick*.5+.002),.013,center+span*(.17+.19*i),.006,.037,.013,carbon,[-.41,0,0]);
-   box(sign*(thick*.5+.002),.015,center-.38*span,.006,.014,.051,black);
+   art.insert(decalQuad,sign*(thick*.5+.0035),.015,center-.38*span,.051,.014,1,black,[0,sign*pi/2,0]);
   }
   sweep([0,.012,-.309],[0,.012,-len],[
    [0,.044,.044],[.69,.034,.034],[.741,.029,.029],[.762,.045,.045],
@@ -1056,12 +1115,23 @@ export function modelFactory(T,audit){
    box(0,.056,-.32,.065,.014,.317,carbon);
    for(let j=0;j<8;j++)box(0,.067,-.296-.021*j,.069,.012,.01,steel);
    box(0,.067,-.16,.083,.047,.26,black);
+   for(const s of [-1,1]){
+    box(.042*s,.067,-.139,.003,.018,.161,steel);
+    // A painted stripe needs only its visible face.
+    art.insert(decalQuad,.0438*s,.067,-.153,.081,.007,1,carbon,[0,s*pi/2,0]);
+    for(let j=0;j<3;j++)art.insert(decalQuad,.0438*s,.067,-.092+j*.011,.005,.011,1,j===0?0xb89763:0x7c8180,[.22,s*pi/2,0]);
+   }
    if(w.scope){
     const [,a,b,c]=modelFit[key].top,z=-.196;
     const y=.084+.044*b;
     link([0,y,z+.213*c],[0,y,z-.21*c],.087*a,.087*a,carbon);
     link([0,y,z-.122*c],[0,y,z-.288*c],.124*a,.124*a,black);
-   }else box(0,.098,-.094,.054,.041,.05,carbon);
+   }else{
+    shell(0,.099,-.094,.054,.041,.05,.005,carbon);
+    art.insert(decalQuad,0,.1198,-.094,.044,.038,1,steel,[-pi/2,0,0]);
+    box(0,.098,-.12,.034,.022,.004,0x32505b);
+    art.insert(decalQuad,0,.104,-.1223,.031,.005,1,0x7699a2,[0,pi,0]);
+   }
   }
   });
   lowerArt(key,art,-.135,false);
@@ -1085,7 +1155,16 @@ export function modelFactory(T,audit){
    float chroma=max(diffuseColor.b,diffuseColor.r)-min(diffuseColor.b,diffuseColor.r);
    float enamel=smoothstep(.66,.88,chroma/max(.001,max(diffuseColor.b,diffuseColor.r)))*smoothstep(.109,.25,chroma);
    vec3 bounce=reflect(-normalize(vViewPosition),normal);
-   outgoingLight+=vec3(.057,.076,.096)*fabricEdge;
+   vec2 cotton=vec2(clothUV.x+.49*clothUV.y,clothUV.y-.37*clothUV.x);
+   float ridges=sin(cotton.x*1387.)*sin(cotton.y*1505.);
+   float canvasMask=1.-smoothstep(.06,.146,chroma);
+   float foldLine=sin(45.*localCloth.y+2.4*cos(clothUV.x*29.)+sin(clothUV.y*43.));
+   float flecks=.59*sin(43.*cotton.x+sin(63.*cotton.y)*1.8)+.34*cos(132.*cotton.y)+.19*dye;
+   float clump=smoothstep(.27,.44,flecks)-.57*smoothstep(.77,.92,-flecks);
+   float foldShade=.06*foldLine-.146*clump+.08*ridges*closeness;
+   outgoingLight*=.914+.065*smoothstep(-.08,.26,localCloth.y)+canvasMask*foldShade;
+   outgoingLight+=vec3(.036,.046,.059)*fabricEdge;
+   outgoingLight+=vec3(.032,.044,.056)*pow(max(0.,dot(bounce,normalize(vec3(.2,.84,.58)))),13.)*canvasMask;
    outgoingLight+=.16*enamel*diffuseColor.rgb;
    if(lens>.5){
     // Pan a broad horizon and two softbox reflections over the curved visor.
@@ -1093,10 +1172,18 @@ export function modelFactory(T,audit){
     float skylight=smoothstep(-.04,.075,r.y);
     float glint=pow(max(0.,dot(bounce,normalize(vec3(.43,.37,.82)))),54.);
     float strip=1.-smoothstep(.021,.056,abs(r.y-.27-.094*r.x));
-    float fresnel=pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
+    float fresnel=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),2.);
     outgoingLight=diffuseColor.rgb*(.36+.62*skylight)+vec3(.052,.086,.136)*skylight;
     outgoingLight+=vec3(.68,.82,.97)*(.43*strip+.38*fresnel+.78*glint);
-    outgoingLight+=vec3(.012,.023,.04);
+    vec2 skyline=vec2(atan(r.x,r.z),r.y);
+    float mult=floor(skyline.x*14.);
+    float tower=.03+.16*fract(sin(mult*371.)*103.05);
+    float structure=1.-smoothstep(tower-.023,tower+.021,r.y);
+    float speckle=smoothstep(.988,1.,speck)*closeness;
+    outgoingLight*=.75-.26*structure;
+    outgoingLight+=vec3(.27,.43,.56)*smoothstep(.15,.97,r.y)*.54;
+    outgoingLight+=vec3(.012,.023,.04)+.083*speckle;
+    outgoingLight+=vec3(.44,.62,.79)*exp(-abs(r.x+.71*r.y-.36)*33.)*.37;
    }
    outgoingLight+=vec3(.139,.174,.211)*enamel*pow(max(0.,dot(bounce,normalize(vec3(-.46,.53,.63)))),10.);
    #include <opaque_fragment>
@@ -1305,6 +1392,7 @@ export function modelFactory(T,audit){
    h.link([.117,.053,-.132],[.079,.048,-.156],.008,.008,black);
    h.oval(.072,.048,-.157,.031,.021,.017,black);
   }
+  outfitDetail(h,{link,box},cap,hood,ally,variant);
   h.done();
   // Each uniform also has a different outline from the rear.
   for(const k of [-1,1]){
@@ -1427,7 +1515,7 @@ export function modelFactory(T,audit){
    proxy(hip.children[0],cube,k*.039,-.19,0,.209,.458,.253);
   }
   const sleeveL=body.getObjectByName('Left sleeve'),sleeveR=body.getObjectByName('Right sleeve');
-  const prop=new T.Mesh(silhouette('ar'),crowd);sleeveR.add(prop);
+  const prop=new T.Mesh(silhouette('ar'),carriedFinish);sleeveR.add(prop);
   prop.receiveShadow=true;
   const head=body.getObjectByName('Head'),steps=createFootwork(T,id,left,right);
   let outfit,pose=0,prior=0,after=0,reach=0,seen=-99,beat=1;
@@ -1474,6 +1562,19 @@ export function modelFactory(T,audit){
  // Fictional arena tokens share a colour band and symbol with the HUD.
  // One static mesh per colour, plus a separate glove for the release pose.
  const tokens=new Map();
+ const tokenFinish=neutral.clone();
+ tokenFinish.metalness=.24;tokenFinish.roughness=.47;
+ tokenFinish.customProgramCacheKey=()=>'utility-enamel';
+ tokenFinish.onBeforeCompile=s=>{
+  rawCloth(s);
+  s.fragmentShader=s.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 refl=reflect(-normalize(vViewPosition),normal);
+   float paintRing=1.-smoothstep(.019,.16,abs(refl.y-.24*refl.x-.465));
+   float seamLight=smoothstep(.41,.95,abs(refl.y));
+   outgoingLight+=vec3(.099,.129,.162)*(paintRing+.47*seamLight);
+   #include <opaque_fragment>
+  `);
+ };
  function token(kind){
   if(tokens.has(kind))return tokens.get(kind);
   const g=new T.Group(),{box,shell,link,oval,done}=batch(g,fabric);
@@ -1538,7 +1639,12 @@ export function modelFactory(T,audit){
    line(.006,.014,-.009,-.002,.005);line(-.009,-.002,.009,.002,.005);
    line(.009,.002,-.005,-.014,.005);
   }
-  done().material=neutral;
+  for(let k=0;k<12;k++){
+   const a=k*pi/6;
+   box(...groupVector(a,radius+.0039,-.013),.009,.002,.002,steel,[0,a,0]);
+   if(!pulse)box(...groupVector(a,radius+.0006,.036),.005,.017,.002,0x3e4443,[0,a,0]);
+  }
+  done().material=tokenFinish;
   // Keep the same transform in first person and on a moving world token.
   const bead=new T.Mesh(new T.SphereGeometry(.008,12,8),new T.MeshBasicMaterial({color:accent}));
   bead.position.y=H+.024;g.add(bead);tokens.set(kind,g);

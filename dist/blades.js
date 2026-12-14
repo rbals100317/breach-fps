@@ -127,13 +127,17 @@ export function bladeArt(T,key,audit){
     shader.fragmentShader='varying vec3 bladeUV;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
      vec3 p=bladeUV;
      float grain=fract(sin(dot(floor(p.xy*vec2(1170.,3700.)),vec2(14.73,81.27)))*4379.35);
-     outgoingLight*=.92+.16*grain;
+     float filterWear=1.-smoothstep(.00038,.00165,length(fwidth(p.xy)));
+     outgoingLight*=.91+.16*mix(.5,grain,filterWear);
      ${index?`
      vec3 r=reflect(-normalize(vViewPosition),normal);
      float l=dot(r,vec3(.55,.26,.23))+p.x*3.27+p.y*1.7;
      float wave=sin(l*8.71);
      float etch=sin(p.y*1340.+sin(p.x*135.+p.y*45.)*2.+sin(p.x*62.+p.y*116.)*4.);
-     outgoingLight*=.93+.17*wave+.045*etch;
+     float bevel=1.-smoothstep(.011,.12,abs(r.y-.25*r.x-.295));
+      float edgeFlash=pow(max(0.,dot(r,normalize(vec3(-.63,.65,.39)))),67.);
+      outgoingLight*=.82+.17*wave+.045*etch*filterWear;
+      outgoingLight+=vec3(.41,.476,.515)*(.27*bevel+.61*edgeFlash);
      outgoingLight+=vec3(.69,.84,1.)*(.13*pow(.5+.5*wave,7.)+.34*pow(.5+.5*wave,57.));
      outgoingLight+=vec3(.1,.17,.23)*pow(1.-abs(dot(normal,normalize(vViewPosition))),2.);
      `:'outgoingLight*=.96+.04*sin(p.x*1650.)*sin(p.y*1700.);'}

@@ -38,16 +38,25 @@ const flareFragment=`
    float filament=1.-smoothstep(.015,.19,abs(v.x+.46*v.y+billow*.66+.064*cos(v.y*15.-life*5.)));
    cloud=clamp(cloud+filament*(.5+.55*noise)*smoothstep(.1,.32,v.y),0.,1.);
   float tendril=1.-smoothstep(.01,.22,abs(v.x+.095+.09*life+.12*sin(9.*v.y-5.*life)+.51*noise));
-  float vapour=(cloud*(.43+.31*low.g)+tendril*.16*smoothstep(0.,.54,v.y)*cloud)*
+  // A thin vortex peels off the top of the hot jet and curls sideways.
+  vec2 drift=v-jet*(.122+.51*life)+.33*low+.17*hi;
+  float rim=abs(length(drift*vec2(.94,1.22))-.096-.228*life+.068*curls.g);
+  float roll=(1.-smoothstep(.003,.097+.05*life,rim))*smoothstep(-.19,.21,billow+.18*hi.r);
+  float vapour=(.47*roll+cloud*(.43+.31*low.g)+tendril*.16*smoothstep(0.,.54,v.y)*cloud)*
     smoothstep(.002,.057,age)*(1.-life);
   vec3 soot=mix(vec3(.092,.109,.132),vec3(.56,.62,.66),clamp(.56+noise,0.,1.));
   float dist=length(v),a=atan(uv.y,uv.x+.0001);
   float ray=pow(max(0.,cos((3.+mod(seed,3.))*a+sin(3.*a)*.74+noise*2.36)),4.);
   float secondary=pow(max(0.,sin(7.*a+1.73*noise)),6.);
   float lobes=(.26+.178*ray+.155*secondary+.26*billow+.21*max(0.,reach))*(.62+.54*sin(wake*3.14));
+  float crossJet=dot(v,vec2(-jet.y,jet.x));
+  float tongue=length(vec2((reach-.18-.23*wake)*.68,crossJet*1.73)+.195*hi+.124*low);
+  float gas=(1.-smoothstep(.017,.28,tongue+.13*curls.y))*(.41+.83*wake);
+  float shreds=smoothstep(-.019,.25,noise+.34*hi.g-.16*billow);
+  float rimLight=smoothstep(.08,.29,reach)*shreds*(1.-smoothstep(.03,.34,abs(crossJet+.49*billow)));
   float heat=1.-smoothstep(.08,1.,wake);
   float flame=dist/max(.088,lobes)-noise*.93-.29*curls.y;
-  float core=1.-smoothstep(.29,1.17,flame);
+  float core=max(gas,1.-smoothstep(.29,1.17,flame));
   float base=exp(-dist*9.1),halo=exp(-dist*4.66);
   float streak=exp(-abs(v.y+v.x*.051)*105.)*exp(-abs(v.x)*4.);
   float fire=clamp(core*.69+base*.85+noise*.72-.38*wake-.32*billow,0.,1.);
@@ -56,18 +65,21 @@ const flareFragment=`
   float corona=exp(-abs(flame-.76)*5.)*(.59+.41*ray);
   float flash=(core+.51*halo+.72*base+.37*streak+.32*corona)*heat;
   float after=exp(-dist*6.)*smoothstep(.013,.043,age)*(1.-smoothstep(.055,.18,age));
-  flash+=.22*after;
+  flash+=.32*after+.86*rimLight*(1.-smoothstep(.18,1.,wake));
+  warm+=vec3(.73,.22,.025)*shreds*gas;
+  warm+=vec3(.55,.41,.27)*exp(-abs(crossJet)*14.-dist*3.1)*heat;
   soot+=after*vec3(.47,.20,.044);
   float motes=0.;
   if(age<.215){
    for(int i=0;i<16;i++){
-    float j=float(i),phase=angle+j*2.4;
+    float j=float(i),phase=seed*2.441+j*2.4+sin(seed+j*3.72)*.313;
+    float fleck=fract((j+seed*.173)*.3723);
     vec2 path=normalize(vec2(cos(phase),sin(phase))+.31*jet);
     float cycle=clamp(age*(4.9+2.61*fract(j*.713)),0.,1.);
     float reach=(.148+.793*(1.-pow(1.-cycle,3.)))*(.62+.37*fract(j*.211));
     vec2 local=v+vec2(0.,cycle*cycle*.235)-path*reach;
-    vec2 diff=vec2(dot(local,path)*(7.1+cycle*8.),dot(local,vec2(-path.y,path.x))*155.);
-    motes+=max(0.,1.-length(diff))*(1.-cycle);
+    vec2 diff=vec2(dot(local,path)*(6.3+fleck*19.+cycle*21.),dot(local,vec2(-path.y,path.x))*(101.+fleck*147.));
+    motes+=max(0.,1.-length(diff))*(1.-cycle)*(.34+.93*fleck);
    }
   }
   float sparks=min(1.,motes*1.84);
@@ -105,7 +117,7 @@ export function pulseArt(T,root,anchor,key){
   uniforms.energy.value=.99+.11*Math.sin(seed*8.17);
   uniforms.span.value=span*(.964+.093*Math.sin(seed*3.71)+.16*Math.min(1,age/.13));
   uniforms.guard.value=preview?0:1;
-  amber.intensity=Math.max(0,1-age/.149)**2*(dim?.32:.65)*(1-.78*zoom)*span;
+  amber.intensity=Math.max(0,1-age/.149)**2*(dim?.44:.84)*(1-.78*zoom)*span;
  };
 }
 

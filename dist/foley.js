@@ -180,18 +180,44 @@ export function renderBlast(variant=0){
  return foleyPrint(out,.96);
 }
 
-export function foleyRack(ctx,master){
+// A compact contact layer follows the same material and playback time
+// as the particle burst. Independent variations keep repeated taps distinct.
+export function renderContact(surface,variant=0){
+ const hard=surface==='metal',ice=surface==='glass',snow=surface==='powder',wood=surface==='wood';
+ const rng=fxRandom(278345+variant*427),length=hard?.4:ice?.238:snow?.22:.285;
+ const out=new Float32Array(Math.floor(FX_RATE*length));
+ let low=0,body=0;
+ for(let i=0;i<out.length;i++){
+  const t=i/FX_RATE,n=rng();low+=.32*(n-low);body+=.064*(low-body);
+  const front=(Math.min(1,t*6700)*Math.exp(-(snow?57:103)*t));
+  out[i]=front*((n-low)*(snow?.08:wood?.23:.7)+low*.83+body*(snow?3.7:1.15));
+  if(hard||ice){
+   const k=ice?4174:984;
+   const a=ft*i*k*(1+.027*variant);
+   out[i]+=.154*Math.exp(-t*(ice?39:17))*(Math.sin(a)+.56*Math.sin(2.185*a)+.39*Math.sin(2.792*a));
+  }
+  if(wood)out[i]+=.28*Math.sin(332*ft*i)*Math.exp(-t*57);
+ }
+ for(let j=0;j<(hard?6:17);j++){
+  const start=Math.floor((.011+.72*length*Math.abs(rng())**1.4)*FX_RATE);
+  const volume=.28*(1-start/out.length);
+  for(let k=0;k<436&&start+k<out.length;k++)out[start+k]+=rng()*volume*Math.exp(-k/(snow?270:86))*(snow?.22:1);
+ }
+ return foleyPrint(out,snow?.35:ice?.65:.56);
+}
+
+export function foleyRack(ctx,master,stage){
  const cache=new Map(),voices=new Set(),buses={},rounds={};
  const rng=fxRandom(571009);
  let lastPing=-10,lastHurt=-10;
- for(const bus of ['step','brass','hurt','glass','blast']){
+ for(const bus of ['step','brass','hurt','glass','blast','contact']){
   buses[bus]=ctx.createGain();buses[bus].connect(master);
  }
  function mix(step=.85,brass=.7){
   buses.step.gain.value=clamp(step,0,1);buses.brass.gain.value=clamp(brass,0,1);
  }
  mix();
- function sound(bus,name,action,pan,volume,speed,when){
+ function sound(bus,name,action,pan,volume,speed,when,clip){
   if(!buses[bus].gain.value||!master.gain.value||!volume||ctx.state==='closed')return;
   const id=bus+name+action,variant=rounds[id]||0;
   rounds[id]=(variant+1)%(bus==='step'?4:3);
@@ -200,7 +226,7 @@ export function foleyRack(ctx,master){
   if(!buf){
    const pcm=bus==='step'?renderFootstep(name,variant,action):
     bus==='brass'?renderBrass(name,variant,action):bus==='glass'?renderGlass(variant):
-    bus==='blast'?renderBlast(variant):renderImpact(variant);
+    bus==='blast'?renderBlast(variant):bus==='contact'?renderContact(name,variant):renderImpact(variant);
    buf=ctx.createBuffer(1,pcm.length,FX_RATE);
    buf.getChannelData(0).set(pcm);cache.set(key,buf);
   }
@@ -208,14 +234,16 @@ export function foleyRack(ctx,master){
    const item=Array.from(voices).find(v=>v.bus==='brass')||voices.values().next().value;
    stop(item);voices.delete(item);
   }
-  const src=ctx.createBufferSource(),gain=ctx.createGain(),stereo=ctx.createStereoPanner?.();
+  const src=ctx.createBufferSource(),gain=ctx.createGain(),stereo=(!clip||clip.local)?ctx.createStereoPanner?.():null;
   src.buffer=buf;src.playbackRate.value=speed;
   gain.gain.value=volume;src.connect(gain);
-  if(stereo){stereo.pan.value=clamp(pan,-1,1);gain.connect(stereo);stereo.connect(buses[bus]);}
-  else gain.connect(buses[bus]);
+  if(stereo){stereo.pan.value=clamp(pan,-1,1);gain.connect(stereo);}
+  const end=stereo||gain;
+  const releaseRoom=clip&&stage?.route(end,buses[bus],clip,bus,buses[bus].gain.value);
+  if(!releaseRoom)end.connect(buses[bus]);
   const v={src,gain,bus};voices.add(v);
-  src.onended=()=>{voices.delete(v);src.disconnect();gain.disconnect();stereo?.disconnect();};
-  src.start(Math.max(ctx.currentTime,when||0));
+  src.onended=()=>{releaseRoom?.();voices.delete(v);src.disconnect();gain.disconnect();stereo?.disconnect();};
+  src.start(Math.max(ctx.currentTime,when||0)+(clip?.delay||0));
  }
  function stop(v){
   v.gain.gain.setTargetAtTime(0,ctx.currentTime,.002);v.src.stop(ctx.currentTime+.013);
@@ -224,24 +252,24 @@ export function foleyRack(ctx,master){
   for(const v of voices)stop(v);
   voices.clear();lastPing=lastHurt=-10;
  }
- function step(name,phase,pace,action='walk',crouch=0,when=0){
+ function step(name,phase,pace,action='walk',crouch=0,when=0,clip=null){
   const k=clamp(pace,0,1),land=action==='land';
   const level=(land?.53:action==='slide'?.44:.134+.245*k)*(1-.43*crouch);
-  sound('step',name,action,land?0:Math.sin(phase)*.225,level,(land?1:.92+.133*k)+rng()*.024,when);
+  sound('step',name,action,land?0:Math.sin(phase)*.225,level,(land?1:.92+.133*k)+rng()*.024,when,clip);
  }
- function remoteStep(name,pan,distance,blocked){
+ function remoteStep(name,pan,distance,blocked,clip=null,when=0){
   if(distance>=16)return;
   const level=.29*(1-distance/16)**1.5;
-  sound('step',name,'walk',pan,level*(blocked?.24:1),.946+rng()*.032);
+  sound('step',name,'walk',pan,level*(blocked?.24:1),.946+rng()*.032,when,clip);
  }
- function brass(name,size,hit,speed,pan,distance=1,own=true,when=0){
+ function brass(name,size,hit,speed,pan,distance=1,own=true,when=0,clip=null){
   const at=Math.max(ctx.currentTime,when);
   if(hit>3||distance>10||at-lastPing<(own?.022:.049))return;
   const g=(own?.428:.133)/(1+(distance/4)**2);
   const strength=Math.min(1,speed/4.1)**.56*[0,1,.68,.29][hit];
   if(strength*g<.009)return;
   lastPing=at;
-  sound('brass',name,size<.044?0:size>.051?2:1,pan,g*strength,1+rng()*.043+(hit-1)*.035,at);
+  sound('brass',name,size<.044?0:size>.051?2:1,pan,g*strength,1+rng()*.043+(hit-1)*.035,at,clip);
  }
  function hurt(loss,pan,when=0){
   const t=Math.max(ctx.currentTime,when);
@@ -249,11 +277,14 @@ export function foleyRack(ctx,master){
   lastHurt=t;
   sound('hurt','',0,pan*.41,.38+.33*Math.min(1,loss/55),1+rng()*.06,t);
  }
- function glass(pan,amount,when=0){
-  sound('glass','',0,pan,.62*amount,.97+rng()*.063,when);
+ function glass(pan,amount,when=0,clip=null){
+  sound('glass','',0,pan,.62*amount,.97+rng()*.063,when,clip);
  }
- function blast(pan,amount,when=0){
-  sound('blast','',0,pan*.77,amount,.996+rng()*.043,when);
+ function blast(pan,amount,when=0,clip=null){
+  sound('blast','',0,pan*.77,amount,.996+rng()*.043,when,clip);
  }
- return {mix,step,remoteStep,brass,hurt,glass,blast,clear};
+ function contact(surface,amount,clip,when=0){
+  sound('contact',surface,0,clip?.pan||0,.51*amount,.944+rng()*.076,when,clip);
+ }
+ return {mix,step,remoteStep,brass,hurt,glass,blast,contact,clear};
 }

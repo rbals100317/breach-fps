@@ -88,14 +88,18 @@ export function createEnvironment(T,scene,level,renderer){
   material.customProgramCacheKey=()=>level.id+type;
   material.onBeforeCompile=s=>{
    Object.assign(s.uniforms,{detailMap:{value:grain},reflectionMap:{value:wet.texture},wetMatrix,reflectOn,time});
-   s.vertexShader='varying vec3 vSite;\n'+s.vertexShader.replace('#include <project_vertex>',`
+   s.vertexShader='varying vec3 vSite,vRim,vHalf;\n'+s.vertexShader.replace('#include <project_vertex>',`
     vec4 wp=vec4(transformed,1.);
     #ifdef USE_INSTANCING
+    vec3 span=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+    vRim=position*span;vHalf=span*.5;
     wp=instanceMatrix*wp;
+    #else
+    vRim=vec3(0.);vHalf=vec3(1.);
     #endif
     vSite=(modelMatrix*wp).xyz;
     #include <project_vertex>`);
-   s.fragmentShader='uniform sampler2D detailMap,reflectionMap; uniform float time,reflectOn;uniform mat4 wetMatrix; varying vec3 vSite;\n'+s.fragmentShader;
+   s.fragmentShader='uniform sampler2D detailMap,reflectionMap; uniform float time,reflectOn;uniform mat4 wetMatrix; varying vec3 vSite,vRim,vHalf;\n'+s.fragmentShader;
    s.fragmentShader=s.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
     vec3 wn=abs(normalize(cross(dFdx(vSite),dFdy(vSite))));
@@ -105,6 +109,9 @@ export function createEnvironment(T,scene,level,renderer){
     float scratch=texture2D(detailMap,uvw*vec2(.71,.064)).r;
     float raw=grain.r-.5;
     float patina=clamp(.94+(coarse.r-.5)*.44+raw*.53+(scratch-.5)*.18+(grain.g-.5)*.12,.38,1.48);
+    vec3 edgeGap=vHalf-abs(vRim);
+    float lip=min(max(edgeGap.x,edgeGap.y),max(min(edgeGap.x,edgeGap.y),edgeGap.z));
+    float edgeDetail=(1.-smoothstep(.003,.024,lip))*(1.-smoothstep(.012,.06,fwidth(lip)));
     float baseDirt=1.-smoothstep(-.12,.56,vSite.y+(grain.r-.5)*.29);
     `+(type==='ground'?
      (old?'patina*=.99+(.8*(texture2D(detailMap,uvw*.20).b-.5));':'patina*=.95+raw*.33;')+
@@ -112,6 +119,12 @@ export function createEnvironment(T,scene,level,renderer){
      'diffuseColor.rgb*=patina*(1.-baseDirt*.42);'+(type==='stone'?'diffuseColor.rgb*=.94+(grain.b-.5)*.91;':'')+
      (type==='plaster'?'float erosion=(1.-smoothstep(.00,.58,coarse.r+raw*.6+vSite.y*.066));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.19,.122)*(grain.b+.38),erosion*.75);':'')
    ));
+   if(type==='stone'||type==='plaster'||type==='step'||type==='ground')s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',`
+    float aggregate=smoothstep(.39,.8,grain.g*.72+coarse.b*.37);
+    float fleck=(1.-smoothstep(.14,.29,grain.b))*(1.-aggregate);
+    diffuseColor.rgb*=1.+.091*aggregate-.21*fleck+.115*edgeDetail;
+    diffuseColor.rgb*=mix(vec3(1.),vec3(.79,.747,.68),baseDirt*(1.-wn.y)*smoothstep(.28,.66,scratch));
+    #include <alphatest_fragment>`);
    if(type==='timber'||type==='wood')s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',`
     vec2 boards=${type==='wood'?'uvw.yx':'uvw'};
     float row=floor(boards.y*4.7);
@@ -140,7 +153,10 @@ export function createEnvironment(T,scene,level,renderer){
      float room=step(.27,fract(p.x*8.))*step(.46,fract(p.y*24.))*(1.-skyline);
      town+=room*vec3(.072,.052,.031);
      outgoingLight=outgoingLight*(.78+.21*scratch)+town*(.182+.48*grazing);
+     float streaks=smoothstep(.52,.75,scratch+.34*raw);
      outgoingLight+=skyTint*(.022+grain.g*.023)*smoothstep(.38,.59,coarse.g);
+     outgoingLight*=1.-.21*streaks-.31*edgeDetail;
+     outgoingLight+=vec3(.018,.035,.047)*edgeDetail*grazing;
      `+(type==='window'?`
        float shade=mod(floor(uvw.x*2.5)+floor(uvw.y*1.9)*1.6,5.);
        float slat=smoothstep(.75,.96,fract(vSite.y*11.9));
@@ -151,6 +167,8 @@ export function createEnvironment(T,scene,level,renderer){
      float worn=smoothstep(.67,.82,grain.r*.5+coarse.r*.23+scratch*.27);
      float streak=texture2D(detailMap,uvw*vec2(1.67,.084)).r;
      outgoingLight+=skyTint*(.006+.024*band+.033*grazing+.066*bright)*(.46+.7*grain.r);
+     float flake=edgeDetail*smoothstep(.29,.61,grain.b+.46*raw);
+     outgoingLight+=skyTint*flake*(.071+.15*grazing+.19*bright);
      outgoingLight*=1.-.095*smoothstep(.45,.85,streak)*(.75+baseDirt);
      `+(type==='paint'?`
       outgoingLight=mix(outgoingLight,vec3(.155,.075,.04)*(.41+grain.g),worn*.73);
@@ -208,7 +226,8 @@ export function createEnvironment(T,scene,level,renderer){
    const angle=typeof rotation==='number'?rotation:Array.isArray(rotation)&&!rotation[0]&&!rotation[2]?rotation[1]:null;
    if(angle!==null&&Math.abs(sin(2*angle))<.001)facades.register(x,y,z,w,h,d,angle,type);
   }
-  if(shape==='dome'&&w<.6)shape='lamp';
+  if(shape==='box'&&(type==='metal'||type==='paint')&&Math.min(w,h,d)>.175&&Math.max(w,h,d)<2.51&&Math.max(w,h,d)<Math.min(w,h,d)*3.4)shape='bevel';
+   if(shape==='dome'&&w<.6)shape='lamp';
   else if(shape==='bush'&&type==='fine'&&w<.79)shape='leaf';
   else if(shape==='orb'&&type==='fine'&&w<.2)shape='leaf';
   else if(shape==='rod'&&type==='fine'&&old&&w<.2)shape='tile';
@@ -1322,7 +1341,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
  const shadeTarget=new T.WebGLRenderTarget(1,1,{depthTexture:new T.DepthTexture(1,1,T.UnsignedIntType),samples:4});
  const post=new T.ShaderMaterial({
   depthTest:false,depthWrite:false,defines:{AO_TAPS:8},uniforms:{
-   eye:{value:V()},eyeRotation:{value:new T.Matrix3()},mistTime:{value:0},mistNoise:{value:makeCloudNoise()},
+   shockSpot:{value:new T.Vector4()},eye:{value:V()},eyeRotation:{value:new T.Matrix3()},mistTime:{value:0},mistNoise:{value:makeCloudNoise()},
    mistColor:{value:col(night?0x8995a9:old?0xc3b49f:alpine?0xc0cad3:0xacb4b5)},
    clouds:{value:Array.from({length:32},()=>new T.Vector4())},
    weights:{value:new Float32Array(32)},cloudCount:{value:0},
@@ -1334,6 +1353,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   uniform mat4 projInv;
   uniform sampler2D depth,source;
   uniform float radius;
+  uniform vec4 shockSpot;
   uniform vec3 haze;
   uniform sampler2D mistNoise;
   uniform float mistTime;
@@ -1410,7 +1430,27 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   vec3 closest(vec3 a,vec3 b){return dot(a,a)<dot(b,b)?a:b;}
   void main(){
    vec3 p=positionAt(st);
-   vec4 sceneSample=texture2D(source,st);
+   vec2 src=st;
+   if(shockSpot.z>0.){
+    // A refractive front in view space. Keep foreground edges stable.
+    float t=abs(shockSpot.w);
+    float unit=2.*projInv[1].y*shockSpot.z;
+    vec2 size=unit*vec2(pixel.y/pixel.x,1.);
+    vec2 rel=(st-shockSpot.xy)*size;
+    float r=length(rel),front=.21+5.34*(1.-exp(-4.3*t));
+    float visibility=smoothstep(-.55,.02,-p.z-shockSpot.z);
+    float envelope=(1.-smoothstep(.04,.83,t))*visibility*(shockSpot.w<0.?.48:1.);
+    float q=(r-front)/(.11+.43*t);
+    float ripple=exp(-q*q)*q;
+    vec2 shift=rel/max(.1,r)*ripple*.136;
+    if(r<2.6&&envelope>0.){
+     vec2 heat=texture2D(mistNoise,rel*.29-vec2(.14,1.7)*t).rg-.5;
+     shift+=heat*.081*(1.-smoothstep(.3,2.6,r))*smoothstep(0.,.18,t);
+    }
+    vec2 dst=clamp(st+clamp(envelope*shift/size,vec2(-.014),vec2(.014)),pixel,1.-pixel);
+    if(-positionAt(dst).z>shockSpot.z-.51)src=dst;
+   }
+   vec4 sceneSample=texture2D(source,src);
    vec3 base=sceneSample.rgb;
    float dist=-p.z;
    float occ=0.;
@@ -1481,12 +1521,23 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
    renderer.setRenderTarget(saved);
   }
  }
- function shaded(camera){
+ const waveCentre=V();
+ function shaded(camera,wave){
   const {x:w,y:h}=resolution;
   shadeTarget.setSize(w,h);
   post.uniforms.projInv.value.copy(camera.projectionMatrixInverse);
   post.uniforms.pixel.value.set(1/w,1/h);post.uniforms.radius.value=quality==='low'?0:h*.36*camera.projectionMatrix.elements[5];
   renderer.setRenderTarget(shadeTarget);renderer.clear();renderer.render(scene,camera);
+  const spot=post.uniforms.shockSpot.value;
+  spot.z=0;
+  if(wave&&quality!=='low'){
+   waveCentre.set(wave.x,wave.y+.43,wave.z).applyMatrix4(camera.matrixWorldInverse);
+   const distance=-waveCentre.z;
+   if(distance>.72&&distance<35){
+    waveCentre.applyMatrix4(camera.projectionMatrix);
+    spot.set(.5+.5*waveCentre.x,.5+.5*waveCentre.y,distance,(wave.dim?-1:1)*Math.max(.001,wave.age));
+   }
+  }
   renderer.setRenderTarget(null);renderer.clear();renderer.render(cameraPass,quadCam);
  }
 
@@ -1508,7 +1559,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   for(const m of Object.values(styles))m.needsUpdate=true;
   floor.material.needsUpdate=true;
  }
- function render(camera,elapsed,clouds=[],renderScale=1,models=null){
+ function render(camera,elapsed,clouds=[],renderScale=1,models=null,wave=null){
   sky.position.copy(camera.position);time.value=elapsed;
   animateDetails(elapsed);tickDistrict(elapsed);
   if(quality==='ultra'&&(elapsed<lastShadow||elapsed-lastShadow>=1/30-1e-6)){
@@ -1540,7 +1591,7 @@ put('drum',x,3.5,z,s,7,s,0xe1b58d,'plaster');
   if(filter)crowdCuller.mask(camera.position,models);
   try{
    if(quality==='low'&&!count){renderer.clear();renderer.render(scene,camera);}
-   else shaded(camera);
+   else shaded(camera,wave);
   }finally{
    if(filter)crowdCuller.restore();
   }
