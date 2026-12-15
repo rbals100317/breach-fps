@@ -9,7 +9,7 @@ assert.ok(Number.isSafeInteger(count)&&count>0&&count<=200);
 let matches=0,clips=0,stalls=0,passes=0,overlaps=0,observations=0,totalRecovered=0,maxRecovery=0;
 const incomplete=[],table=[],throws={frag:0,flash:0,smoke:0};
 for(const level of Object.values(LEVELS)){
- for(const mode of ['dm','tactical','relay']){
+ for(const mode of ['dm','tactical','relay','cache']){
   let done=0,elapsed=0,first=0,second=0,west=0,east=0,totalRounds=0,plants=0,defuses=0,reroutes=0,recoveries=0,fullScore=0;
   for(const difficulty of Object.keys(DIFFICULTIES)){
    for(let i=0;i<count;i++){
@@ -60,7 +60,12 @@ for(const level of Object.values(LEVELS)){
      assert.ok(m.relay.serial>=2&&Math.max(...m.score)>0&&Math.max(...m.score)<=100);
      assert.equal(m.result,m.score[0]===m.score[1]?-1:Number(m.score[1]>m.score[0]));
      if(Math.max(...m.score)===100)fullScore++;
-    }else if(m.actors[m.result].kills>=m.fragLimit)fullScore++;
+    }else if(mode==='cache'){
+      assert.ok(Math.max(...m.score)<=25);
+      assert.equal(m.result,m.score[0]===m.score[1]?-1:Number(m.score[1]>m.score[0]));
+      for(const i of [0,1])assert.equal(m.score[i],m.actors.filter(a=>a.team===i).reduce((s,a)=>s+a.corePoints,0));
+      if(Math.max(...m.score)===25)fullScore++;
+     }else if(m.actors[m.result].kills>=m.fragLimit)fullScore++;
     if(visited.has(level.galleries[0]))first++;
     if(visited.has(level.galleries[1]))second++;
     if(visited.has(level.galleries[2]))west++;

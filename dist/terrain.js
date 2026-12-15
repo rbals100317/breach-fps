@@ -85,52 +85,152 @@ export function deformFloor(T,floor,level){
   }
   debris.visible=true;debris.count=i;debris.instanceMatrix.needsUpdate=debris.instanceColor.needsUpdate=true;
  }
+ // One coarse grid, plus densely packed 2x2 patches. A radius below 2
+ // can touch at most three rows and three columns of tiles per pit.
+ const cols=w/2,rows=h/2,step=2/n,points=(n+1)**2,perFace=n*n*6;
+ const coarse=(cols+1)*(rows+1),indices=cols*rows*6;
+ const capacity=Math.min(cols*rows,pitLimit*9);
+ const residents=[],dirty=new Set(),wanted=new Set(),history=new Map();
+ let mesh=null,positions,normals,colours,texcoords,faces,parked=null;
+ function allocation(size,components,Type=Float32Array){
+  return new T.BufferAttribute(new Type(size*components),components).setUsage(T.DynamicDrawUsage);
+ }
+ function diagonal(array,at,k,width){
+  array[at]=k;array[at+1]=k+width;array[at+2]=k+1;
+  array[at+3]=k+1;array[at+4]=k+width;array[at+5]=k+width+1;
+ }
+ // Three clears these ranges after the upload. Bound the list on long
+ // seeks or multiple changes between two visible frames.
+ function touch(attr,first,count){
+  const from=first*attr.itemSize,size=count*attr.itemSize;
+  const ranges=attr.updateRanges;
+  if(ranges.length>=36){
+   let lo=from,hi=from+size;
+   for(const r of ranges){lo=Math.min(lo,r.start);hi=Math.max(hi,r.start+r.count);}
+   attr.clearUpdateRanges();attr.addUpdateRange(lo,hi-lo);
+  }else attr.addUpdateRange(from,size);
+  attr.needsUpdate=true;
+ }
+ function mask(cell,hide){
+  if(hide)faces.array.fill(0,cell*6,cell*6+6);
+  else diagonal(faces.array,cell*6,cell+Math.floor(cell/cols),cols+1);
+  touch(faces,cell*6,6);
+ }
+ function allocate(){
+  const size=coarse+capacity*points;
+  mesh=new T.BufferGeometry();
+  positions=allocation(size,3);normals=allocation(size,3);
+  colours=allocation(size,3);texcoords=allocation(size,2);
+  faces=allocation(indices+capacity*perFace,1,size>65534?Uint32Array:Uint16Array);
+  colours.array.fill(1);
+  for(let v=0;v<=rows;v++)for(let u=0;u<=cols;u++){
+   const k=u+v*(cols+1);
+   positions.setXYZ(k,u*2-w/2,h/2-v*2,0);
+   texcoords.setXY(k,u/cols,1-v/rows);normals.setXYZ(k,0,0,1);
+   if(u<cols&&v<rows)diagonal(faces.array,6*(u+v*cols),k,cols+1);
+  }
+  for(let k=0;k<capacity;k++)for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+   diagonal(faces.array,indices+perFace*k+6*(j*n+i),coarse+k*points+j*(n+1)+i,n+1);
+  }
+  mesh.setAttribute('position',positions);mesh.setAttribute('normal',normals);
+  mesh.setAttribute('color',colours);mesh.setAttribute('uv',texcoords);
+  mesh.setIndex(faces);
+  mesh.boundingSphere=new T.Sphere(new T.Vector3(),Math.hypot(w/2,h/2,1));
+  floor.geometry=mesh;
+ }
+ function visit(p,set){
+  const minU=Math.max(0,Math.floor((p.x-p.r+w/2)*.5)),maxU=Math.min(cols-1,Math.floor((p.x+p.r+w/2)*.5));
+  const minV=Math.max(0,Math.floor((p.z-p.r+h/2)*.5)),maxV=Math.min(rows-1,Math.floor((p.z+p.r+h/2)*.5));
+  for(let v=minV;v<=maxV;v++)for(let u=minU;u<=maxU;u++)set.add(u+v*cols);
+ }
+ function release(cell){
+  const slot=(offsets[cell]-coarse)/points;
+  const tail=residents.pop();
+  mask(cell,false);offsets[cell]=-1;
+  if(tail===cell)return;
+  residents[slot]=tail;
+  const dst=coarse+slot*points,src=offsets[tail];
+  for(const attr of [positions,normals,colours,texcoords]){
+   const dim=attr.itemSize;
+   attr.array.copyWithin(dst*dim,src*dim,(src+points)*dim);
+   touch(attr,dst,points);
+  }
+  offsets[tail]=dst;
+ }
+ function patch(cell){
+  const newCell=offsets[cell]<0;
+  if(newCell){
+   offsets[cell]=coarse+residents.length*points;residents.push(cell);mask(cell,true);
+  }
+  const start=offsets[cell],x0=(cell%cols)*2-w/2,z0=Math.floor(cell/cols)*2-h/2;
+  const v=positions.array;
+  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+   const k=start+i+j*(n+1),x=x0+i*step,z=z0+j*step;
+   positions.setXYZ(k,x,-z,field.sample(x,z,tint));
+   colours.setXYZ(k,tint.r,tint.g,tint.b);
+   if(newCell)texcoords.setXY(k,.5+x/w,.5-z/h);
+  }
+  // Central differences sample across seams. Both neighbours get the
+  // same normal even when an impact lies exactly on a tile boundary.
+  for(let j=0;j<=n;j++)for(let i=0;i<=n;i++){
+   const k=start+i+j*(n+1),x=x0+i*step,z=z0+j*step,at=3*k+2;
+   const left=i?v[at-3]:field.sample(x-step,z);
+   const right=i<n?v[at+3]:field.sample(x+step,z);
+   const up=j?v[at-3*(n+1)]:field.sample(x,z-step);
+   const down=j<n?v[at+3*(n+1)]:field.sample(x,z+step);
+   const nx=left-right,ny=down-up,len=1/Math.hypot(nx,ny,2*step);
+   normals.setXYZ(k,nx*len,ny*len,2*step*len);
+  }
+  touch(positions,start,points);touch(colours,start,points);touch(normals,start,points);
+  if(newCell)touch(texcoords,start,points);
+ }
  function rebuild(){
-  const active=new Set();
-  for(const {x,z,r} of field.pits){
-   for(let u=Math.floor((x-r+w/2)/2);u<=(x+r+w/2)/2;u++){
-    for(let v=Math.floor((z-r+h/2)/2);v<=(z+r+h/2)/2;v++){
-     if(u>=0&&v>=0&&u<w/2&&v<h/2)active.add(u+v*w/2);
-    }
-   }
+  if(!mesh)allocate();
+  else if(parked){parked=null;floor.geometry=mesh;}
+  dirty.clear();wanted.clear();
+  for(const old of history.keys())if(!field.pits.includes(old)){visit(old,dirty);history.delete(old);}
+  for(const p of field.pits){
+   visit(p,wanted);
+   if(history.get(p)!==p.r){visit(p,dirty);history.set(p,p.r);}
   }
-  const coarse=w*h/4-active.size;offsets.fill(-1);
-  const size=coarse*4+active.size*(n+1)**2;
-  const pts=new Float32Array(size*3),uv=new Float32Array(size*2),colour=new Float32Array(size*3);
-  const faces=new (size>65534?Uint32Array:Uint16Array)((coarse+active.size*n*n)*6);
-  let a=0,b=0;
-  for(let v=0;v<h/2;v++)for(let u=0;u<w/2;u++){
-   const fine=active.has(u+v*w/2),s=fine?n:1;
-   if(fine)offsets[u+v*w/2]=a;
-   for(let j=0;j<=s;j++)for(let i=0;i<=s;i++){
-    const x=(u+i/s)*2-w/2,z=(v+j/s)*2-h/2;
-    pts[a*3]=x;pts[a*3+1]=-z;pts[a*3+2]=fine?field.sample(x,z,tint):0;
-    uv[a*2]=.5+x/w;uv[a*2+1]=.5-z/h;
-    colour[a*3]=fine?tint.r:1;colour[a*3+1]=fine?tint.g:1;colour[a*3+2]=fine?tint.b:1;
-    if(i<s&&j<s){
-     const c=a+s+1;
-     faces[b++]=a;faces[b++]=c;faces[b++]=a+1;
-     faces[b++]=a+1;faces[b++]=c;faces[b++]=c+1;
-    }
-    a++;
-   }
-  }
-  const mesh=new T.BufferGeometry();
-  mesh.setAttribute('position',new T.BufferAttribute(pts,3));
-  mesh.setAttribute('uv',new T.BufferAttribute(uv,2));
-  mesh.setAttribute('color',new T.BufferAttribute(colour,3));
-  mesh.setIndex(new T.BufferAttribute(faces,1));
-  mesh.computeVertexNormals();mesh.computeBoundingSphere();
-  if(floor.geometry!==flat)floor.geometry.dispose();
-  floor.geometry=mesh;debrisRing();
+  for(let i=residents.length-1;i>=0;i--)if(!wanted.has(residents[i]))release(residents[i]);
+  for(const cell of dirty)if(wanted.has(cell))patch(cell);
+  mesh.setDrawRange(0,indices+residents.length*perFace);
+  debrisRing();
  }
  function dig(x,z){
-  if(!field.dig(x,z))return;
-  rebuild();
+  if(!field.dig(x,z))return false;
+  rebuild();return true;
  }
  function reset(){
-  if(floor.geometry!==flat)floor.geometry.dispose();
+  if(mesh)mesh.dispose();
+  parked=mesh=positions=texcoords=colours=normals=faces=null;
+  residents.length=0;offsets.fill(-1);history.clear();wanted.clear();dirty.clear();
   floor.geometry=flat;field.pits.length=0;debris.visible=false;debris.count=0;
  }
- return {dig,reset,height,get count(){return field.pits.length;}};
+ // Seeking across several impacts should rebuild the mesh just once.
+ function restore(events){
+  const next=terrainRelief(level.id);
+  for(const e of events)if(e.kind==='pit')next.dig(e.x,e.z);
+  // The first comparison alternates between a completely flat floor and
+  // the first crater. Detach its geometry without throwing away GPU buffers.
+  // A round reset or closing the replay still releases the entire cache.
+  if(!next.pits.length){
+   if(mesh&&!parked){
+    parked=field.pits.splice(0);
+    floor.geometry=flat;debris.visible=false;debris.count=0;
+   }
+   return;
+  }
+  if(parked){
+   field.pits.push(...parked);parked=null;
+   floor.geometry=mesh;debris.visible=true;debris.count=field.pits.length*62;
+  }
+  // Retain the identities of unchanged pits, even after eviction.
+  const shared=next.pits.map(p=>field.pits.find(old=>
+   old.x===p.x&&old.z===p.z&&old.r===p.r)||p);
+  if(shared.length===field.pits.length&&shared.every((p,i)=>p===field.pits[i]))return;
+  field.pits.length=0;field.pits.push(...shared);rebuild();
+ }
+ return {dig,reset,height,restore,pits:field.pits,get count(){return field.pits.length;}};
 }

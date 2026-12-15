@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="해상 관측소 오비트를 포함한 전장 5개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전과 거점전. 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 6.4 — FOUNDRY</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="해상 관측소 오비트를 포함한 전장 5개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 6.5 — REWIND</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
 <main id="menu" class="hidden">
  <header class="masthead">
   <div class="brand"><svg viewBox="0 0 40 36" aria-hidden="true"><path d="M1 1h36L21 17H10L17 10H1zm0 18h20l-16 16H1zm25 0h12L22 35H10z"/></svg><span>BREACH</span></div>
-  <div class="quick"><button id="record"></button><button id="openRange"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 0v6m0 12v6M0 12h6m12 0h6"/></svg>연습장</button><button id="openLab" title="CPU 전용 경기에서 이동 경로 관찰"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>CPU 관찰</button><button id="settingsBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11m4 0h3M3 12h4m4 0h10M3 19h9m4 0h5"/><circle cx="16" cy="5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="14" cy="19" r="2"/></svg>설정 · 조작법</button><button id="fullscreen" title="전체 화면" aria-label="전체 화면 전환"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></div>
+  <div class="quick"><button id="record"></button><button id="openRange"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 0v6m0 12v6M0 12h6m12 0h6"/></svg>연습장</button><button id="openLab" aria-label="CPU 관찰" title="CPU 전용 경기에서 이동 경로 관찰"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>CPU 관찰</button><button id="settingsBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11m4 0h3M3 12h4m4 0h10M3 19h9m4 0h5"/><circle cx="16" cy="5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="14" cy="19" r="2"/></svg>설정 · 조작법</button><button id="fullscreen" title="전체 화면" aria-label="전체 화면 전환"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></div>
  </header>
  <section class="menu-content">
   <div class="eyebrow"><i></i> SINGLE PLAYER &nbsp; / &nbsp; CPU MATCH</div>
@@ -15,17 +15,22 @@
   <div class="mode-picker" role="group" aria-label="게임 모드">
    <button class="mode selected" data-mode="dm" aria-pressed="true">
     <svg class="mode-icon" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="13"/><circle cx="20" cy="20" r="4"/><path d="M20 1v11m0 16v11M1 20h11m16 0h11"/></svg>
-    <span><b>데스매치</b><small>8인 개인전 · 3초 후 재출격 · 20킬 선승</small></span><span class="radio"></span>
+    <span><b>데스매치</b><small>8인 개인전 · 20킬 선승</small></span><span class="radio"></span>
    </button>
    <button class="mode" data-mode="tactical" aria-pressed="false">
     <svg class="mode-icon" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2 35 9v11q-2 11-15 18Q7 31 5 20V9Z"/><path d="m12 18 8-7 8 7m-16 8 8-7 8 7"/></svg>
-    <span><b>폭파전</b><small>5 대 5 · 라운드별 구매 · 7라운드 선승</small></span><span class="radio"></span>
+    <span><b>폭파전</b><small>5 대 5 · 7라운드 선승</small></span><span class="radio"></span>
    </button>
    <button class="mode" data-mode="relay" aria-pressed="false">
     <svg class="mode-icon" viewBox="0 0 40 40" aria-hidden="true"><path d="M3 13 20 3l17 10-17 10ZM3 20l17 10 17-10M3 27l17 10 17-10"/></svg>
-    <span><b>거점전</b><small>5 대 5 · 45초마다 거점 이동 · 100점 선승</small></span><span class="radio"></span>
+    <span><b>거점전</b><small>5 대 5 · 100점 선승</small></span><span class="radio"></span>
+   </button>
+   <button class="mode" data-mode="cache" aria-pressed="false">
+    <svg class="mode-icon" viewBox="0 0 40 40" aria-hidden="true"><path d="m20 3 13 16-13 15L7 19Zm-6 16h12m-6-9 5 9-5 8-5-8Z"/><path d="M8 30 3 35l17 3 17-3-5-5"/></svg>
+    <span><b>코어 회수전</b><small>5 대 5 · 25점 선승</small></span><span class="radio"></span>
    </button>
   </div>
+  <p id="modeDetails" aria-live="polite">혼자서 모든 상대와 겨룹니다. 탈락 3초 뒤에 재출격합니다.</p>
   <div class="setup-row"><label>CPU 난이도<select id="difficulty"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label><label>주무기<select id="loadout"></select></label><label>보조무기<select id="sidearm"></select></label></div>
   <button id="openArmory"><svg viewBox="0 0 24 24"><path d="M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10M7 4.5l10 5V14"/></svg> 무기고 <small>각성 스킨 6종 · 색상 18종 · 대원 6</small><b>›</b></button>
   <button id="deploy" class="primary"><span class="play-triangle"></span> 경기 시작 <small>ENTER ↵</small></button>
@@ -229,7 +234,7 @@
    <h2 id="labHeading">CPU 관찰</h2>
    <div class="lab-pickers">
     <select id="labMap" aria-label="관찰할 맵"></select>
-    <select id="labMode" aria-label="관찰할 경기 모드"><option value="dm">데스매치</option><option value="tactical">5 대 5 폭파전</option><option value="relay">5 대 5 거점전</option></select>
+    <select id="labMode" aria-label="관찰할 경기 모드"><option value="dm">데스매치</option><option value="tactical">5 대 5 폭파전</option><option value="relay">5 대 5 거점전</option><option value="cache">5 대 5 코어 회수전</option></select>
    </div>
    <div id="labRoster" role="group" aria-label="관찰 대상"></div>
    <div id="labReading"><b id="labName"></b><span id="labIntent"></span></div>
@@ -265,11 +270,15 @@
  <div id="crosshair"><i></i><i></i><i></i><i></i><span></span></div><div id="hitmarker">×</div><div id="scope"><div></div><i></i><small id="scopeLabel"></small></div><div id="hurt"></div><div id="injury" aria-hidden="true"></div>
  <div id="notification" class="hidden"><small id="noticeLabel"></small><b id="noticeTitle"></b><span id="noticeSub"></span></div>
  <div id="objective" class="hidden"><b id="objectiveTitle"></b><div class="progress"><span id="objectiveProgress"></span></div></div>
- <div id="hint"></div><div id="death" class="hidden"></div>
+ <div id="hint"></div><div id="death" class="hidden" role="status">
+  <div class="fall-head"><b id="fallName"></b><strong id="fallTimer"></strong></div>
+  <div class="fall-total"><span>이번 생존 중</span><span>입힌 피해 <b id="fallSent"></b></span><span>받은 피해 <b id="fallTaken"></b></span></div>
+  <div id="fallTeam"></div><i id="fallMeter"></i>
+ </div>
  <div class="bottom-hud"><div class="vitals" id="vitals"><small>HEALTH</small><em id="lifeDelta"></em><div><b id="health">100</b><span class="health-plus">+</span></div><div class="health-bar"><i id="lostHealth"></i><span id="healthBar"></span></div><p>ARMOR <strong id="armor">100</strong></p></div><div class="hotkeys"><span><kbd>R</kbd> 재장전</span><span><kbd>1</kbd><kbd>2</kbd> 무기</span><span><kbd>F</kbd> 살펴보기</span><span id="buyHint"><kbd>B</kbd> 구매</span><span><kbd>Tab</kbd> 점수</span><span><kbd>Esc</kbd> 일시정지</span></div><div class="ammo" id="ammoPanel"><small id="weaponName">AR-4 / ASSAULT</small><div class="rounds"><b id="mag">30</b><span>/ <strong id="reserve">120</strong></span></div><div id="bladeStatus"></div><p id="money"></p></div></div>
  <div id="reloadLabel" class="hidden">재장전 중 <span id="reloadFill"></span></div>
 </div>
-<div id="pause" class="overlay hidden"><section class="panel pause-panel"><div class="eyebrow">TAKE A BREATH</div><h2>잠시 정지</h2><p>준비되면 다시 전장으로 돌아가세요.</p><button id="resume" class="primary">계속 플레이</button><button id="pauseSettings" class="secondary">설정 · 조작법</button><button id="quit" class="text-button">로비로 돌아가기</button></section></div>
+<div id="pause" class="overlay hidden"><section class="panel pause-panel"><div class="eyebrow">TAKE A BREATH</div><h2>잠시 정지</h2><p>경기 중 J로 표시한 장면은 경기 후 다시보기에서 볼 수 있습니다.</p><button id="resume" class="primary">계속 플레이</button><button id="pauseSettings" class="secondary">설정 · 조작법</button><button id="quit" class="text-button">로비로 돌아가기</button></section></div>
 <div id="settings" class="overlay hidden"><section class="panel settings-panel"><div class="panel-heading"><div><div class="eyebrow">YOUR SETUP</div><h2>설정 · 조작법</h2></div><button id="closeSettings" class="close" aria-label="설정 닫기">×</button></div><div class="setting"><label for="sensitivity">마우스 감도</label><input id="sensitivity" type="range" min="0.3" max="2" step="0.05" value="1"><output id="sensValue">1.00</output></div><div class="setting"><label for="volume">전체 효과음</label><input id="volume" type="range" min="0" max="1" step="0.05" value=".6"><output id="volumeValue">60%</output></div>
 <div class="setting"><label for="stepVolume">발걸음</label><input id="stepVolume" type="range" min="0" max="1" step="0.05" value=".85"><output id="stepValue">85%</output></div>
 <div class="setting"><label for="brassVolume">탄피 충돌음</label><input id="brassVolume" type="range" min="0" max="1" step="0.05" value=".7"><output id="brassValue">70%</output></div>
@@ -291,7 +300,7 @@
 <div class="setting"><label for="damageFX">피격 효과</label><select id="damageFX"><option value="full">기본 · 방향과 충격 표시</option><option value="quiet">약하게 · 방향 위주</option></select></div>
 <div class="setting"><label for="flare">사격 · 폭발 · 섬광 밝기</label><select id="flare"><option value="dim">어둡게 · 빛 자극 줄이기</option><option value="soft">밝게 · 부드러운 빛</option></select></div>
 <div class="setting"><label for="stats">성능 표시</label><select id="stats"><option value="off">끄기</option><option value="on">FPS · 해상도</option></select></div>
-<div class="controls-grid"><span><kbd>W A S D</kbd> 이동</span><span><kbd>마우스</kbd> 시점 이동</span><span><kbd>좌클릭</kbd> 사격 / 근접 공격</span><span><kbd>우클릭</kbd> 정조준</span><span><kbd>Space</kbd> 점프</span><span><kbd>Ctrl / C</kbd> 앉기</span><span><kbd>Shift</kbd> 달리기</span><span><kbd>달리며 C</kbd> 슬라이드</span><span><kbd>R</kbd> 재장전</span><span><kbd>1 / 2</kbd> 주무기 / 보조무기</span><span><kbd>E 길게</kbd> 설치 / 해체</span><span><kbd>B</kbd> 구매 메뉴</span><span><kbd>Tab</kbd> 점수판</span><span><kbd>F</kbd> 무기 살펴보기</span><span><kbd>V</kbd> 총기 ↔ 칼 전환</span><span><kbd>6</kbd> 장착한 칼 꺼내기</span><span><kbd>3 / 4 / 5</kbd> 수류탄 / 섬광탄 / 연막탄</span><span><kbd>좌 / 우클릭</kbd> 투척 / 취소</span><span><kbd>Esc</kbd> 일시정지</span></div><p class="settings-note">투척 장비는 부활하거나 새 라운드를 시작할 때 한 개씩 지급됩니다.<br>폭파전은 준비 시간 12초 · 라운드 105초 · 설치 3초 · 해체 6초 · 폭발 40초.<br>6라운드 이후 공수를 교대합니다. 아군 피해는 없습니다.</p></section></div>
+<div class="controls-grid"><span><kbd>W A S D</kbd> 이동</span><span><kbd>마우스</kbd> 시점 이동</span><span><kbd>좌클릭</kbd> 사격 / 근접 공격</span><span><kbd>우클릭</kbd> 정조준</span><span><kbd>Space</kbd> 점프</span><span><kbd>Ctrl / C</kbd> 앉기</span><span><kbd>Shift</kbd> 달리기</span><span><kbd>달리며 C</kbd> 슬라이드</span><span><kbd>R</kbd> 재장전</span><span><kbd>1 / 2</kbd> 주무기 / 보조무기</span><span><kbd>E 길게</kbd> 설치 / 해체</span><span><kbd>B</kbd> 구매 메뉴</span><span><kbd>Tab</kbd> 점수판</span><span><kbd>J</kbd> 다시보기 장면 표시</span><span><kbd>M</kbd> 코어 경로 켜기 / 끄기</span><span><kbd>← →</kbd> 탈락 후 아군 관전</span><span><kbd>F</kbd> 무기 살펴보기</span><span><kbd>V</kbd> 총기 ↔ 칼 전환</span><span><kbd>6</kbd> 장착한 칼 꺼내기</span><span><kbd>3 / 4 / 5</kbd> 수류탄 / 섬광탄 / 연막탄</span><span><kbd>좌 / 우클릭</kbd> 투척 / 취소</span><span><kbd>Esc</kbd> 일시정지</span></div><p class="settings-note">투척 장비는 부활하거나 새 라운드를 시작할 때 한 개씩 지급됩니다.<br>폭파전은 준비 시간 12초 · 라운드 105초 · 설치 3초 · 해체 6초 · 폭발 40초.<br>6라운드 이후 공수를 교대합니다. 아군 피해는 없습니다.</p></section></div>
 <div id="shop" class="overlay hidden"><section class="panel shop-panel"><div class="panel-heading"><div><div class="eyebrow">ROUND LOADOUT</div><h2>무기 구매</h2></div><button id="closeShop" class="close" aria-label="구매 메뉴 닫기">×</button></div><div class="shop-balance"><span id="shopTimer">준비 시간</span><b id="shopMoney">$4,000</b></div><div id="shopItems"></div><p id="shopMessage">구매한 무기는 생존하면 다음 라운드에도 유지됩니다.</p><button id="shopDone" class="primary">준비 완료</button></section></div>
 <div id="scoreboard" class="overlay hidden"><section class="panel board-panel"><div class="eyebrow">MATCH OVERVIEW</div><h2>스코어보드</h2><table><thead><tr><th>플레이어</th><th>처치</th><th>사망</th><th>K/D</th><th id="metric">피해량</th></tr></thead><tbody id="scoreRows"></tbody></table><p>Tab을 놓으면 닫힙니다.</p></section></div>
 <div id="results" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
@@ -309,11 +318,108 @@
    <path d="M12 17H570 M12 68H570 M12 120H570 M12 17V120 M291 17V120 M570 17V120" fill="none" stroke="#ffffff24" stroke-dasharray="3 3"/>
    <path id="line1" fill="none" stroke="#ffa967" stroke-width="3.2"/>
    <path id="line0" fill="none" stroke="#6ff1e4" stroke-width="2.6"/>
+   <g id="timelineSpot" visibility="hidden" pointer-events="none">
+    <path d="M0 10V120" stroke="#ffdc8c" stroke-width="1.4" stroke-dasharray="3 3"/>
+    <circle id="timelineBlue" r="4.8" fill="#6ff1e4" stroke="#0b1522" stroke-width="1.5"/>
+    <circle id="timelineOrange" r="4.4" fill="#ffa967" stroke="#0b1522" stroke-width="1.5"/>
+    <g id="timelineInfo"><rect width="142" height="24" y="1" rx="3" fill="#06121d" stroke="#b3d6ef55"/>
+     <text id="timelineText" x="71" y="17" text-anchor="middle" fill="#fff1c7" font-size="12.5" font-weight="600"></text></g>
+   </g>
   </svg>
   <div class="axis"><span>00:00</span><span id="axisHalf"></span><span id="axisEnd"></span></div>
-  <footer><button id="again" class="primary">다시 플레이</button><button id="resultLobby" class="secondary">로비로 돌아가기</button></footer>
+  <p id="recordHint" role="status" hidden></p>
+  <footer><button id="replayCenter" class="secondary">체험 · 파일 열기</button><button id="watchReplay" hidden class="secondary">경기 다시보기</button><button id="again" class="primary">다시 플레이</button><button id="resultLobby" class="secondary">로비로 돌아가기</button></footer>
  </section>
 </div>
+<dialog id="review" aria-labelledby="reviewTitle">
+ <header class="rv-top">
+  <div><div class="rv-name"><i></i> REWIND <span id="reviewType">6.5</span></div><h2 id="reviewTitle">경기 다시보기</h2></div>
+  <div class="rv-score"><b id="rvBlue">0</b><span id="rvPhase"></span><b id="rvOrange">0</b></div>
+  <div class="rv-exit"><span id="rvHelp">Space 재생　← → 5초 이동</span><div class="rv-files">
+    <button id="rvSave" aria-label="경기 파일 저장" title="현재 경기를 .breach 파일로 저장" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg><span>저장</span></button>
+    <button id="rvImport" aria-label="경기 파일 열기" title="이 기기에서 경기 파일 열기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19V5h7l2 3h9v3M3 19l3-8h16l-3 8z"/></svg><span>열기</span></button>
+    <input type="file" id="rvFile" hidden accept=".breach" aria-label="다시보기 파일">
+   </div><button id="rvShowKeys" aria-label="다시보기 조작법" title="다시보기 조작법 (?)" aria-haspopup="dialog" aria-controls="rvGuide">?</button><button id="rvClose" aria-label="다시보기 닫기 (Esc)" title="닫기 (Esc)">×</button></div>
+ </header>
+ <div role="status" id="rvAlert" hidden></div>
+ <div class="rv-main">
+  <aside class="rv-side rv-roster">
+   <div class="rv-caption"><strong>대원 선택</strong><span>HP</span></div>
+   <div id="rvPlayers" role="group" aria-label="관찰할 대원"></div>
+   <div class="rv-key" id="rvKey"></div>
+  </aside>
+  <section class="rv-field">
+   <div class="rv-actions">
+    <div role="group" aria-label="다시보기 시점"><button id="rvMap" aria-pressed="true">전장 지도</button><button id="rvScene" aria-pressed="false">3D 추적</button><button id="rvInspect" hidden aria-pressed="false" title="지면과 유리의 파손 전후 비교 (V)">파손 비교</button></div>
+    <div id="rvCompare" role="group" hidden aria-label="파손 시점 비교">
+     <button id="rvBefore" aria-pressed="false" title="파손 한 프레임 전 (B)">직전</button>
+     <button id="rvAfter" aria-pressed="false" title="파손이 일어난 순간 (B)">직후</button>
+    </div>
+    <button id="rvHeat" aria-pressed="false" title="지금까지 모든 대원이 피해를 입은 위치">피격 분포</button>
+    <button id="rvLock" hidden aria-pressed="false" title="회전 방향 고정 또는 해제 (C)">방향 고정</button>
+    <button id="rvReset" hidden aria-label="시점 초기화" title="시점 초기화 (더블 클릭)"><span>시점 초기화</span></button>
+    <select id="rvTarget" aria-label="추적할 대원"></select>
+   </div>
+   <div class="rv-mapbox"><canvas id="rvAtlas" width="1000" height="1100" aria-label="대원과 지형 변화가 표시된 전장 지도"></canvas></div>
+   <div id="rvOrbit" hidden title="드래그로 회전 · 휠로 거리 조절"></div>
+   <div class="rv-position"><b id="rvFocus"></b><span id="rvLocation"></span></div>
+   <div id="rvLoad" hidden><strong>CPU 경기 준비 중</strong><progress id="rvProgress" value="0" max="1"></progress></div>
+  </section>
+  <aside class="rv-side rv-events">
+   <div class="rv-caption"><strong>경기 기록</strong><span id="rvCount"></span></div>
+   <select id="rvFilter" aria-label="장면 필터">
+    <option hidden disabled value="inspect">파손된 지점</option><option value="all">주요 장면</option><option value="focus">선택한 대원의 기록</option><option value="bookmarks">직접 표시한 장면</option>
+    <option value="scene">지형 변화와 효과</option><option value="goal">라운드와 목표</option>
+   </select>
+   <div id="rvList"></div>
+  </aside>
+ </div>
+ <footer class="rv-transport">
+  <div class="rv-scrub"><canvas id="rvMarks" width="1400" height="34" aria-hidden="true"></canvas><input id="rvSeek" type="range" min="0" max="100" value="0" step="1" aria-label="경기 시간 이동"></div>
+  <div class="rv-controls">
+   <button id="rvPrevious" title="이전 장면 (쉼표)" aria-label="이전 장면">❮</button>
+   <button id="rvPlay" aria-label="재생 (Space)">재생</button>
+   <button id="rvNext" title="다음 장면 (마침표)" aria-label="다음 장면">❯</button>
+   <div class="rv-time"><output id="rvNow">00:00.0</output><span id="rvDuration"></span></div>
+   <button id="rvBest" aria-pressed="false" title="하이라이트 연속 재생 (H)" aria-label="하이라이트 연속 재생 (H)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.9 6.3 6.8 1-5 4.9 1.2 6.8-5.9-3.3L6 21l1.3-6.8-5-4.9 6.8-1Z"/></svg><span>하이라이트</span></button>
+   <button id="rvPinned" hidden aria-pressed="false" title="표시한 장면 연속 재생 (J)" aria-label="표시한 장면 연속 재생 (J)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-7-5-7 5Z"/></svg><span>내 표시</span></button>
+   <span id="rvStatus"></span>
+   <select id="rvRate" aria-label="재생 속도"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select>
+  </div>
+ </footer>
+</dialog>
+<dialog id="rvGuide" aria-labelledby="rvGuideTitle">
+ <header><div><small>REWIND　/　KEYS</small><h2 id="rvGuideTitle">다시보기 조작법</h2></div><button type="button" id="rvHideKeys" aria-label="조작법 닫기 (Esc)">×</button></header>
+ <div class="rv-guide-grid">
+  <section><h3>시간 이동</h3>
+   <p><span>재생 또는 일시정지</span><kbd>Space</kbd></p>
+   <p><span>5초씩 이동</span><kbd>←　→</kbd></p>
+   <p><span>한 프레임씩 이동</span><kbd>Shift + ←　→</kbd></p>
+   <p><span>처음 또는 끝으로</span><kbd>Home　End</kbd></p>
+   <p><span>이전 또는 다음 장면</span><kbd>,　.</kbd></p>
+  </section>
+  <section><h3>시점과 전장</h3>
+   <p><span>지도와 3D 추적 전환</span><kbd>M</kbd></p>
+   <p><span>대원 선택</span><kbd>1 – 9　0</kbd></p>
+   <p><span>카메라 방향 고정</span><kbd>C</kbd></p>
+   <p><span>파손 비교</span><kbd>V</kbd></p>
+   <p><span>파손 직전과 직후</span><kbd>B</kbd></p>
+  </section>
+ </div>
+ <footer>
+  <p><kbd>H</kbd><span>하이라이트를 최대 5개까지 이어서 봅니다.</span></p>
+  <p><kbd>J</kbd><span>경기 중 표시한 장면을 모아 봅니다. 플레이할 때 J를 눌러 표시하세요.</span></p>
+  <p><kbd>3D</kbd><span>드래그로 회전하고 휠로 거리를 조절합니다. 두 번 클릭하면 초기화됩니다.</span></p>
+ </footer>
+ <div class="rv-guide-end">? 또는 Esc로 조작법 닫기　·　Space로 재생</div>
+</dialog>
+<dialog id="graphicsWait" aria-labelledby="graphicsTitle">
+ <p class="eyebrow">BREACH　/　GRAPHICS</p>
+ <h2 id="graphicsTitle">그래픽 연결을 복구하고 있어요</h2>
+ <p>화면이 돌아올 때까지 게임 시간이 멈춥니다. 복구되면 이 창이 자동으로 닫힙니다.</p>
+ <p id="graphicsWarning" hidden>계속 돌아오지 않으면 새로고침할 수 있습니다. 진행 중인 경기는 사라집니다.</p>
+ <button id="graphicsRetry" type="button" class="secondary" hidden>새로고침</button>
+</dialog>
 <div id="error" class="overlay hidden"><section class="panel"><h2>전장을 불러오지 못했어요</h2><p id="errorText"></p><button onclick="location.reload()" class="primary">다시 시도</button></section></div>
 <script type="module" src="./game.js"></script><script>window.addEventListener('error',e=>{if(e.message?.includes('WebGL')){document.getElementById('error').classList.remove('hidden');document.getElementById('errorText').textContent='WebGL을 사용할 수 없습니다. Chrome 또는 Edge의 하드웨어 가속을 켜고 다시 실행해 주세요.';}});</script>
 </body></html>

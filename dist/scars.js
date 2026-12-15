@@ -1,5 +1,6 @@
 import {deformFloor} from './terrain.js';
 import {groundY} from './maps.js';
+import {imprintCell,imprintTexture,markKinds} from './imprints.js';
 
 // Record actual façade planes during batching. The ray first hits a coarse
 // map collider. Resolve the visible surface in a small spatial bin so that
@@ -112,21 +113,16 @@ const fractureFragment=`
   #include <colorspace_fragment>
  }`;
 const pitFragment=`
- flat varying vec4 mark;varying vec2 coord;
+ flat varying vec4 mark;
+ varying vec2 coord;
+ uniform sampler2D stamps;
  void main(){
-  vec2 d=coord*2.-1.;
-  float a=atan(d.y,d.x+.00001);
-  float grit=fract(sin(dot(floor(d*39.),vec2(14.1,77.3)))*921.39);
-  float r=length(d)+.049*sin(a*7.+mark.x)+.06*cos(a*5.)+.105*(grit-.5);
-  float core=1.-smoothstep(.222,.373,r);
-  float ring=1.-smoothstep(.021,.144,abs(r-.364));
-  float dust=1.-smoothstep(.29,.91,r);
-  vec3 ash=mix(vec3(.011,.008,.008),vec3(.48,.418,.325),mark.y);
-  vec3 c=mix(ash,vec3(.67,.687,.663),ring*(.28+.55*grit+.2*d.y));
-  c=mix(c,vec3(.004,.003,.002),core);
-  float alpha=max(core,max(.85*ring,.76*dust));
-  if(alpha<.015)discard;
-  gl_FragColor=vec4(c,alpha);
+  // Transparent gutters separate tiles. Fade a mark once it occupies
+  // fewer than four pixels, before mip levels mix neighbouring cells.
+  vec4 texel=texture2D(stamps,(mark.xy+coord)*.25);
+  texel.a*=1.-smoothstep(.18,.45,length(fwidth(coord)));
+  if(texel.a<.014)discard;
+  gl_FragColor=texel;
   #include <colorspace_fragment>
  }`;
 
@@ -150,6 +146,7 @@ export function createScars(T,root,level,floor,index){
   return {mesh,write};
  }
  const cracks=decals(Math.max(1,index.panes.length),fractureFragment),spots=decals(256,pitFragment);
+ spots.mesh.material.uniforms.stamps={value:imprintTexture(T)};
  const broken=new Map();
  const splinters=Array.from({length:216},()=>({life:0,p:new T.Vector3(),v:new T.Vector3()}));
  const splinterGeo=new T.BufferGeometry();
@@ -184,6 +181,7 @@ export function createScars(T,root,level,floor,index){
  const zeroScale=new T.Matrix4().makeScale(0,0,0);
  let cursor=0,fragment=0,clock=0;
  function erase(slot){
+  listener?.('wipe',{id:slot,x:0,z:0});
   marks[slot]=0;spots.mesh.setMatrixAt(slot,zeroScale);spots.mesh.instanceMatrix.needsUpdate=true;
  }
  function refit(){
@@ -194,9 +192,7 @@ export function createScars(T,root,level,floor,index){
   }
  }
  const noise=k=>{const x=Math.sin(16.27*k+11.52)*4137.461;return x-Math.floor(x);};
- function scatter(p,point,large){
-  for(let i=0;i<(large?34:15);i++){
-   const j=++fragment,s=splinters[j%splinters.length];
+ function startShard(s,p,point,large,j){
    const a=noise(j),b=noise(j+58),c=noise(j+249),lateral=(b-.5)*3.2;
    const width=large?p.w*.86:.17;
    s.p.set(large?p.x:point.x,large?p.y:point.y,large?p.z:point.z);
@@ -205,7 +201,53 @@ export function createScars(T,root,level,floor,index){
    s.size=(large?.111:.061)*(.16+a*a);
    s.v.set(p.nx*(.47+1.7*a)+lateral*p.nz,1.67*c,p.nz*(.47+1.7*a)-lateral*p.nx);
    s.phase=j*2.56;s.life=1.34+.74*b;s.bounced=false;
+ }
+ function scatter(p,point,large){
+  for(let i=0;i<(large?34:15);i++){
+   const j=++fragment;
+   startShard(splinters[j%splinters.length],p,point,large,j);
   }
+ }
+ function setShard(s,elapsed,n){
+  const age=elapsed*8+s.phase;
+  dummy.position.copy(s.p);
+  dummy.rotation.set(s.life<.54?1.56:age*.93,age*.74,s.phase+age*.72);
+  dummy.scale.set(s.size*(.32+.56*noise(4+s.phase)),s.size*(.7+noise(s.phase)),s.size).multiplyScalar(Math.max(0,Math.min(1,s.life*3.8)));
+  dummy.updateMatrix();pieces.setMatrixAt(n,dummy.matrix);
+ }
+ // Rebuild the arc and a single short bounce from elapsed time. This
+ // makes reverse playback independent of the viewer's frame rate.
+ const contact=new T.Vector3();
+ function replayGlass(events,tick,still=false){
+  let n=0;
+  if(!still)for(let i=events.length-1;i>=0&&n<splinters.length;i--){
+   const e=events[i],elapsed=(tick-e.t)/60;
+   if(elapsed>=2.08)break;
+   const large=e.kind==='glass';
+   if(elapsed<0||!large&&e.kind!=='crack')continue;
+   const p=index.panes[e.id];
+   if(!p||Math.abs(e.x-p.x)>.02||Math.abs(e.z-p.z)>.02)continue;
+   const across=(e.u-.5)*p.w;
+   contact.set(p.x+p.nz*across,p.y+(e.v-.5)*p.h,p.z-p.nx*across);
+   for(let k=0;k<(large?34:15)&&n<splinters.length;k++){
+    const s=splinters[n];startShard(s,p,contact,large,1+k+43*e.id+e.t);
+    s.life-=elapsed;if(s.life<=0)continue;
+    const y=groundY(level,s.p.x,s.p.z)||relief.height(s.p.x,s.p.z);
+    const g=12.6,down=Math.sqrt(s.v.y*s.v.y+2*g*Math.max(0,s.p.y-y-.012));
+    const first=(s.v.y+down)/g,speed=down*.22,second=2*speed/g;
+    const after=Math.max(0,elapsed-first),bounce=Math.min(second,after);
+    const horizontal=Math.min(elapsed,first)+bounce*.44;
+    s.p.x+=s.v.x*horizontal;s.p.z+=s.v.z*horizontal;
+    s.p.y=after>0?y+.012+speed*bounce-g*.5*bounce*bounce:
+     s.p.y+s.v.y*elapsed-g*.5*elapsed*elapsed;
+    if(after>second)s.life=Math.min(s.life,.53-(after-second));
+    if(s.life<=0)continue;
+    s.p.y=Math.max(s.p.y,.012+(groundY(level,s.p.x,s.p.z)||relief.height(s.p.x,s.p.z)));
+    setShard(s,elapsed,n++);
+   }
+  }
+  pieces.count=n;pieces.visible=n>0;
+  if(n)pieces.instanceMatrix.needsUpdate=true;
  }
  function step(dt){
   if(!fragment)return;
@@ -219,17 +261,14 @@ export function createScars(T,root,level,floor,index){
     if(!s.bounced){s.v.multiplyScalar(.44);s.v.y*=-.5;s.bounced=true;}
     else{s.v.set(0,0,0);s.life=Math.min(.53,s.life);}
    }
-   const age=clock*8+s.phase;
-   dummy.position.copy(s.p);
-   dummy.rotation.set(s.life<.54?1.56:age*.93,age*.74,s.phase+age*.72);
-   dummy.scale.set(s.size*(.32+.56*noise(4+s.phase)),s.size*(.7+noise(s.phase)),s.size).multiplyScalar(Math.max(0,Math.min(1,s.life*3.8)));
-   dummy.updateMatrix();pieces.setMatrixAt(n++,dummy.matrix);
+   setShard(s,clock,n++);
   }
   pieces.count=n;pieces.visible=n>0;
   if(n)pieces.instanceMatrix.needsUpdate=true;
   else fragment=clock=0;
  }
- function breakPane(hit,shatter=false){
+ let listener=null;
+ function breakPane(hit,shatter=false,silent=false){
   const {p,u,v}=hit;
   let info=broken.get(p);
   if(info?.gone)return false;
@@ -241,14 +280,22 @@ export function createScars(T,root,level,floor,index){
   dummy.rotation.set(0,Math.atan2(p.nx,p.nz),0);
   dummy.scale.set(p.w,p.h,1);
   cracks.write(info.slot,info.u,info.v,p.w/p.h,(shatter?-1:1)*(.1+noise(p.index)*4.6));
-  scatter(p,hit,shatter);return true;
+  if(!silent){
+   listener?.(shatter?'glass':'crack',{x:p.x,z:p.z,id:p.index,u,v});
+   scatter(p,hit,shatter);
+  }
+  return true;
  }
- function mark(point,n,type,size,terrain=false){
+ function mark(point,n,type,size,terrain=false,silent=false){
+  const cell=imprintCell(type,cursor,size);
+  if(!silent&&listener)listener('print',{id:cursor,x:point.x,y:point.y,z:point.z,
+   ink:Math.max(0,markKinds.indexOf(type)),
+   nx:n.x,ny:n.y,nz:n.z,size,terrain,metal:type==='metal'||type==='glass'});
   marks[cursor%marks.length]=terrain?2:1;
   dummy.position.copy(point).addScaledVector(n,.006);
-  dummy.quaternion.setFromUnitVectors(axis,n);dummy.rotateZ(cursor*2.4);
+  dummy.quaternion.setFromUnitVectors(axis,n);dummy.rotateZ(type==='wood'?.04*Math.sin(cursor):cursor*2.4);
   dummy.scale.set(size,size,1);
-  spots.write(cursor%256,cursor*.736,type==='metal'||type==='glass'?.18:.61,0,0);
+  spots.write(cursor%256,cell%4,Math.floor(cell/4),0,0);
   cursor++;
  }
  function strike(hit,ray){
@@ -257,18 +304,24 @@ export function createScars(T,root,level,floor,index){
   const point=face?new T.Vector3(face.x,face.y,face.z):hit.point;
   if(face)normal.set(face.p.nx,0,face.p.nz);
   const glass=face?.p.glass&&breakPane(face);
+  const ground=hit.object===floor;
+  const surface=glass?'glass':ground?(level.id==='alpine'?'powder':level.id==='orbit'?'metal':'stone'):
+    ['wood','timber'].includes(face?.p.type)?'wood':['metal','paint'].includes(face?.p.type)?'metal':'stone';
   if(!glass||!broken.get(face.p).gone){
    if(glass)broken.get(face.p).spot=cursor;
-   mark(point,normal,face?.p.type,glass?.102:.146+.048*noise(cursor),hit.object===floor);
+   const size=glass?.102:(.158+.045*noise(cursor))*(surface==='powder'?1.36:surface==='wood'?1.15:1);
+   mark(point,normal,surface,size,ground);
   }
-  return {point,glass,normal,shattered:!!(glass&&broken.get(face.p)?.gone),
-   surface:glass?'glass':hit.object===floor?(level.id==='alpine'?'powder':level.id==='orbit'?'metal':'stone'):
-    ['wood','timber'].includes(face?.p.type)?'wood':['metal','paint'].includes(face?.p.type)?'metal':'stone'};
+  return {point,glass,normal,shattered:!!(glass&&broken.get(face.p)?.gone),surface};
  }
  function blast(e){
   const base=groundY(level,e.x,e.z);
   if(e.y-base<1.46){
-   if(base===0){relief.dig(e.x,e.z);refit();}
+   if(base===0){
+    if(relief.dig(e.x,e.z)){
+     refit();listener?.('pit',e);
+    }
+   }
    else mark(new T.Vector3(e.x,base,e.z),normal.set(0,1,0),'metal',1.36);
   }
   let cracked=0;
@@ -279,8 +332,9 @@ export function createScars(T,root,level,floor,index){
   }
   return cracked;
  }
- function clear(){
-  relief.reset();broken.clear();marks.fill(0);cursor=clock=fragment=0;
+ function clear(){relief.reset();clearMarks();}
+ function clearMarks(){
+  broken.clear();marks.fill(0);cursor=clock=fragment=0;
   for(const m of [spots.mesh,cracks.mesh,pieces]){m.visible=false;m.count=0;}
   for(const s of splinters)s.life=0;
  }
@@ -288,5 +342,33 @@ export function createScars(T,root,level,floor,index){
   return {marks:marks.reduce((count,x)=>count+(x?1:0),0),panes:index.panes.length,damaged:broken.size,shattered:[...broken.values()].filter(v=>v.gone).length,
    pits:relief.count,fragments:pieces.count};
  }
- return {strike,blast,step,clear,snapshot,height:relief.height,previewPit:relief.dig};
+ function restore(events){
+  clearMarks();
+  relief.restore(events);
+  for(const e of events)if(e.kind==='glass'||e.kind==='crack'){
+   const p=index.panes[e.id];
+   if(p&&Math.abs(e.x-p.x)<.02&&Math.abs(e.z-p.z)<.02)
+    breakPane({p,u:e.u,v:e.v},e.kind==='glass',true);
+  }
+ }
+ // Already resolved surface coordinates. Reuse the decal batch without
+ // repeating raycasts or changing the active geometry and pane states.
+ const savedPoint=new T.Vector3();
+ function repaint(items){
+  marks.fill(0);cursor=0;spots.mesh.count=0;spots.mesh.visible=false;
+  // Seeking can leave gaps between live slots. Clear their old transforms.
+  spots.mesh.instanceMatrix.array.fill(0);
+  for(const e of items){
+   cursor=e.id;
+   mark(savedPoint.set(e.x,e.y,e.z),normal.set(e.nx,e.ny,e.nz).normalize(),
+    markKinds[e.ink]||(e.metal?'metal':'stone'),e.size,e.terrain,true);
+  }
+ }
+ function paneAt(e){
+  const p=index.panes[e.id];
+  if(!p||Math.abs(e.x-p.x)>.02||Math.abs(e.z-p.z)>.02)return null;
+  return {x:p.x,y:p.y,z:p.z,nx:p.nx,nz:p.nz,w:p.w,h:p.h};
+ }
+ return {strike,blast,step,clear,snapshot,restore,repaint,replayGlass,paneAt,listen(fn){listener=fn;},
+  height:relief.height,pits:relief.pits,previewPit:relief.dig};
 }

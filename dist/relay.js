@@ -63,11 +63,11 @@ export function advanceRelay(m,dt){
 
 // Prefer a spread of safe return slots in the team's half. Arenas already
 // validate every spawn against their walkable mesh.
-export function relayReturn(m,a){
- const side=a.team?-1:1,goal=m.relay.point;
+export function relayReturn(m,a,goal=m.relay.point,minDepth=13){
+ const side=(a.team?-1:1)*(m.cache?.home??1);
  let best=-Infinity,pick;
  for(const p of m.level.spawns){
-  if(p.z*side<13)continue;
+  if(p.z*side<minDepth)continue;
   let gap=99,party=99;
   for(const b of m.actors)if(b.alive&&b!==a&&b.lifeId){
    const d=Math.hypot(p.x-b.x,p.z-b.z);

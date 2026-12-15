@@ -1,3 +1,4 @@
+import {drawCore} from './beacons.js';
 import {RELAY} from './relay.js';
 import {UTILITIES} from './utility.js';
 import {Match} from './core.js';
@@ -7,7 +8,7 @@ import {LEVELS,locationName,BOUNDS} from './maps.js';
 // regular game. It never reads from a live player's session or writes records.
 export function createObserver($,show,current){
  const canvas=$('paths'),ctx=canvas.getContext('2d');
- const status={relay:'거점 이동 · 점유',idle:'준비',explore:'자유 이동',interact:'목표 수행',support:'목표 주변 이동',
+ const status={collect:'코어 회수',relay:'거점 이동 · 점유',idle:'준비',explore:'자유 이동',interact:'목표 수행',support:'목표 주변 이동',
   deliver:'구역으로 이동',engage:'교전 중',zone:'담당 구역 이동',investigate:'마지막 목격 지점 확인',recover:'목표 회수'};
  const sky='#78dce4',gold='#ffc256',coral='#f09271',white='#e5efef';
  let game=null,index=0,running=false,acc=0,scale,ox,oy,refresh=0;
@@ -71,7 +72,7 @@ export function createObserver($,show,current){
   const time=m.mode!=='tactical'?m.limit:m.bomb?.state==='planted'?m.bomb.timer:m.phaseTime;
   const minutes=Math.floor(Math.max(0,time)/60);
   $('labTime').textContent=[minutes,Math.floor(Math.max(0,time))%60].map(v=>String(v).padStart(2,'0')).join(':')+
-    (m.relay?'　'+m.score.join(' – ')+'　거점 '+m.relay.point.label+' · '+Math.ceil(m.relay.seconds)+'초':m.mode==='tactical'?'　R'+m.round+'　'+m.score.join(' – '):'　'+Math.max(...m.actors.map(a=>a.kills))+' / 20');
+    (m.cache?'　'+m.score.join(' – ')+'　코어 '+m.cache.items.length+'개':m.relay?'　'+m.score.join(' – ')+'　거점 '+m.relay.point.label+' · '+Math.ceil(m.relay.seconds)+'초':m.mode==='tactical'?'　R'+m.round+'　'+m.score.join(' – '):'　'+Math.max(...m.actors.map(a=>a.kills))+' / 20');
   for(const a of m.actors)$('labRoster').children[a.id].classList.toggle('out',!a.alive);
   $('labName').textContent=bot.name;
   const waiting={buy:'준비 시간',roundEnd:'라운드 종료',ended:'경기 종료'}[m.phase];
@@ -131,7 +132,9 @@ export function createObserver($,show,current){
    disk(r.point,scale*RELAY.radius,c+'38');disk(r.point,scale*RELAY.radius,c,true);
    tag(r.point.label,r.point,c,0,15);
    if(r.seconds<=7&&!r.overtime&&game.limit>r.seconds)tag('NEXT',r.next,white,0,11);
-  }else for(const s of level.sites){
+  }else if(game.cache){
+   for(const c of game.cache.items)drawCore(ctx,ox+c.x*scale,oy+c.z*scale,c.team,c.team<0?8:5);
+  }else if(game.mode==='tactical')for(const s of level.sites){
    const c=s.name==='A'?coral:sky;
    disk(s,scale*4.62,c+'18');disk(s,scale*4.62,c+'91',true);tag(s.name,s,c,0,16);
   }

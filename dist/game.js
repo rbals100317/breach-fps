@@ -9,7 +9,14 @@ import {stageMeter,ringChime} from './awakening.js';
 import {shotTail,createLightTrails} from './flair.js';
 import {createCasings,projectBrass,brassRelease} from './casings.js';
 import {createRecap} from './record.js';
+import {makeRecorder} from './rewind.js';
+import {makeReplayArchive} from './archive.js';
+import {replayStage} from './cinema.js';
+import {createReview} from './review.js';
+import {createSideline} from './sideline.js';
 import {RELAY} from './relay.js';
+import {CACHE} from './cache.js';
+import {createBeacons,coreHUD,drawCore,createCoreGuide,drawCoreRoute} from './beacons.js';
 import {stationDisplay,stationColor} from './station.js';
 import {handDynamics,handExit} from './hands.js';
 import {placeGun,poseDuration} from './motion.js';
@@ -55,6 +62,7 @@ function blastWave(event){
  tremor=amount;shock=0;
 }
 const station=stationDisplay(THREE,scene,$);
+const beacons=createBeacons(THREE,scene);
 const viewScene=new THREE.Scene(),viewCamera=new THREE.PerspectiveCamera(58,camera.aspect,.015,5);
 const viewLight=new THREE.DirectionalLight(0xfff3d7,3.25),viewAmbient=new THREE.HemisphereLight(0xe1efff,0xbbaf9e,2.07);
 const invLight=new THREE.Quaternion();
@@ -207,8 +215,8 @@ function stageEffect(kind,time,aspect,prior=null){
  }
 }
 
-function selectMap(id){
- if(started||!mapList.includes(id))return;
+function selectMap(id,remember=true){
+ if(started&&(remember||match?.phase!=='ended')||!mapList.includes(id))return;
  if(!world||id!==currentLevel.id){
   world?.dispose();currentLevel=LEVELS[id];menuTime=0;
   world=createEnvironment(THREE,scene,currentLevel,renderer);
@@ -216,7 +224,7 @@ function selectMap(id){
   viewLight.color.setHex(id==='akari'?0xbed3fc:id==='orbit'?0xd1ebff:id==='alpine'?0xe9f3ff:id==='port'?0xf8f7ee:0xffe4bd);
   rimLight.color.setHex(id==='akari'?0xff9d77:id==='orbit'?0x80f7ff:0xcbe1ff);
   viewLight.intensity=id==='akari'?1.94:2.77;
-  try{localStorage.setItem('breach-map',id)}catch{}
+  if(remember)try{localStorage.setItem('breach-map',id)}catch{}
  }
  $('mapName').textContent=currentLevel.title;
  $('mapWeather').textContent=currentLevel.ko+'  /  '+currentLevel.district+'     ·     '+currentLevel.weather;
@@ -248,6 +256,7 @@ function makeBot(a){
  scene.add(model.g);botModels.set(a.id,model);model.tick(a,1,0);
 }
 function clearBots(){
+ beacons.render(null);world.scars.listen(null);
  world.scars.clear();prints.clear();casings.clear();spentBrass.clear();
  depart.clear();tokens3D.clear();emptyGearUntil=0;
  for(const b of botModels.values())scene.remove(b.g);
@@ -366,7 +375,7 @@ function botFootstep(a,model,dt){
 
 let match=null,mode='dm',paused=false,shopOpen=false,settingsOpen=false,settingsBack='menu',started=false,locked=false,dragLook=false,ads=false,yaw=0,pitch=0,matchConfig=null,surface;
 const stride=createStride(),gait=stride.frame;
-const kick=cameraKick(),injury=damageHUD($);
+const kick=cameraKick(),injury=damageHUD($),sideline=createSideline($);
 const lessMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
 let inspectUntil=0,inspection=0,inspectStarted=-10,inspectBeat=0,otherSwing=false,inspectPhase=0;
 const wrists=handDynamics(),depart=handExit(THREE,viewRig);
@@ -439,10 +448,15 @@ function resetInputs(){
 }
 function capture(){audioStart(match?.player.slot);try{const p=$('game').requestPointerLock();p?.catch(()=>{if(!match||!started)return;dragLook=true;notice('마우스를 움직여 시점을 조작하세요','이 브라우저에서는 마우스 고정이 제한됩니다.',5);});}catch{dragLook=true;}}
 function release(){if(document.pointerLockElement)document.exitPointerLock();resetInputs();}
-function startGame(){adaptive.reset();streakMeter.reset();document.activeElement?.blur();matchConfig={mode,map:currentLevel.id,difficulty:$('difficulty').value,weapon:$('loadout').value,sidearm:$('sidearm').value,blade:armory.blade};match=new Match(matchConfig);match.level={...match.level,relief:world.scars.height};surface=playSurface(match.level);stride.reset();showBladeSlot(match.player.blade);started=true;paused=false;stepAccumulator=0;noticeUntil=0;noticePriority=0;hitTime=0;injury.reset();kick.reset();ads=false;dragLook=false;camera.fov=settings.fov;hudAt=0;shopOpen=false;settingsOpen=false;clearBots();for(const a of match.actors)if(a.id)makeBot(a);yaw=match.player.yaw;pitch=0;recoil=0;makeWeapon(match.player.slot);for(const id of ['menu','results','pause','shop','settings','death','scoreboard'])show(id,false);show('hud');$('feed').innerHTML='';resetInputs();capture();handleEvents();radarLevel=null;station.hud(match);
+let recorder=null;
+function startGame(){adaptive.reset();streakMeter.reset();document.activeElement?.blur();matchConfig={mode,map:currentLevel.id,difficulty:$('difficulty').value,weapon:$('loadout').value,sidearm:$('sidearm').value,blade:armory.blade};match=new Match(matchConfig);match.level={...match.level,relief:world.scars.height};surface=playSurface(match.level);stride.reset();showBladeSlot(match.player.blade);started=true;paused=false;stepAccumulator=0;noticeUntil=0;noticePriority=0;hitTime=0;injury.reset();kick.reset();ads=false;dragLook=false;camera.fov=settings.fov;hudAt=0;shopOpen=false;settingsOpen=false;clearBots();
+ coreGuide.clear();coreRoute=null;
+ recorder=makeRecorder(match);world.scars.listen(recorder.terrain);
+ for(const a of match.actors)if(a.id)makeBot(a);yaw=match.player.yaw;pitch=0;recoil=0;makeWeapon(match.player.slot);for(const id of ['menu','results','pause','shop','settings','death','scoreboard'])show(id,false);show('hud');$('feed').innerHTML='';resetInputs();capture();handleEvents();radarLevel=null;station.hud(match);
+ if(mode==='cache')notice('5 대 5  ·  코어 회수전','상대 코어 1점 · 황금 코어 3점 · 아군 코어는 득점 방어',4,'CORE RUSH / FIRST TO '+CACHE.goal);
  if(mode==='relay')notice('5 대 5  ·  거점전','거점을 단독 점유하세요 · 초당 1점 · 100점 선승',3,'RELAY');
  if(mode==='dm')notice(currentLevel.ko+'  ·  개인전','먼저 20킬을 달성하세요',2,'DEATHMATCH');}
-function lobby(){injury.reset();kick.reset();adaptive.reset();fxAudio.clear();streakMeter.reset();closeView.reset();started=false;paused=false;shopOpen=false;match=null;release();clearBots();bombModel.visible=false;for(const id of ['hud','results','pause','shop','settings','scoreboard'])show(id,false);show('menu');recap.update();}
+function lobby(){sideline.reset();recorder=null;injury.reset();kick.reset();adaptive.reset();fxAudio.clear();streakMeter.reset();closeView.reset();started=false;paused=false;shopOpen=false;match=null;release();clearBots();bombModel.visible=false;for(const id of ['hud','results','pause','shop','settings','scoreboard'])show(id,false);show('menu');recap.update();}
 function pauseGame(){if(!started||match.phase==='ended'||shopOpen||settingsOpen)return;paused=true;fxAudio.clear();release();show('pause');show('scoreboard',false);}
 function resume(){paused=false;show('pause',false);capture();}
 function toggleShop(open){if(open&&(!match||match.mode!=='tactical'||match.phase!=='buy')){if(match)notice('구매 시간이 아닙니다','다음 라운드 준비 시간에 B를 누르세요.',2);return;}shopOpen=open;show('shop',open);if(open){release();$('shopMessage').textContent='생존하면 구매한 장비를 다음 라운드에 가져갑니다.';drawShop();}else if(started&&!paused&&!settingsOpen)capture();}
@@ -508,9 +522,26 @@ function testSound(clip,button){
 }
 for(const b of audition.querySelectorAll('button'))b.onclick=()=>testSound(b.dataset.clip,b);
 function closeSettings(){stopAudition();settingsOpen=false;show('settings',false);if(settingsBack==='pause')show('pause');}
-const recap=createRecap($,show,clock);
+const replayRoom=replayStage({T:THREE,scene,kit:modelKit,camera,level:()=>currentLevel,
+ change:selectMap,world:()=>world,station,bomb:bombModel,beacons,bursts,visibleWave,
+ dim:()=>settings.flare==='dim',auto:()=>settings.quality==='auto',still:()=>lessMotion.matches||!settings.movement,
+ clear:()=>{clearBots();bombModel.visible=false;station.render(null);}});
+const review=createReview({$,stage:replayRoom,level:()=>currentLevel,reduce:()=>lessMotion.matches||!settings.movement});
+const recap=createRecap($,show,clock,makeReplayArchive(),review);
 recap.update();
-document.querySelectorAll('[data-mode]').forEach(btn=>btn.onclick=()=>{mode=btn.dataset.mode;document.querySelectorAll('[data-mode]').forEach(b=>{const selected=b===btn;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));});});
+const modeDetails={
+ dm:$('modeDetails').textContent,
+ tactical:'라운드마다 장비를 구매하세요. 6라운드가 끝나면 공수가 바뀝니다.',
+ relay:'45초마다 거점이 이동합니다. 단독 점유 중에는 초당 1점을 얻습니다.',
+ cache:'상대가 떨어뜨린 코어는 1점, 황금 코어는 3점입니다. 아군 코어로 상대 득점을 막으세요. M 키로 경로를 켜고 끕니다.'
+};
+const modeButtons=document.querySelectorAll('[data-mode]');
+modeButtons.forEach(btn=>btn.onclick=()=>{
+ mode=btn.dataset.mode;$('modeDetails').textContent=modeDetails[mode];
+ for(const b of modeButtons){
+  const selected=b===btn;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));
+ }
+});
 $('deploy').onclick=startGame;$('again').onclick=startGame;$('resultLobby').onclick=()=>started?lobby():recap.close();$('resume').onclick=resume;$('quit').onclick=lobby;$('settingsBtn').onclick=()=>openSettings('menu');$('pauseSettings').onclick=()=>openSettings('pause');$('closeSettings').onclick=closeSettings;$('closeShop').onclick=()=>toggleShop(false);$('shopDone').onclick=()=>toggleShop(false);
 function selectGear(kind){
  const p=match.player;
@@ -598,6 +629,8 @@ document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockEl
 document.addEventListener('pointerlockerror',()=>{dragLook=true;});
 document.addEventListener('contextmenu',e=>{if(started)e.preventDefault();});
 document.addEventListener('keydown',e=>{
+ if(graphicsLost)return;
+ if(review.active){review.keydown(e);return;}
  if(tour.active){tour.keydown(e);return;}
  if(course.active){course.keydown(e);return;}
  if(practice.active){practice.keyboard(e);return;}
@@ -617,6 +650,24 @@ document.addEventListener('keydown',e=>{
   if(e.code==='Enter'&&e.target.tagName!=='BUTTON')startGame();
  }
  return;}if(['Space','Tab','KeyW','KeyA','KeyS','KeyD','ControlLeft','ShiftLeft'].includes(e.code))e.preventDefault();if(e.code==='Escape'){if(settingsOpen)closeSettings();else if(shopOpen)toggleShop(false);else if(paused)resume();else pauseGame();return;}if(e.code==='KeyB'&&!e.repeat&&!paused&&!settingsOpen){toggleShop(!shopOpen);return;}if(paused||shopOpen||settingsOpen||match.phase==='ended')return;keys.add(e.code);
+ if(e.code==='KeyJ'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+  if(!e.repeat&&recorder){
+   const id=recorder.markMoment(sideline.focus);
+   if(id>0)notice('장면 표시　'+id+' / 24','경기 후 다시보기에서 J로 모아 볼 수 있습니다.',1.6,'REWIND',2);
+   else if(id<0)notice('표시 24개 완료','다시보기에서 J를 눌러 확인하세요.',1.6,'REWIND',2);
+  }
+  return;
+ }
+ if(e.code==='KeyM'&&match.cache&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+  const on=coreGuide.toggle();hudAt=0;
+  notice(on?'코어 경로 켬':'코어 경로 끔',on?'미니맵 점선과 화살표가 다음 모퉁이를 안내합니다.':'화살표가 코어 방향을 가리킵니다.',1.9,'CORE RUSH',1);
+  return;
+ }
+ if(!match.player.alive&&match.mode==='tactical'&&['ArrowLeft','ArrowRight'].includes(e.code)){
+  e.preventDefault();
+  if(!e.repeat){sideline.choose(match,e.code==='ArrowLeft'?-1:1);hudAt=0;}
+  return;
+ }
  if(!e.repeat&&match.player.alive&&match.phase==='live')stride.press(e.code);
  if(!e.repeat&&['Digit3','Digit4','Digit5'].includes(e.code)){
   const kind=GEAR_KEYS[Number(e.code.at(-1))-3];
@@ -651,7 +702,13 @@ document.addEventListener('keydown',e=>{
 document.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='Tab')show('scoreboard',false);});
 document.addEventListener('mousemove',e=>{if(!started||paused||shopOpen||settingsOpen||match.phase==='ended'||!match.player.alive)return;if(!locked&&!dragLook)return;const sens=settings.sensitivity*.002*(ads&&WEAPONS[match.player.slot].scope?WEAPONS[match.player.slot].scope/settings.fov:ads?.65:1);swayX=clamp(swayX+e.movementX*.000044,-.014,.014);swayY=clamp(swayY-e.movementY*.000041,-.011,.011);yaw-=e.movementX*sens;pitch=clamp(pitch-e.movementY*sens,-1.5,1.5);});
 document.addEventListener('mousedown',e=>{
- if(!started||paused||shopOpen||settingsOpen||match.phase==='ended'||!match.player.alive)return;
+ if(!started||paused||shopOpen||settingsOpen||match.phase==='ended')return;
+ if(!match.player.alive){
+  if(match.mode==='tactical'&&(e.button===0||e.button===2)){
+   sideline.choose(match,e.button===0?1:-1);hudAt=0;
+  }
+  return;
+ }
  const p=match.player;
  if(e.button===0){
   if(!locked&&!dragLook){capture();return;}
@@ -736,6 +793,7 @@ function castBrass(a,key,count){
  }
 }
 function handleEvents(){for(const e of match.events.splice(0)){
+ recorder?.event(e);sideline.event(e,match);
  if(e.type==='shot'){
   if(e.weapon==='crown')spentBrass.set(e.actor,Math.min(WEAPONS.crown.mag,(spentBrass.get(e.actor)||0)+1));
   else castBrass(match.actors[e.actor],e.weapon,1);
@@ -779,7 +837,7 @@ function handleEvents(){for(const e of match.events.splice(0)){
    hudAt=0;
   }}
  if(e.type==='kill'&&e.assists?.includes(0))notice('처치 도움',match.actors[e.actor].name,1.3,'ASSIST',0);
- if(e.type==='kill'){const a=match.actors[e.attacker],victim=match.actors[e.actor],row=document.createElement('div');row.className='kill'+(e.attacker===0?' player':'');row.innerHTML=`<span>${a.name}</span><em>${(WEAPONS[e.weapon]||UTILITIES[e.weapon]||BLADES[e.weapon]).name}${e.head?' ⊕':''}</em><b>${victim.name}</b>`;$('feed').prepend(row);while($('feed').children.length>5)$('feed').lastChild.remove();setTimeout(()=>row.remove(),6000);if(e.attacker===0&&e.actor!==0){tone(500,.15,.12,'sine',950);notice(e.head?'HEADSHOT':'적 처치',match.mode==='tactical'?`${victim.name} · +$300`:`${victim.name} · ${a.streak}연속 처치`,1.5,'CONFIRMED',0);}if(e.actor===0){ads=false;show('death');$('death').innerHTML=match.mode!=='tactical'?'재출격 대기<small>잠시 후 전장으로 복귀합니다</small>':'전투 불능<small>아군의 전투를 관전합니다 · 다음 라운드에 복귀</small>';}}
+ if(e.type==='kill'){const a=match.actors[e.attacker],victim=match.actors[e.actor],row=document.createElement('div');row.className='kill'+(e.attacker===0?' player':'');row.innerHTML=`<span>${a.name}</span><em>${(WEAPONS[e.weapon]||UTILITIES[e.weapon]||BLADES[e.weapon]).name}${e.head?' ⊕':''}</em><b>${victim.name}</b>`;$('feed').prepend(row);while($('feed').children.length>5)$('feed').lastChild.remove();setTimeout(()=>row.remove(),6000);if(e.attacker===0&&e.actor!==0){tone(500,.15,.12,'sine',950);notice(e.head?'HEADSHOT':'적 처치',match.mode==='tactical'?`${victim.name} · +$300`:`${victim.name} · ${a.streak}연속 처치`,1.5,'CONFIRMED',0);}if(e.actor===0){ads=shooting=false;hudAt=0;}}
  if(e.type==='round'){bursts.clear();airEffects.clear();bounceLight.intensity=0;noticeUntil=0;noticePriority=0;notice(`ROUND ${e.round} · ${e.attackTeam===0?'공격':'방어'}`,e.attackTeam===0?'A 또는 B 구역에서 E를 길게 눌러 설치하세요.':'구역을 방어하고 설치된 폭탄을 해체하세요.',4,e.round===7?'SIDE SWITCH / 공수 교대':'B 키로 무기 구매',2);bombBeepAt=0;}
  if(e.type==='live'){if(shopOpen){shopOpen=false;show('shop',false);capture();}notice('작전 개시',match.attackTeam===0?'폭탄을 운반하고 구역을 확보하세요.':'A · B 구역을 방어하세요.',2,'LIVE',3);tone(440,.2,.1,'sine',660);}
  if(e.type==='plant'){notice('폭탄이 설치되었습니다',`${e.site} 구역 · 40초 후 폭발`,5,'BOMB PLANTED',4);tone(740,.3,.1);}
@@ -793,6 +851,16 @@ function handleEvents(){for(const e of match.events.splice(0)){
   burstDebris(blast,ground);changeSurface(blast,1);blastWave(blast);impact(new THREE.Vector3(x,blast.y,z),'burst');
   rack?.foley.blast(0,1,0,audioPlace(blast));
  }
+ if(e.type==='core'&&e.team===-1&&match.time>1){
+  notice('황금 코어 등장','금색 마름모를 따라가세요 · 최대 3점',2.4,'CORE RUSH',1);
+  tone(682,.16,.055,'sine',896);
+ }
+ if(e.type==='bank'||e.type==='deny')beacons.collect(e,match.time);
+ if((e.type==='bank'||e.type==='deny')&&e.actor===0){
+  const gain=e.type==='bank';
+  notice(gain?'코어 회수  +'+e.value:'아군 코어 방어',gain?'내가 획득한 점수 '+match.player.corePoints:'상대 팀의 득점을 막았습니다',1.6,'CORE RUSH',3);
+  tone(gain?623:448,.18,.072,'sine',gain?1104:629);
+ }
  if(e.type==='station'){notice('거점 '+match.relay.point.label+' 활성화',match.relay.point.name,2,'RELAY');tone(622,.13,.07);}
  if(e.type==='overtime')notice('연장전','30초 안에 먼저 득점한 팀이 승리합니다',3,'OVERTIME');
  if(e.type==='matchEnd')endScreen();
@@ -801,7 +869,9 @@ function endScreen(){
  fxAudio.clear();
  shopOpen=false;release();
  for(const id of ['shop','pause','scoreboard','hud'])show(id,false);
- recap.storeMatch(match);
+ world.scars.listen(null);
+ recap.storeMatch(match,recorder?.finish());
+ recorder=null;
 }
 
 function updatePlayer(dt){
@@ -821,9 +891,11 @@ function updateCamera(dt){
  if(!match)return;
  const p=match.player;
  if(!p.alive&&match.mode==='tactical'){
-  const ally=match.actors.find(a=>a.alive&&a.team===0);
+  const ally=sideline.choose(match);
   if(ally){
-   camera.position.set(ally.x,ally.y+2.04,ally.z);camera.rotation.set(-.079,ally.yaw,0,'YXZ');
+   const view=botModels.get(ally.id)?.view.sample(ally,stepAccumulator*60)||ally;
+   camera.position.set(view.x,view.y+1.65,view.z);
+   camera.rotation.set(-.04,sideline.look(ally,dt,lessMotion.matches||!settings.movement),0,'YXZ');
    camera.fov=76;camera.updateProjectionMatrix();return;
   }
  }
@@ -926,13 +998,22 @@ function updateModels(dt){
 }
 // Cache the blueprint. Only moving dots and the player's view cone change during a match.
 const radar=$('radar').getContext('2d');
-let blueprint,radarLevel;
+let blueprint,radarLevel,coreRoute=null;
+const coreGuide=createCoreGuide();
 function drawRadar(){
  const c=radar,W=planWidth,H=planHeight,rx=BOUNDS.x+2,rz=BOUNDS.z+2,sx=planX,sz=planZ;
  if(radarLevel!==match.level){
-  radarLevel=match.level;blueprint=drawFloorPlan(radarLevel,!match.relay);
+  radarLevel=match.level;blueprint=drawFloorPlan(radarLevel,match.mode==='tactical');
  }
  c.setTransform(2,0,0,2,0,0);c.clearRect(0,0,W,H);c.drawImage(blueprint,0,0,W,H);
+ // Craters are persistent until the next round. A muted ring marks only
+ // a real deformation. Scorches on stairs do not change the map.
+ for(const pit of world.scars.pits){
+  c.beginPath();c.ellipse(sx(pit.x),sz(pit.z),pit.r*W/(2*rx),pit.r*H/(2*rz),0,0,Math.PI*2);
+  c.fillStyle='#0c161e';c.fill();c.strokeStyle='#d6ae7d';c.lineWidth=.9;c.stroke();
+ }
+ if(match.cache)drawCoreRoute(c,match.player,coreRoute,sx,sz);
+ if(match.cache)for(const core of match.cache.items)drawCore(c,sx(core.x),sz(core.z),core.team,core.team===-1?6.2:4.5);
  if(match.relay){
   const r=match.relay;
   for(const point of r.seconds<=7&&!r.overtime&&match.limit>r.seconds?[r.point,r.next]:[r.point]){
@@ -950,18 +1031,20 @@ function drawRadar(){
  for(const a of match.actors){
   if(!a.alive)continue;
   const friendly=match.mode!=='dm'&&a.team===0;
-  if(a.id&&!friendly&&(match.time-a.lastSeen>1||dist(a,match.player)>35||match.player.dazzle>.19||
+  const subject=match.actors[sideline.focus]||match.player;
+  if(a.id&&!friendly&&(match.time-a.lastSeen>1||dist(a,subject)>35||subject.dazzle>.19||
       throughMist(match.utility.clouds,{x:a.x,z:a.z,y:a.y+1.2},camera.position)))continue;
-  const color=a.id===0?'#fff8d6':friendly?'#6bceff':'#ff7652';
-  c.save();c.translate(sx(a.x),sz(a.z));c.rotate(a.id?-a.yaw:-yaw);
-  if(!a.id){
+  const watched=a===subject;
+  const color=watched?'#fff8d6':friendly?'#6bceff':'#ff7652';
+  c.save();c.translate(sx(a.x),sz(a.z));c.rotate(watched?-camera.rotation.y:-a.yaw);
+  if(watched){
    const cone=c.createRadialGradient(0,0,2,0,0,36);
    cone.addColorStop(0,'#ffe4a785');cone.addColorStop(1,'#ffe4a700');
    c.fillStyle=cone;c.beginPath();c.moveTo(0,0);c.arc(0,0,36,-2.39,-.75);c.fill();
    c.beginPath();c.moveTo(0,-7.7);c.lineTo(5.7,5.9);c.lineTo(0,3.45);c.lineTo(-5.7,5.9);c.closePath();
   }else{c.beginPath();c.arc(0,0,3.7,0,Math.PI*2);}
   c.strokeStyle='#0f1922';c.lineWidth=1.75;c.stroke();c.fillStyle=color;c.fill();
-  if(a.id&&friendly){c.fillRect(-1,-6,2,2);}
+  if(!watched&&friendly){c.fillRect(-1,-6,2,2);}
   c.restore();
  }
  const b=match.bomb;
@@ -984,10 +1067,15 @@ function teamDisplay(){
  }
 }
 function drawScoreboard(){
- $('metric').textContent=match.relay?'거점 체류':match.mode==='dm'?'피해량':'도움';
- const all=[...match.actors].sort((a,b)=>(match.mode!=='dm'?a.team-b.team:0)||(match.relay?b.stationTime-a.stationTime:0)||b.kills-a.kills||a.deaths-b.deaths);$('scoreRows').innerHTML=all.map(a=>`<tr class="${a.id===0?'you ':''}${!a.alive?'dead':''}"><td>${a.name}<small>${a.id===0?'PLAYER':match.mode==='dm'?'CPU':a.team===0?'ALLY / CPU':'ENEMY / CPU'}</small></td><td>${a.kills}</td><td>${a.deaths}</td><td>${(a.kills/Math.max(1,a.deaths)).toFixed(2)}</td><td>${match.relay?Math.round(a.stationTime)+'초':match.mode==='dm'?a.damageDone:a.assists}</td></tr>`).join('');}
+ $('metric').textContent=match.cache?'코어 점수':match.relay?'거점 체류':match.mode==='dm'?'피해량':'도움';
+ const all=[...match.actors].sort((a,b)=>(match.mode!=='dm'?a.team-b.team:0)||(match.cache?b.corePoints-a.corePoints:match.relay?b.stationTime-a.stationTime:0)||b.kills-a.kills||a.deaths-b.deaths);$('scoreRows').innerHTML=all.map(a=>`<tr class="${a.id===0?'you ':''}${!a.alive?'dead':''}"><td>${a.name}<small>${a.id===0?'PLAYER':match.mode==='dm'?'CPU':a.team===0?'ALLY / CPU':'ENEMY / CPU'}</small></td><td>${a.kills}</td><td>${a.deaths}</td><td>${(a.kills/Math.max(1,a.deaths)).toFixed(2)}</td><td>${match.cache?a.corePoints+'점':match.relay?Math.round(a.stationTime)+'초':match.mode==='dm'?a.damageDone:a.assists}</td></tr>`).join('');}
 function clock(t){const seconds=Math.ceil(Math.max(0,t));return `${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;}
-function updateHUD(){teamDisplay();station.hud(match);const p=match.player,w=WEAPONS[p.slot],ammo=p.ammo[p.slot];$('health').textContent=Math.ceil(p.health);$('healthBar').style.width=p.health+'%';$('armor').textContent=Math.ceil(p.armor);$('mag').textContent=ammo.mag;$('reserve').textContent=ammo.reserve;$('weaponName').textContent=w.name+' / '+w.label;$('money').textContent=match.mode==='tactical'?'$'+Math.floor(p.money).toLocaleString():p.kills+' KILLS · '+p.deaths+' DEATHS';$('modeLabel').textContent=match.relay?(match.relay.overtime?'OVERTIME':'RELAY 5 v 5'):match.mode==='dm'?'DEATHMATCH':match.phase==='buy'?'BUY PHASE':match.bomb?.state==='planted'?'BOMB PLANTED':'TACTICAL 5 v 5';$('scoreLeft').textContent=match.mode==='dm'?p.kills:match.score[0];$('scoreRight').textContent=match.mode==='dm'?Math.max(...match.actors.slice(1).map(a=>a.kills)):match.score[1];$('clock').textContent=clock(match.mode!=='tactical'?match.limit:match.bomb?.state==='planted'?match.bomb.timer:match.phaseTime);$('roundLabel').textContent=match.relay?'FIRST TO 100':match.mode==='dm'?'FIRST TO 20':`ROUND ${match.round} · ${match.attackTeam===0?'ATTACK':'DEFEND'}`;$('buyHint').style.display=match.mode==='tactical'?'flex':'none';$('location').textContent=locationName(match.level,p);show('reloadLabel',!!p.reloadAt);
+function updateHUD(){teamDisplay();
+ if(match.cache){
+  coreRoute=coreGuide.update(match);
+  coreHUD(match,$,yaw,coreRoute);
+ }else station.hud(match);
+ const p=match.player,w=WEAPONS[p.slot],ammo=p.ammo[p.slot];$('health').textContent=Math.ceil(p.health);$('healthBar').style.width=p.health+'%';$('armor').textContent=Math.ceil(p.armor);$('mag').textContent=ammo.mag;$('reserve').textContent=ammo.reserve;$('weaponName').textContent=w.name+' / '+w.label;$('money').textContent=match.mode==='tactical'?'$'+Math.floor(p.money).toLocaleString():p.kills+' KILLS · '+p.deaths+' DEATHS';$('modeLabel').textContent=match.cache?(match.cache.overtime?'OVERTIME':'CORE RUSH'):match.relay?(match.relay.overtime?'OVERTIME':'RELAY 5 v 5'):match.mode==='dm'?'DEATHMATCH':match.phase==='buy'?'BUY PHASE':match.bomb?.state==='planted'?'BOMB PLANTED':'TACTICAL 5 v 5';$('scoreLeft').textContent=match.mode==='dm'?p.kills:match.score[0];$('scoreRight').textContent=match.mode==='dm'?Math.max(...match.actors.slice(1).map(a=>a.kills)):match.score[1];$('clock').textContent=clock(match.mode!=='tactical'?match.limit:match.bomb?.state==='planted'?match.bomb.timer:match.phaseTime);$('roundLabel').textContent=match.cache?'FIRST TO '+CACHE.goal:match.relay?'FIRST TO 100':match.mode==='dm'?'FIRST TO 20':`ROUND ${match.round} · ${match.attackTeam===0?'ATTACK':'DEFEND'}`;$('buyHint').style.display=match.mode==='tactical'?'flex':'none';$('location').textContent=locationName(match.level,match.actors[sideline.focus]||p);show('reloadLabel',!!p.reloadAt);
  if(p.reloadAt)$('reloadFill').style.transform='scaleX('+clamp(1-(p.reloadAt-match.time)/w.reload,0,1)+')';$('scope').classList.toggle('nival',p.slot==='nival');
  if(w.scope)$('scopeLabel').textContent=w.name+'　/　'+Math.round(100*Math.tan(settings.fov*Math.PI/360)/Math.tan(w.scope*Math.PI/360))/100+'×';
  $('scope').style.display=ads&&w.scope&&p.alive?'block':'none';$('crosshair').style.display=ads&&w.scope||inspection>.34||!p.alive?'none':'block';$('crosshair').style.setProperty('--gap',(4+p.move*.78+recoil*11)+'px');
@@ -1005,12 +1093,49 @@ function updateHUD(){teamDisplay();station.hud(match);const p=match.player,w=WEA
  if(p.held&&p.alive)hint=match.phase==='buy'?'준비 시간 종료 후 투척 가능':'좌클릭으로 던지기　·　우클릭으로 취소';
  if(p.alive&&match.time<emptyGearUntil)hint=emptyGearName+'을 모두 사용했어요';
  $('hint').textContent=hint;show('objective',active);$('objectiveTitle').textContent=title;$('objectiveProgress').style.width=(progress*100)+'%';
- if(!p.alive&&match.mode!=='tactical')$('death').innerHTML=`재출격 ${Math.max(0,Math.ceil(p.respawnAt-match.time))}<small>다음 교전에서 역전하세요</small>`;
+ if(!p.alive)sideline.paint(match);
  if(match.time>=noticeUntil)show('notification',false);if(shopOpen){$('shopTimer').textContent='구매 종료까지 '+Math.ceil(match.phaseTime)+'초';}drawRadar();if(!$('scoreboard').classList.contains('hidden'))drawScoreboard();
 }
-let layoutDirty=false,studioFrame=false;
+let layoutDirty=false,studioFrame=false,graphicsLost=false,restoreTimer;
+const waitForGPU=$('graphicsWait');
+waitForGPU.oncancel=e=>e.preventDefault();
+$('graphicsRetry').onclick=()=>location.reload();
+$('game').addEventListener('webglcontextlost',e=>{
+ e.preventDefault();
+ if(graphicsLost)return;
+ graphicsLost=true;stepAccumulator=0;
+ if(started&&match?.phase!=='ended'){
+  if(shopOpen){shopOpen=false;show('shop',false);}
+  pauseGame();
+ }
+ if(review.active)review.suspend();
+ release();fxAudio.clear();
+ $('graphicsWarning').hidden=$('graphicsRetry').hidden=true;
+ waitForGPU.showModal();
+ restoreTimer=setTimeout(()=>{
+  if(graphicsLost)$('graphicsWarning').hidden=$('graphicsRetry').hidden=false;
+ },10000);
+});
+$('game').addEventListener('webglcontextrestored',()=>{
+ if(!graphicsLost)return;
+ // The renderer has reinitialised its state. Reapply the viewport and
+ // quality on the next paint, without replaying missed input or elapsed time.
+ clearTimeout(restoreTimer);lastFrame=performance.now();graphicsLost=false;
+ layoutDirty=true;renderer.shadowMap.needsUpdate=true;
+ waitForGPU.close();
+});
 function animate(now){
  requestAnimationFrame(animate);
+ if(graphicsLost){lastFrame=now;return;}
+ if(review.active){
+  const resized=layoutDirty;
+  if(resized)syncLayout();
+  if(!document.hidden){
+   renderer.info.reset();
+   review.render(Math.max(0,now-lastFrame)/1000,resized);
+  }
+  lastFrame=now;return;
+ }
  if(!layoutDirty&&tour.still){lastFrame=now;return;}
  if(document.hidden||!layoutDirty&&!tour.active&&!practice.active&&(!course.active||course.paused)&&(!started||paused||settingsOpen||match?.phase==='ended')&&now-lastFrame<1000/30)return;
  if(layoutDirty)syncLayout();
@@ -1022,23 +1147,32 @@ function animate(now){
  if(armory.active){studioFrame=true;armory.render(renderTime);return;}
  if(studioFrame){studioFrame=false;renderer.shadowMap.needsUpdate=renderer.shadowMap.enabled;}
  prepareMatch();
- if(started&&match){if(!paused&&!settingsOpen&&match.phase!=='ended'){
+ if(started&&match){
+  // A pointer event between frames can end a match. Drain the final
+  // events even if the loop no longer owes a simulation tick.
+  if(match.phase==='ended'&&match.events.length)handleEvents();
+  if(!paused&&!settingsOpen&&match.phase!=='ended'){
   stepAccumulator+=dt;
   let count=0;
-  while(stepAccumulator>=1/60-1e-8&&count++<6){
+  while(match.phase!=='ended'&&stepAccumulator>=1/60-1e-8&&count++<6){
    for(const a of match.actors)if(a.id)botModels.get(a.id).view.remember(a);
    kick.tick(1/60);
    if(!shopOpen)updatePlayer(1/60);
    match.update(1/60,{interact:keys.has('KeyE')&&!shopOpen&&match.player.move<.8});
-   handleEvents();stepAccumulator-=1/60;
+   handleEvents();recorder?.capture();stepAccumulator-=1/60;
   }
   updateModels(dt);updateParticles(dt);prints.update(dt);hitTime=Math.max(0,hitTime-dt);injury.tick(dt,match.player.health);
  }else stepAccumulator=0;
  updateCamera(dt);if(!paused&&!settingsOpen)rack?.stage.view(camera.position,camera.rotation.y);$('hitmarker').style.opacity=hitTime>0?'1':'0';injury.paint(yaw+kick.state.yaw,match.player.health,match.time,!settings.movement,settings.damageFX);if(now>hudAt){hudAt=now+80;updateHUD();}
 
  station.render(match,yaw);
+  beacons.render(match.cache?.items,match.time,surface.floor,lessMotion.matches||!settings.movement);
  const scale=settings.quality==='auto'?adaptive.sample(elapsed,!paused&&!shopOpen&&!settingsOpen&&match.phase==='live'):1;
- world.render(camera,renderTime,match.utility.clouds,scale,botModels,visibleWave(camera));renderer.clearDepth();
+ const following=botModels.get(sideline.focus)?.g,visible=following?.visible;
+ if(following)following.visible=false;
+ try{world.render(camera,renderTime,match.utility.clouds,scale,botModels,visibleWave(camera));}
+ finally{if(following)following.visible=visible;}
+ renderer.clearDepth();
  if(match.player.alive){
   shadeViewModel(dt);
   const reach=burstLight.position.distanceTo(camera.position);
@@ -1073,7 +1207,7 @@ show('loading',false);show('menu');
 function openLink(){
  // A same-tab link can change only the fragment. Respect a match, a timed
  // practice session or an active lap already in progress.
- if(started||settingsOpen||practice.active||observer.active||recap.active||course.active)return;
+ if(started||settingsOpen||practice.active||observer.active||recap.active||course.active||review.active)return;
  const link=location.hash.slice(1),map=link.replace(/^(?:run|tour)-/,'');
  if(tour.active)tour.close();
  const arena=mapList.includes(map);
@@ -1081,9 +1215,11 @@ function openLink(){
  if(arena)selectMap(map);
  if(link==='tour'||link.startsWith('tour-')&&arena){startTour();return;}
  if(link==='run'||link.startsWith('run-')&&arena){station.render(null);course.open(currentLevel,world);return;}
+ if(link==='replay'){review.open();return;}
  if(link==='audio')openSettings('menu');
  if(['motion','effects','hands','fire','casings','gloves','sound','studio'].includes(link))armory.showcase(link);
  if(link==='crew')armory.portrait();
+ if(link==='cache')document.querySelector('[data-mode="cache"]').click();
  if(link==='relay')document.querySelector('[data-mode="relay"]').click();
  if(link==='cpu')$('openLab').click();
  if(link==='range'||link==='practice')$('openRange').click();
@@ -1095,8 +1231,8 @@ openLink();
 window.addEventListener('hashchange',openLink);
 requestAnimationFrame(animate);
 // Read-only diagnostics for local QA; no gameplay controls are exposed.
-window.breachDiagnostics=()=>({ready:true,renderScale:adaptive.scale,gloves:modelKit.textiles.style,course:course.snapshot(),tour:tour.snapshot(),awakening:{trial:armory.trial,preview:armory.level,match:streakMeter.level},practice:practice.snapshot(),skinFX:modelKit.skins.effects(),dyes:Object.fromEntries([...Object.keys(WEAPONS),'edge'].map(k=>[k,modelKit.skins.dye(k)])),skins:Object.fromEntries([...Object.keys(WEAPONS),'edge'].map(key=>[key,modelKit.skins.get(key)])),gear:match?.player.melee?match.player.blade:match?.player.slot,blade:armory.blade,lastSwing:match?.player.swungAt,
+window.breachDiagnostics=()=>({ready:true,graphicsLost,review:review.snapshot(),watching:sideline.focus,renderScale:adaptive.scale,gloves:modelKit.textiles.style,course:course.snapshot(),tour:tour.snapshot(),awakening:{trial:armory.trial,preview:armory.level,match:streakMeter.level},practice:practice.snapshot(),skinFX:modelKit.skins.effects(),dyes:Object.fromEntries([...Object.keys(WEAPONS),'edge'].map(k=>[k,modelKit.skins.dye(k)])),skins:Object.fromEntries([...Object.keys(WEAPONS),'edge'].map(key=>[key,modelKit.skins.get(key)])),gear:match?.player.melee?match.player.blade:match?.player.slot,blade:armory.blade,lastSwing:match?.player.swungAt,
  airborneEffects:airEffects.count(),spatial:rack?.stage.stats(),scars:world.scars.snapshot(),feedback:{loss:injury.state.loss,critical:injury.state.critical>0,arcs:injury.state.marks.filter(m=>m.age<.86).length,chain:kick.state.chain,rise:kick.state.pitch,drift:kick.state.yaw},
  motion:{eye:camera.position.toArray(),speed:gait.speed,sliding:gait.sliding,crouch:gait.crouch,height:match?.player.y,airborne:match?.player.airborne,phase:gait.phase,handSide:settings.handSide,focus:inspection,reload:stepMotion.reload,draw:drawProgress,alternate:otherSwing,preview:armory.preview,casings:armory.active?armory.casingCount:casings.count},
  utility:match?{held:match.player.held,stock:{...match.player.pack},casting:match.player.cast?.kind,
-  flying:match.utility.flying.length,clouds:match.utility.clouds.length,dazzle:match.player.dazzle}:null,armory:armory.active,observation:observer.snapshot(),map:currentLevel.id,resources:{...renderer.info.memory},mode:tour.active?'tour':course.active?'run':match?.mode||'lobby',phase:match?.phase,round:match?.round,bomb:match?.bomb?{state:match.bomb.state,timer:match.bomb.timer}:null,actors:match?.actors.map(a=>({id:a.id,alive:a.alive,x:a.x,z:a.z,kills:a.kills,health:a.health})),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles});
+  flying:match.utility.flying.length,clouds:match.utility.clouds.length,dazzle:match.player.dazzle}:null,armory:armory.active,observation:observer.snapshot(),map:currentLevel.id,resources:{...renderer.info.memory},cores:match?.cache?.items.length,mode:tour.active?'tour':course.active?'run':match?.mode||'lobby',phase:match?.phase,round:match?.round,bomb:match?.bomb?{state:match.bomb.state,timer:match.bomb.timer}:null,actors:match?.actors.map(a=>({id:a.id,alive:a.alive,x:a.x,z:a.z,kills:a.kills,health:a.health})),drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles});

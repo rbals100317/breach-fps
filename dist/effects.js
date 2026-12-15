@@ -307,12 +307,30 @@ export function createBursts(T,scene,light=null){
   haze.flush();glow.flush();
  }
  function clear(){pulse.life=1;for(const s of slots)s.duration=0;for(const f of highlights)f.life=1;update(0);cursor=index=0;}
+ // Refill the same eight slots by event age. A timeline scrub must never
+ // advance the live simulation or produce a different random variation.
+ function seek(events,end,tick,floor,dim=true,still=false){
+  let used=0;pulse.life=1;
+  for(const f of highlights)f.life=1;
+  if(!still)for(let i=end-1;i>=0&&used<slots.length;i--){
+   const e=events[i],age=(tick-e.t)/60;
+   if(age>=1.94||e.kind==='round')break;
+   const kind=e.kind==='explode'?'frag':e.kind;
+   if(!['frag','flash','smoke'].includes(kind))continue;
+   const duration=kind==='frag'?1.94:kind==='flash'?.51:.89;
+   if(age<0||age>=duration)continue;
+   const ground=floor(e.x,e.z),y=e.y??ground+(e.kind==='explode'?.45:.12);
+   Object.assign(slots[used++],{x:e.x,y,z:e.z,kind,ground,age,dim,duration,seed:i*13});
+  }
+  for(let i=used;i<slots.length;i++)slots[i].duration=0;
+  update(0);
+ }
  function wave(){
   let recent=null;
   for(const s of slots)if(s.kind==='frag'&&s.age<s.duration&&s.age<.83&&(!recent||s.age<recent.age))recent=s;
   return recent;
  }
- return {emit,update,clear,glint,illuminate,wave,quality(q){lightweight=q==='low';}};
+ return {emit,update,clear,glint,illuminate,wave,seek,quality(q){lightweight=q==='low';}};
 }
 
 // Only the active prefix changes. Hidden or offscreen meshes may skip an upload,

@@ -1,3 +1,4 @@
+import {cacheGoal} from './cache.js';
 import {throughMist,GEAR_KEYS} from './utility.js';
 import {weightedPick} from './navigation.js';
 import {groundY,BOUNDS} from './maps.js';
@@ -82,6 +83,7 @@ function makeTree(){
   sequence(when(c=>c.carrier),run('deliver',c=>({point:c.m.level.sites[c.m.roundSite],key:'site'+c.m.roundSite,priority:true}))),
   sequence(when(c=>c.assigned),run('recover',c=>({point:c.m.bomb,key:c.m.bomb.state,priority:true,locked:true}))),
   sequence(when(c=>!!c.m.relay),run('relay',c=>c.ai.station(c))),
+  sequence(when(c=>!!c.m.cache),run('collect',cacheGoal)),
   sequence(when(c=>c.visible),run('engage',c=>c.ai.encounter(c))),
   sequence(when(c=>c.m.bomb?.state==='planted'),run('support',c=>c.ai.position(c,'support'))),
   sequence(when(c=>!!c.bot.transit),run('zone',c=>c.ai.transit(c))),

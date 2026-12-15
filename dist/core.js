@@ -1,3 +1,4 @@
+import {CACHE,makeCache,advanceCache,dropCore,bonusCore} from './cache.js';
 import {RELAY,makeRelay,advanceRelay,relayReturn} from './relay.js';
 import {BLADE_KEYS,SWING_TIME} from './blades.js';
 import {UtilitySystem,provision} from './utility.js';
@@ -79,13 +80,15 @@ export class Match{
   if(!BLADE_KEYS.includes(blade))blade='edge';
   if(!PRIMARY.includes(weapon))weapon='ar';
   if(!SIDEARMS.includes(sidearm))sidearm='pistol';
-  if(!['dm','tactical','relay'].includes(mode))mode='dm';
+  if(!['dm','tactical','relay','cache'].includes(mode))mode='dm';
   if(!Object.hasOwn(DIFFICULTIES,difficulty))difficulty='normal';
   this.timeline=[[0,0,0]];
   this.mode=mode;this.difficulty=difficulty;this.cfg=DIFFICULTIES[difficulty];this.rng=rng;this.level=LEVELS[map]||LEVELS.port;this.nav=new NavMesh(this.level);this.bots=new BotDirector(this,{lineBlocked,moveActor,weapons:WEAPONS});this.time=0;this.events=[];this.utility=new UtilitySystem(this,lineBlocked);this.score=[0,0];this.round=0;this.attackTeam=0;this.roundSite=0;this.result=null;this.bomb=null;this.phase='live';this.phaseTime=0;this.limit=300;this.fragLimit=20;this.actors=[];
   this.relay=mode==='relay'?makeRelay(this.level):null;
   if(this.relay)this.limit=RELAY.duration;
-  for(let i=0;i<(mode==='dm'?8:10);i++)this.actors.push({id:i,cpu:i>0||spectator,name:i===0&&spectator?'ATLAS':names[i],team:mode==='dm'?i:(i<5?0:1),kills:0,deaths:0,assists:0,streak:0,best:0,headshots:0,damageDone:0,stationTime:0,contributors:new Map(),money:4000,primary:weapon,slot:weapon,sidearm,blade,health:100,armor:0,alive:true,x:0,y:0,z:0,vy:0,yaw:0,fireAt:0,reloadAt:0,invulnerable:0,respawnAt:0,seenFor:0,target:null,thinkAt:0,path:[],goal:null,action:0,lastSeen:-99,ammo:{},move:0});
+  this.cache=mode==='cache'?makeCache(this.level,this.rng()):null;
+  if(this.cache){this.limit=CACHE.duration;bonusCore(this);}
+  for(let i=0;i<(mode==='dm'?8:10);i++)this.actors.push({id:i,cpu:i>0||spectator,name:i===0&&spectator?'ATLAS':names[i],team:mode==='dm'?i:(i<5?0:1),kills:0,deaths:0,assists:0,streak:0,best:0,headshots:0,damageDone:0,stationTime:0,corePoints:0,denials:0,contributors:new Map(),money:4000,primary:weapon,slot:weapon,sidearm,blade,health:100,armor:0,alive:true,x:0,y:0,z:0,vy:0,yaw:0,fireAt:0,reloadAt:0,invulnerable:0,respawnAt:0,seenFor:0,target:null,thinkAt:0,path:[],goal:null,action:0,lastSeen:-99,ammo:{},move:0});
   if(mode==='tactical')this.newRound();else this.actors.forEach(a=>this.spawn(a));
  }
  get player(){return this.actors[0];}
@@ -97,6 +100,7 @@ export class Match{
   if(this.mode==='dm'){
    const options=this.level.spawns.map(s=>({...s,safety:Math.min(...this.actors.filter(b=>b!==a&&b.alive).map(b=>dist(b,s)),90)+this.rng()*3}));options.sort((a,b)=>b.safety-a.safety);p=options[0];
   }else if(this.relay)p=relayReturn(this,a);
+  else if(this.cache)p=relayReturn(this,a,this.cache.stations[(this.cache.cycle-1)%3],21);
   else{const attacking=a.team===this.attackTeam,index=a.id%5;p={x:(index-2)*2.2,z:attacking?BOUNDS.spawnZ:-BOUNDS.spawnZ};}
   Object.assign(a,{x:p.x,y:groundY(this.level,p.x,p.z),z:p.z,vy:0,airborne:false,yaw:p.yaw??(a.team!==this.attackTeam?Math.PI:0),health:100,alive:true,armor:this.mode==='tactical'?a.armor:100,invulnerable:this.time+(this.mode==='tactical'?0:2),reloadAt:0,fireAt:0,lastShotSlot:null,target:null,lastSeen:-99,seenFor:0,path:[],goal:null,action:0,routeKey:null,thinkAt:this.time+this.rng()*.3});
   if(this.mode!=='tactical'){
@@ -218,6 +222,7 @@ export class Match{
    }
   }
   this.emit('kill',{actor:target.id,attacker:attacker.id,head,weapon:source,assists});
+  if(this.cache&&target!==attacker)dropCore(this,target);
   if(this.mode==='tactical'&&this.bomb.state==='carried'&&this.bomb.carrier===target.id){
    Object.assign(this.bomb,{state:'dropped',carrier:null,x:target.x,z:target.z,progress:0});
    this.emit('drop');
@@ -262,6 +267,7 @@ export class Match{
   if(this.phase!=='live')return;
   if(!this.player.cpu)this.interact(this.player,interact,dt);
   this.updateBots(dt);
+  if(this.cache&&this.phase==='live')advanceCache(this,dt,lineBlocked);
   if(this.relay&&this.phase==='live'){
    advanceRelay(this,dt);this.trackScore();
   }
