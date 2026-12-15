@@ -385,7 +385,7 @@ export function openFront(){
     command:game.command,spawnId:game.spawnId,map:view.map,scoreboard:view.board,
     damaged:map.modified.size,grenades:game.player.grenades,charges:game.player.charges,boxes:game.boxes.length,mines:game.mines.length,stats:{...game.stats}
   });
-  document.title='BREACH 7.0 — FRONTLINE 64';
+  document.title='BREACH 7.0.1 — FRONTLINE 64';
   el('game').classList.add('hidden');el('loading').classList.add('hidden');
   root.hidden=false;
   // A shared showroom link never changes the saved outfit or starts a match.

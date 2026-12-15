@@ -73,7 +73,7 @@ export function saltSurface(map,scale=2){
   return c;
 }
 
-export function saltSky(light){return coastSky(saltCanvas,light);}
+export function saltSky(light,pixelsOnly=false){return coastSky(saltCanvas,light,pixelsOnly);}
 
 // Geometry is emitted as compact, equally lit triangles. Tile detail is
 // selected before submitting a batch to either renderer.

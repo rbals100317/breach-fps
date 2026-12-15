@@ -320,7 +320,7 @@ export function coastField(make){
   g.putImageData(img,0,0);return layer;
 }
 
-export function coastSky(make,mood='day'){
+export function coastSky(make,mood='day',pixelsOnly=false){
   const dusk=mood==='sunset',rain=mood==='cloud';
   const w=4096,h=896,canvas=make(w,h),ctx=canvas.getContext('2d');
   const clamp=v=>Math.max(0,Math.min(1,v));
@@ -413,7 +413,9 @@ export function coastSky(make,mood='day'){
   }
   const ranges=make(w,384);ranges.getContext('2d').putImageData(cliffs,0,0);
   ctx.drawImage(ranges,0,h-384);
-  ctx.putImageData(ctx.getImageData(0,0,w,h),0,0);
+  const image=ctx.getImageData(0,0,w,h);
+  if(pixelsOnly)return {width:w,height:h,pixels:new Uint32Array(image.data.buffer)};
+  ctx.putImageData(image,0,0);
   return canvas;
 }
 // Lane paint hugs each 10 m terrain cell and its diagonal. Emitting it

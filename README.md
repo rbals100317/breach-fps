@@ -1,4 +1,4 @@
-# BREACH 7.0 · FRONTLINE 64
+# BREACH 7.0.1 · FRONTLINE 64
 
 **[솔트윈드 32 대 32 출격](https://rbals100317.github.io/breach-fps/?mode=frontline)**　·　[기존 로비](https://rbals100317.github.io/breach-fps/?mode=classic)　·　[오프라인 실행판](https://rbals100317.github.io/breach-fps/BREACH.html)
 
@@ -20,6 +20,7 @@
 
 ### 성능 확인
 
+- 7.0.1에서 소프트웨어 3D의 하늘과 지형을 하나의 화면에 그리도록 변경했습니다. 표면에 가려진 하늘은 계산하지 않습니다. 하늘을 한 번 읽고 나면 카메라를 돌리거나 확대해도 원본을 다시 읽을 필요가 없습니다.
 - 높은 화질로 동일한 주행 경로 240개 시점을 조사했습니다. WebGL 2에서 고정 지형과 구조물의 삼각형 수 중앙값은 6.8.1의 48,452개에서 7.0의 39,071개로 줄었습니다. 인접한 삼각형은 색상과 표면 좌표까지 일치하는 꼭짓점만 공유합니다. 이 수치는 화면의 초당 프레임 수와 별개입니다.
 - 전장과 건물은 두 번의 그리기 요청으로 처리합니다. 대원과 차량은 가까이 있을 때만 세밀하게 표시합니다. WebGL 2의 근거리 이동 그림자는 성능 모드에서 꺼집니다.
 - 소프트웨어 3D는 가려진 영역을 건너뛰고, 가능하면 내장 WebAssembly로 화면을 그립니다. WebAssembly를 사용할 수 없는 경우 JavaScript로 처리합니다. 연기와 먼지는 글자와 분리한 저해상도 화면에서 합성합니다.
@@ -233,7 +234,7 @@ V8에서 자바스크립트 검사 364개를 통과했습니다. 3D 공간 계�
 
 ## 기존 버전과 바로가기
 
-아래 링크는 공개 서버의 버전을 엽니다. 이 패키지에서 7.0을 실행하려면 내려받은 HTML을 열거나 위의 소스 실행 방법을 사용하세요.
+아래 링크는 공개 서버의 버전을 엽니다. 이 패키지에서 7.0.1을 실행하려면 내려받은 HTML을 열거나 위의 소스 실행 방법을 사용하세요.
 
 **[게임 시작](https://rbals100317.github.io/breach-fps/)**　·　[3D 모델 확대](https://rbals100317.github.io/breach-fps/#studio)　·　[소리 비교](https://rbals100317.github.io/breach-fps/#audio)　·　[대원 확대](https://rbals100317.github.io/breach-fps/#crew)　·　[발사 장면](https://rbals100317.github.io/breach-fps/#fire)　·　[폭발 장면](https://rbals100317.github.io/breach-fps/#effects)
 

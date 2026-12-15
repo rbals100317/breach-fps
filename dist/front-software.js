@@ -5,8 +5,8 @@ import {saltBake} from './front-studio.js';
 // reciprocal depth buffer, perspective-correct ground coordinates and near
 // clipping. Both paths consume the same mesh and the same camera.
 export class SaltRaster {
-  constructor(canvas,ground,sheet){
-    this.canvas=canvas;this.ctx=canvas.getContext('2d');
+  constructor(canvas,ground,sheet,opaque=false){
+    this.canvas=canvas;this.ctx=canvas.getContext('2d',opaque?{alpha:false,desynchronized:true}:undefined);
     if(ground){
       this.grain=saltGrain();
       const img=ground.getContext('2d').getImageData(0,0,ground.width,ground.height);
@@ -20,6 +20,45 @@ export class SaltRaster {
     this.curve=Uint8Array.from({length:768},(_,i)=>i&255);
     this.acceleration=saltScanBuffer(this);
     this.points=Array.from({length:7},()=>new Float64Array(5));
+  }
+  // Prepare one horizontal lookup per column. The original panorama is
+  // read exactly once on creation, including while the vehicle FOV changes.
+  panorama(source,w,h,x,y,span,q){
+    if(this.sky?.length!==w*h)this.sky=new Uint32Array(w*h);
+    else this.sky.fill(0);
+    if(this.column?.length!==w){
+      this.column=new Int32Array(w);this.mixX=new Uint8Array(w);
+    }
+    this.horizon=source;this.elevation=y;this.vertical=1/q;
+    for(let i=0;i<w;i++){
+      const u=(i+.5-x)*source.width/span-.5,k=Math.floor(u);
+      this.column[i]=(k%source.width+source.width)%source.width;
+      this.mixX[i]=(u-k)*256;
+    }
+  }
+  // Fill only uncovered pixels. Cache samples as they are exposed, so
+  // a vehicle moving past the camera cannot leave gaps in the skyline.
+  backdrop(){
+    const {w,h,horizon,sky,pixels,column,mixX}=this;
+    const src=horizon.pixels,stride=horizon.width,rows=horizon.height;
+    const lerp=(a,b,t)=>{
+      const s=256-t;
+      const rb=((a&0xff00ff)*s+(b&0xff00ff)*t)>>>8;
+      const g=((a&0xff00)*s+(b&0xff00)*t)>>>8;
+      return 0xff000000|(rb&0xff00ff)|(g&0xff00);
+    };
+    for(let j=0,k=0;j<h;j++){
+      const v=(j+.5-this.elevation)*this.vertical-.5;
+      const t=Math.max(0,Math.min(rows-1,v)),a=Math.floor(t);
+      const s=a*stride,b=Math.min(a+1,rows-1)*stride,f=(t-a)*256|0;
+      for(let i=0;i<w;i++,k++){
+        if(pixels[k])continue;
+        if(sky[k]){pixels[k]=sky[k];continue;}
+        const x=column[i],y=x+1===stride?0:x+1,u=mixX[i];
+        pixels[k]=sky[k]=v>rows-.5?0xffbeb89c:
+          lerp(lerp(src[s+x],src[s+y],u),lerp(src[b+x],src[b+y],u),f);
+      }
+    }
   }
   setLight(light,ground,sheet){
     // Always read from the original artwork. Grade the two texture banks
@@ -54,7 +93,6 @@ export class SaltRaster {
       if(this.scan){
         const bytes=new Uint8ClampedArray(a.buffer,0,4*n);
         this.pixels=new Uint32Array(a.buffer,0,n);this.depth=new Float32Array(a.buffer,a.depth,n);
-        this.pixels.fill(0);this.depth.fill(0);
         this.img=null;
         if(typeof ImageData!=='undefined'){
           try{this.img=new ImageData(bytes,w,h);}catch{}
@@ -67,10 +105,12 @@ export class SaltRaster {
       }
       this.pitch=Math.ceil(w/8);this.floor=new Float32Array(this.pitch*Math.ceil(h/8));
       this.baseZ=this.baseInk=null;
-    }else if(resume&&this.baseZ){
+    }
+    if(resume&&this.baseZ){
       this.depth.set(this.baseZ);this.pixels.set(this.baseInk);
     }else{
-      this.depth.fill(0);this.pixels.fill(0);
+      this.depth.fill(0);
+      this.pixels.fill(0);
     }
     this.occlude=false;this.rejected=0;this.floor.fill(0);
     this.camera=cam;
@@ -84,7 +124,11 @@ export class SaltRaster {
     this.baseInk??=new Uint32Array(this.pixels.length);
     this.baseZ.set(this.depth);this.baseInk.set(this.pixels);
   }
-  finish(){if(this.copy)this.img.data.set(this.copy);this.ctx.putImageData(this.img,0,0);}
+  finish(){
+    if(this.horizon&&!this.layer&&this.sky.length===this.pixels.length)this.backdrop();
+    if(this.copy)this.img.data.set(this.copy);
+    this.ctx.putImageData(this.img,0,0);
+  }
   // Query only screen blocks touched by a distant bounding volume. A
   // positive minimum means every pixel in that block already has a nearer
   // surface. It remains conservative as later draws can only add depth.

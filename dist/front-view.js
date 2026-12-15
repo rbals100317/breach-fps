@@ -313,11 +313,14 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
 
 export function saltView(map,canvas,back,settings){
   const context=settings.forceCPU?null:canvas.getContext('webgl2',{antialias:false,alpha:true,powerPreference:'high-performance'});
-  const texture=saltSurface(map),skyc=back.getContext('2d');
-  let light=settings.light||'day',sky=saltSky(light);
+  // Composite CPU sky pixels at the internal size. With an opaque world the
+  // browser only has to scale one 3D layer, including on a software display.
+  const texture=saltSurface(map),skyc=context?back.getContext('2d',{alpha:false}):null;
+  back.hidden=!context;
+  let light=settings.light||'day',sky=saltSky(light,!context);
   const sheet=coastAtlas(saltCanvas);
   let kit=null;
-  const raster=context?null:new SaltRaster(canvas,texture,sheet);
+  const raster=context?null:new SaltRaster(canvas,texture,sheet,true);
   if(raster&&light!=='day')raster.setLight(light,texture,sheet);
   let shadows=new SaltShade(map,raster);
   const gpu=context?saltGL(canvas,context,texture,sheet,map,()=>kit??=modelFactory(THREE),shadows,sky):null;
@@ -334,7 +337,7 @@ export function saltView(map,canvas,back,settings){
   let hasBackdrop=false;
   function setLight(mode){
     if(mode===light)return;
-    light=mode;sky=saltSky(light);
+    light=mode;sky=saltSky(light,!context);
     if(gpu)gpu.setLight(light,sky);
     else{
       raster.setLight(light,texture,sheet);
@@ -344,15 +347,16 @@ export function saltView(map,canvas,back,settings){
     skyYaw=undefined;
   }
   function panorama(cam,w,h){
-    if(back.width===w&&back.height===h&&cam.yaw===skyYaw&&cam.pitch===skyPitch&&cam.fov===skyFov)return;
+    if((raster?raster.w===w&&raster.h===h:back.width===w&&back.height===h)&&cam.yaw===skyYaw&&cam.pitch===skyPitch&&cam.fov===skyFov)return;
     skyYaw=cam.yaw;skyPitch=cam.pitch;skyFov=cam.fov;
-    if(back.width!==w||back.height!==h){back.width=w;back.height=h;}
-    skyc.fillStyle='#9cb8be';skyc.fillRect(0,0,w,h);
     const f=h*.5/Math.tan(cam.fov*.5),q=f*2*Math.PI/sky.width;
     const y=h*.5+Math.tan(cam.pitch)*f-sky.height*.78*q;
     let x=Math.round(w*.5-cam.yaw*f);
     const width=Math.round(sky.width*q);
     x=(x%width+width)%width-width;
+    if(raster){raster.panorama(sky,w,h,x,y,width,q);return;}
+    if(back.width!==w||back.height!==h){back.width=w;back.height=h;}
+    skyc.fillStyle='#9cb8be';skyc.fillRect(0,0,w,h);
     skyc.fillStyle=light==='sunset'?'#17234b':light==='cloud'?'#263c50':'#1e4369';skyc.fillRect(0,0,w,Math.max(0,y+1));
     while(x<w){
       const l=Math.max(0,x),r=Math.min(w,x+width),t=Math.max(0,y),b=Math.min(h,y+sky.height*q);

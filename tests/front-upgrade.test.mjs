@@ -240,3 +240,34 @@ test('The contact map follows feet, jumps, vehicle motion and sun angle, then pa
   assert.ok(contact.update(game,cam,'high',1,1));assert.ok(contact.data.every(v=>v===0));
   assert.equal(contact.update(game,cam,'auto',.71,1),false);assert.ok(!contact.on);
 });
+
+test('The opaque software view keeps the sky behind silhouettes and discards it on resize',()=>{
+  const cam={x:0,y:0,z:0,yaw:0,pitch:0,fov:1.3};
+  const a=new SaltRaster(surface(),surface(8,6,new Uint8ClampedArray(192)),
+    surface(8,8,new Uint8ClampedArray(256)),true);
+  const b=new SaltRaster(surface());
+  const face={xyz:Float32Array.of(5,0,2,5,2,-1,5,-2,-1),rgb:Uint8Array.of(233,48,18)};
+  const pixels=Uint32Array.from({length:62*31},(_,i)=>0xff000000|(5763*i&0xffffff));
+  const pano={width:62,height:31,pixels};
+  a.panorama(pano,62,31,0,0,62,1);
+  for(const r of [a,b]){
+    r.begin(62,31,cam);
+    r.draw(face);r.finish();
+  }
+  assert.ok(b.pixels.includes(0)&&b.pixels.some(c=>c!==0));
+  assert.deepEqual(a.depth,b.depth);
+  assert.deepEqual(a.pixels,b.pixels.map((c,i)=>c||pixels[i]));
+  const cached=a.pixels.slice();a.remember();a.pixels.fill(0);
+  a.begin(62,31,cam,false,true);assert.deepEqual(a.pixels,cached);
+  a.begin(62,31,cam,true);a.finish();assert.ok(a.pixels.every(v=>v===0));
+  a.begin(73,33,cam);assert.ok(a.pixels.every(v=>v===0));
+  a.begin(62,31,cam);a.finish();assert.deepEqual(a.pixels,pixels);
+  a.panorama(pano,62,31,-2,0,62,1);
+  a.begin(62,31,cam);a.finish();assert.equal(a.pixels[60],pixels[0]);
+  assert.equal(a.pixels[61],pixels[1]);assert.equal(a.pixels[62],pixels[64]);
+  a.panorama(pano,62,31,-1.5,0,62,1);
+  a.begin(62,31,cam);a.finish();
+  for(const shift of [0,8,16]){
+    assert.equal((a.pixels[60]>>>shift)&255,(((pixels[61]>>>shift)&255)+((pixels[0]>>>shift)&255))>>1);
+  }
+});
