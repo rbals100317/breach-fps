@@ -13,7 +13,7 @@ import {saltGrain} from '../dist/front-surface.js';
 import {SaltRaster} from '../dist/front-software.js';
 import {saltRemains} from '../dist/front-ruins.js';
 import {saltTour,saltTourCamera} from '../dist/front-tour.js';
-import {saltTabs,saltDesk} from '../dist/front-desk.js';
+import {saltTabs,saltDesk,saltTurntable} from '../dist/front-desk.js';
 import {PRINTS} from '../dist/skins.js';
 import {gloveStyles} from '../dist/textiles.js';
 
@@ -232,4 +232,32 @@ test('Tour frames all seven objectives without advancing the match or changing d
   assert.equal(open,0);assert.equal(view.tour,-1);
   assert.ok(el('frontTour').hidden&&el('frFlyover').focused&&draws>7);
   assert.equal(JSON.stringify([game.tick,game.time,game.zones,game.spawnId,game.ride]),saved);
+});
+
+test('Full size studio wraps a full turn, coalesces drag, restores sharpness and leaves the loadout alone',()=>{
+  const saved=globalThis.requestAnimationFrame,queue=[],nodes={},renders=[];
+  globalThis.requestAnimationFrame=fn=>queue.push(fn);
+  const el=id=>nodes[id]??=Object.assign(canvas(),{focus(){this.focused=true;},setAttribute(k,v){this[k]=v;},
+    getBoundingClientRect(){return {width:960};},setPointerCapture(){}});
+  const selected=Object.freeze({code:'carrier',reverse:true,name:'Transport'});
+  const spin=saltTurntable(el,(...args)=>{renders.push(args);return {width:1024,height:566};},()=>selected);
+  const key=code=>spin.key({code,preventDefault(){}});
+  const frame=()=>{assert.equal(queue.length,1);queue.shift()();};
+  try{
+    el('frExpand').onclick();frame();
+    assert.ok(spin.open&&el('frontIntro').inert);
+    for(let i=0;i<25;i++)key('ArrowLeft');
+    frame();assert.equal(el('frDegrees').textContent,'345°');
+    const c=el('frSpin');
+    const p={button:0,pointerId:4,clientX:120,clientY:160};
+    c.onpointerdown(p);
+    for(let x=120;x<=240;x+=4)c.onpointermove({...p,clientX:x,clientY:725});
+    frame();assert.deepEqual(renders.at(-1),['carrier',true,false,2,3,true]);
+    c.onpointerup(p);c.onlostpointercapture(p);frame();
+    assert.deepEqual(renders.at(-1),['carrier',true,false,2,3,false]);
+    key('Home');frame();assert.deepEqual(renders.at(-1),['carrier',true,false,0,0,false]);
+    key('ArrowUp');key('Escape');frame();
+    assert.equal(renders.length,5);
+    assert.ok(!spin.open&&!el('frontIntro').inert&&el('frExpand').focused);
+  }finally{globalThis.requestAnimationFrame=saved;}
 });

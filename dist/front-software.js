@@ -137,7 +137,7 @@ export class SaltRaster {
         let tu=au+zu*v+dx*tx,tv=av+zv*v+dx*ty;
         for(let k=start+y*w,last=end+y*w;k<=last;k++,iz+=dz,tu+=tx,tv+=ty){
           if(iz<=depth[k])continue;
-          const inv=1/iz,X=tu*inv,Y=tv*inv,t=tex[(Y|0)*tw+(X|0)];
+          const inv=1/iz,X=tu*inv,Y=tv*inv,t=tex[Math.imul(Y,tw)+(X|0)]|0;
           if(leaves&&(t>>>24)<113)continue;
           const rb=((Math.imul(t&0xff00ff,intensity)+rbBias)>>>8)&0xff00ff;
           const green=((t>>>8&255)*intensity+gBias)&0xff00;

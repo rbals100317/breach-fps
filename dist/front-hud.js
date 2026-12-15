@@ -16,8 +16,10 @@ export function saltHUD(map,canvas,chart){
   let g=board.getContext('2d'),w=1600,h=1200;
   let activeMap=null,radarBounds=null;
   const textCache=new Map();
-  // Only static labels are cached. Variable scores and timers stay live.
-  const labels=new Set(['TIDE','EMBER','보급','M   전술 지도','A','B','C','D','E','F','G','N','+',
+  // Bound the label cache. Scores and timers update in the separate top strip.
+  const labels=new Set(['TIDE','EMBER','보급','Q 펄스','F 의료','G 충격','X 아크','주무기','보조무기',
+    '출격 보호','보급 구역','1 / 2 명','2 / 2 명','R','100 HP','185 HP','정찰 버기',
+    '32 vs 32    ·    0 처치   0 점령','거점 7곳   /   M으로 분대 집결지 선택','M   전술 지도','A','B','C','D','E','F','G','N','+',
     'TAB   점수판     /     ESC   메뉴','TIDE    /    A 분대','km/h','620 m','345 m','1  /  2',
     'E  하차      Shift  가속      Space  제동','E  승차     Q  펄스 지뢰     F  의료 가방']);
   const font=(size,bold)=>bold+' '+size+'px Arial,"Noto Sans CJK KR","Malgun Gothic",sans-serif';
@@ -26,7 +28,7 @@ export function saltHUD(map,canvas,chart){
     g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();
   }
   function text(value,x,y,size,color=white,align='center',bold=700,max=1400){
-    if(labels.has(value)&&g===front&&size>=10&&Number.isInteger(size)){
+    if(g===front&&size>=9&&(labels.has(value)||Number.isInteger(value)&&value>=0&&value<5)){
       const key=value+':'+color+':'+size+':'+bold;
       let tile=textCache.get(key);
       if(!tile&&textCache.size<90){
@@ -188,8 +190,25 @@ export function saltHUD(map,canvas,chart){
     }
     return id;
   }
+  // A small native-resolution tile for the timer, tickets and seven
+  // objectives. Repaint on a change to any displayed value, including
+  // contested rings, a new squad order or a fractional ticket bar.
+  const band=saltCanvas(442,88);
+  const strip=band.getContext('2d');
+  let ticketKey='';
   function top(game,size){
-    g.save();g.translate(w/2,17);g.scale(size,size);
+    let flags=0;
+    for(const z of game.zones)flags=flags*8+z.owner+1+(z.busy?4:0);
+    const key=[Math.ceil(game.remaining),...game.tickets,...game.control,game.command,flags].join('|');
+    if(key!==ticketKey){
+      ticketKey=key;
+      strip.clearRect(0,0,442,88);
+      g=strip;g.save();g.translate(221,1);
+      standings(game);g.restore();g=front;
+    }
+    g.drawImage(band,Math.round(w*.5-221*size),17-size,442*size,88*size);
+  }
+  function standings(game){
     const lw=164;
     for(let i=0;i<2;i++){
       const origin=i?55:-55-lw,color=team(i);
@@ -202,7 +221,6 @@ export function saltHUD(map,canvas,chart){
     }
     rect(-52,0,104,42,'#081520f5');text(timer(game.remaining),0,21,22);
     for(const z of game.zones)mark((z.id-3)*37,66,14,z,game.command===z.id);
-    g.restore();
   }
   function localZone(game){
     const p=game.player;
@@ -464,6 +482,18 @@ export function saltHUD(map,canvas,chart){
   // Scale only the transparent cloud layer. Edges, sparks, flying panels,
   // character models, terrain and UI stay at their own native resolution.
   const haze=saltCanvas(1,1),veil=haze.getContext('2d'),bursts=[];
+  const lightTiles=[];
+  function radiance(ion){
+    const n=Number(ion);
+    if(lightTiles[n])return lightTiles[n];
+    const c=lightTiles[n]=saltCanvas(192,192),p=c.getContext('2d');
+    const grad=p.createRadialGradient(96,96,0,96,96,96);
+    grad.addColorStop(0,ion?'#bcfeff':'#fff6a3');
+    grad.addColorStop(.4,ion?'#51bdf2a5':'#ff803a9d');
+    grad.addColorStop(1,'#ff621000');
+    p.fillStyle=grad;p.fillRect(0,0,192,192);
+    return c;
+  }
   function bloom(game,cam,view,graphics){
     bursts.length=0;
     for(const f of game.fx){
@@ -473,17 +503,19 @@ export function saltHUD(map,canvas,chart){
       bursts.push(f);
     }
     if(!bursts.length)return;
-    const budget=graphics.gpu?(view.scale<.85?170000:360000):82000;
+    const budget=graphics.gpu?(view.scale<.85?170000:360000):(bursts.length>5&&view.scale<.9?57000:82000);
     const scale=Math.min(1,Math.sqrt(budget/(w*h)));
     const sw=Math.ceil(w*scale),sh=Math.ceil(h*scale);
     if(haze.width!==sw||haze.height!==sh){haze.width=sw;haze.height=sh;}
     veil.setTransform(sw/w,0,0,sh/h,0,0);
     veil.clearRect(0,0,w,h);
+    let smoke=false;
     for(const f of bursts){
       const age=game.time-f.start;
-      if(f.type!=='ion')fire(veil,game,cam,view,w,h,f,age,g,bursts.length);
+      if(f.type!=='ion'&&fire(veil,game,cam,view,w,h,f,age,g,bursts.length))smoke=true;
     }
-    g.drawImage(haze,0,0,w,h);
+    if(smoke)g.drawImage(haze,0,0,w,h);
+    let lit=false;
     for(const f of bursts){
       const age=game.time-f.start;
       if(f.type==='fall')continue;
@@ -492,13 +524,13 @@ export function saltHUD(map,canvas,chart){
       if(!a||a.x<-90||a.x>w+90||a.y<-90||a.y>h+90||a.d>180||
          !map.clear(cam.x,cam.y,cam.z,f.x,f.y+1.8,f.z))continue;
       const r=Math.max(13,Math.min(h*.62,a.f*(f.type!=='ion'?11:6)));
-      const grad=g.createRadialGradient(a.x,a.y,0,a.x,a.y,r);
-      grad.addColorStop(0,f.type!=='ion'?'#fff6a3':'#bcfeff');
-      grad.addColorStop(.4,f.type!=='ion'?'#ff803a9d':'#51bdf2a5');
-      grad.addColorStop(1,f.type!=='ion'?'#ff621000':'#0491ce00');
-      g.save();g.globalCompositeOperation='lighter';g.globalAlpha=(1-age/.68)**2*(view.motion?view.dim?.48:.78:.2);
-      rect(a.x-r,a.y-r,r*2,r*2,grad);g.restore();
+      if(!lit){
+        lit=true;g.save();g.globalCompositeOperation='lighter';
+      }
+      g.globalAlpha=(1-age/.68)**2*(view.motion?(view.dim ? .48 : .78):.2);
+      g.drawImage(radiance(f.type==='ion'),a.x-r,a.y-r,r*2,r*2);
     }
+    if(lit)g.restore();
   }
   function paint(game,cam,view,graphics,width,height){
     w=width;h=height;g=front;

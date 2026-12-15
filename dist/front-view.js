@@ -320,26 +320,32 @@ export function saltView(map,canvas,back,settings){
     if(style&&kit.textiles.choose(style)){shots.clear();gallery.clear();}
     return {print:key(),glove:kit.textiles.style};
   }
-  function portrait(code,reverse=false,worn=false){
+  let mannequin=null;
+  function portrait(code,reverse=false,worn=false,turn=0,tilt=0,draft=false){
     if(worn&&Object.hasOwn(WEAPONS,code)){
       prime(code,0,true);
       return shots.get(code+'0').out;
     }
-    const key=code+(reverse?'-':'+');
+    const key=code+(reverse?'-':'+')+turn+':'+tilt;
     if(gallery.has(key))return gallery.get(key);
+    const width=draft?512:1024;
+    const height=draft?283:566;
     let art;
     if(Object.hasOwn(WEAPONS,code)){
       kit??=modelFactory(THREE);
       const model=kit.equip(code);
       kit.skins.frame(code,0,0,false,0);
-      art=saltBake(THREE,model.display,1024,502,{studio:true,reverse,...look(code)});
+      art=saltBake(THREE,model.display,width,draft?251:502,{studio:true,draft,reverse,turn,tilt,...look(code)});
     }else if(code==='foot'){
       kit??=modelFactory(THREE);
-      const proxies=[],rig=kit.bot(0,true,proxies);
-      for(const p of proxies)p.removeFromParent();
-      rig.tick({x:0,y:0,z:0,yaw:0,alive:true,slot:'ar',lastSeen:-1,move:0},1/30,.25,{speed:.16,phase:1.12},()=>0);
-      rig.g.children[3].visible=rig.g.children[4].visible=false;
-      art=saltBake(THREE,rig.g,1024,566,{studio:true,reverse,actor:true});
+      if(!mannequin){
+        const proxies=[],rig=kit.bot(0,true,proxies);
+        for(const p of proxies)p.removeFromParent();
+        rig.tick({x:0,y:0,z:0,yaw:0,alive:true,slot:'ar',lastSeen:-1,move:0},1/30,.25,{speed:.16,phase:1.12},()=>0);
+        rig.g.children[3].visible=rig.g.children[4].visible=false;
+        mannequin=rig.g;
+      }
+      art=saltBake(THREE,mannequin,width,height,{studio:true,draft,reverse,actor:true,turn,tilt});
     }else{
       const prop=new SaltMesh();
       if(code==='pack')saltCases(prop,false,0x5cc8a2,true,0);
@@ -349,9 +355,10 @@ export function saltView(map,canvas,back,settings){
         saltRide(prop,c,true,0,{height:()=>0});
       }else return null;
       const mesh=saltDisplayMesh(THREE,prop.pack());
-      art=saltBake(THREE,mesh,1024,566,{studio:true,vehicle:true,reverse});
+      art=saltBake(THREE,mesh,width,height,{studio:true,draft,vehicle:true,reverse,turn,tilt});
       mesh.geometry.dispose();mesh.material.dispose();
     }
+    if(draft)return art;
     if(gallery.size>=2)gallery.delete(gallery.keys().next().value);
     gallery.set(key,art);return art;
   }
@@ -413,13 +420,18 @@ export function saltView(map,canvas,back,settings){
     else{
       shadows.sync(map);
       raster.begin(rw,rh,cam,false,hasBackdrop);
+      // When the camera is moving, draw the foreground first. In
+      // particular the player's vehicle hides a patch of detailed road.
+      // A stationary camera always snapshots an empty background.
+      if(!same)raster.draw(dynamic);
       if(!hasBackdrop){
         for(const b of batches.props)raster.draw(b,batches.sight);
         for(const b of batches.terrain)raster.draw(b,batches.sight);
         if(same){raster.remember();hasBackdrop=true;}
       }else metrics.reused++;
 
-      raster.draw(dynamic);raster.finish();
+      if(same)raster.draw(dynamic);
+      raster.finish();
     }
   }
   function overlay(ctx,game,view,w,h){

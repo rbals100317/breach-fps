@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="32대32 대형 점령전 솔트윈드와 기존 전장 5개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 6.8 — FRONTLINE 64</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=d42ee437f741"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="32대32 대형 점령전 솔트윈드와 기존 전장 5개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 6.8.1 — FRONTLINE 64</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=b8b097be67c4"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
@@ -172,7 +172,10 @@
    </section>
    <aside id="frShowcase" hidden>
     <div class="fr-display-head"><span id="frPart"></span><div><button id="frWorn" aria-pressed="false" type="button" hidden>착용 보기</button><button id="frAngle" type="button">반대편 보기</button></div></div>
-    <canvas width="1024" height="566" id="frModel" aria-label="선택한 3D 모델"></canvas>
+    <button id="frExpand" type="button" aria-label="360도 모형 크게 보기" aria-haspopup="dialog">
+     <canvas width="1024" height="566" id="frModel" aria-label="선택한 3D 모델"></canvas>
+     <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></svg>360°</span>
+    </button>
     <div class="fr-caption"><strong id="frCaption" aria-live="polite"></strong><span id="frSpec"></span></div>
    </aside>
   </div>
@@ -185,6 +188,24 @@
    </div>
    <button type="button" class="fr-main" id="frontPlay">출격하기 <span>ENTER　▶</span></button>
   </footer>
+ </section>
+ <section id="frStudio" aria-modal="true" role="dialog" aria-labelledby="frStudioName" hidden>
+  <div class="fr-lightbox">
+   <header><div><small>BREACH　 /　 STUDIO</small><h2 id="frStudioName"></h2></div>
+    <button type="button" id="frStudioExit">닫기　×</button>
+   </header>
+   <canvas id="frSpin" width="1024" height="566" aria-label="모형을 드래그해 회전"></canvas>
+   <footer>
+    <span>드래그 또는 방향키로 회전</span>
+    <div><button id="frSpinLeft" type="button" aria-label="왼쪽으로 회전">←</button>
+     <output id="frDegrees">0°</output>
+     <button id="frSpinRight" type="button" aria-label="오른쪽으로 회전">→</button>
+     <button id="frSpinUp" type="button" aria-label="위에서 보기">↑</button>
+     <button id="frSpinDown" type="button" aria-label="아래에서 보기">↓</button>
+    </div>
+    <button id="frSpinReset" type="button">시점 초기화</button>
+   </footer>
+  </div>
  </section>
  <section id="frontTour" hidden aria-label="전장 둘러보기">
   <div id="frOrbit" aria-hidden="true"></div>
@@ -646,26 +667,26 @@
   "./footfalls.js": "./footfalls.js?v=25bd43af37d4",
   "./front-art.js": "./front-art.js?v=21df716e48b3",
   "./front-audio.js": "./front-audio.js?v=be610cf59535",
-  "./front-bursts.js": "./front-bursts.js?v=448158f93557",
+  "./front-bursts.js": "./front-bursts.js?v=fe838cd44f30",
   "./front-cast.js": "./front-cast.js?v=c944978e95ce",
   "./front-coast.js": "./front-coast.js?v=8c3c7ab0f6d0",
-  "./front-desk.js": "./front-desk.js?v=50fe8e38f222",
+  "./front-desk.js": "./front-desk.js?v=e36a31f870b4",
   "./front-grove.js": "./front-grove.js?v=286d203274a7",
   "./front-harbour.js": "./front-harbour.js?v=7d39892f5bff",
-  "./front-hud.js": "./front-hud.js?v=0995e310ec92",
+  "./front-hud.js": "./front-hud.js?v=14c0d36db1c9",
   "./front-match.js": "./front-match.js?v=ae067ff2fa09",
   "./front-motion.js": "./front-motion.js?v=17375545932c",
   "./front-outfit.js": "./front-outfit.js?v=d020943bc240",
   "./front-ruins.js": "./front-ruins.js?v=ab322d76156b",
   "./front-shadows.js": "./front-shadows.js?v=1ed98ead0e83",
   "./front-sight.js": "./front-sight.js?v=e4ac4c21618a",
-  "./front-software.js": "./front-software.js?v=d8ed4a5de1c4",
+  "./front-software.js": "./front-software.js?v=69f15e1da095",
   "./front-structures.js": "./front-structures.js?v=fb9f3eba3a27",
-  "./front-studio.js": "./front-studio.js?v=a0a37487b7fd",
+  "./front-studio.js": "./front-studio.js?v=b5d0a1aa6e2e",
   "./front-surface.js": "./front-surface.js?v=779576cbeef8",
   "./front-tour.js": "./front-tour.js?v=ba17569659b9",
-  "./front-view.js": "./front-view.js?v=d129a81fb9bf",
-  "./front.js": "./front.js?v=a645ccccbdd2",
+  "./front-view.js": "./front-view.js?v=796612db0f8c",
+  "./front.js": "./front.js?v=2523f6244df1",
   "./game.js": "./game.js?v=8a0e02aff5b4",
   "./gloves.js": "./gloves.js?v=fdc2cd477abb",
   "./halo.js": "./halo.js?v=f9fac46786e9",

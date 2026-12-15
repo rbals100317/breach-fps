@@ -217,6 +217,7 @@ export function openFront(){
   document.addEventListener('keydown',e=>{
     const code=e.code,p=game.player;
     if(e.metaKey||e.altKey)return;
+    if(desk.studio.open){desk.studio.key(e);return;}
     if(state==='tour'){tour.key(e);return;}
     if(!playing()){
       if(!e.repeat&&code==='Escape'&&(state==='guide'||state==='pause'))resumeButton();
@@ -368,7 +369,7 @@ export function openFront(){
   addEventListener('resize',()=>{lastDraw=0;if(!playing())draw(.04);});
   // Read-only status for the same diagnostics surface as classic modes.
   window.breachDiagnostics=()=>({
-    ready:true,mode:'frontline',state,tour:view.tour,panel:desk.page,renderer:graphics.gpu?'webgl2':'software',
+    ready:true,mode:'frontline',state,studio:desk.studio.open,tour:view.tour,panel:desk.page,renderer:graphics.gpu?'webgl2':'software',
     fps:view.fps,p95:view.p95,cpuMs:view.work,worldMs:view.world,metrics:{...graphics.metrics},renderScale:view.scale,frames:graphics.frames,seconds:game.time,
     actors:game.actors.length,bots:game.actors.filter(a=>a.bot).length,
     fleet:game.cars.length,ride:game.player.car?.type||'foot',points:Math.round(game.player.points),
@@ -376,7 +377,7 @@ export function openFront(){
     command:game.command,spawnId:game.spawnId,map:view.map,scoreboard:view.board,
     damaged:map.modified.size,grenades:game.player.grenades,charges:game.player.charges,boxes:game.boxes.length,mines:game.mines.length,stats:{...game.stats}
   });
-  document.title='BREACH 6.8 — FRONTLINE 64';
+  document.title='BREACH 6.8.1 — FRONTLINE 64';
   el('game').classList.add('hidden');el('loading').classList.add('hidden');
   root.hidden=false;
   now=performance.now();draw(.03);lastDraw=now;

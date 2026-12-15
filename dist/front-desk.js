@@ -107,6 +107,11 @@ export function saltDesk(el,read,draw,finish){
     el('frTerrain').textContent=subtitles[site.id];
     reverse=false;display();
   }
+  const studio=saltTurntable(el,draw,()=>{
+    const {ride,vehicle,gear,labels}=read();
+    return active===1?{code:ride,name:vehicle?.name||'도보',reverse}:
+      {code:gear[slot],name:labels[slot],reverse};
+  });
   const meter=el('frMeter');
   function values(settings,view){
     el('frVolume').textContent=Math.round(settings.volume*100)+'%';
@@ -118,5 +123,77 @@ export function saltDesk(el,read,draw,finish){
     el(open?'frMenuSettings':'frHost').append(config);
     if(open)sub(0);
   }
-  return {choose,update,inspect,values,dialog,meter,get page(){return active;}};
+  return {choose,update,inspect,values,dialog,meter,studio,get page(){return active;}};
+}
+
+// One viewpoint per animation frame, composed from the original 3D mesh.
+// A fast drag replaces the pending view, never queues every intermediate one.
+export function saltTurntable(el,draw,current){
+  const modal=el('frStudio'),canvas=el('frSpin'),exit=el('frStudioExit'),launch=el('frExpand');
+  const ctx=canvas.getContext('2d'),focus=[exit,...['Left','Right','Up','Down','Reset'].map(k=>el('frSpin'+k))];
+  let selection=null,turn=0,tilt=0,drag=null,queued=false;
+  function update(yaw,height,force=false){
+    const angle=(yaw%24+24)%24,elevation=Math.max(-2,Math.min(3,height));
+    if(!force&&turn===angle&&tilt===elevation)return;
+    turn=angle;tilt=elevation;
+    if(queued)return;
+    queued=true;
+    requestAnimationFrame(()=>{
+      queued=false;
+      if(!selection)return;
+      const {code,name,reverse}=selection;
+      if(drag)drag.draft=true;
+      const image=draw(code,reverse,false,turn,tilt,!!drag);
+      if(!image)return;
+      ctx.clearRect(0,0,1024,566);
+      const h=image.height*1024/image.width;
+      ctx.drawImage(image,0,(566-h)*.5,1024,h);
+      el('frDegrees').textContent=turn*15+'°';
+      canvas.setAttribute('aria-label',name+' · 회전 '+turn*15+'° · 높이 '+tilt);
+    });
+  }
+  function reset(){update(0,0);}
+  launch.onclick=()=>{
+    selection=current();turn=-1;
+    el('frontIntro').inert=true;modal.hidden=false;
+    el('frStudioName').textContent=selection.name;
+    ctx.clearRect(0,0,1024,566);
+    exit.focus({preventScroll:true});reset();
+  };
+  function close(){
+    selection=drag=null;modal.hidden=true;
+    el('frontIntro').inert=false;launch.focus({preventScroll:true});
+  }
+  exit.onclick=close;
+  modal.onclick=e=>{if(e.target===modal)close();};
+  canvas.onpointerdown=e=>{
+    if(e.button!==0||!selection)return;
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,turn,tilt,width:Math.max(300,canvas.getBoundingClientRect().width)};
+    canvas.setPointerCapture(e.pointerId);
+  };
+  canvas.onpointermove=e=>{
+    if(!drag||e.pointerId!==drag.id)return;
+    update(drag.turn+Math.round((e.clientX-drag.x)*24/drag.width),
+      drag.tilt+Math.round((e.clientY-drag.y)*10/drag.width));
+  };
+  canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{
+    if(!drag||drag.id!==e.pointerId)return;
+    const moved=drag.draft;
+    drag=null;
+    if(moved&&selection)update(turn,tilt,true);
+  };
+  const commands={ArrowLeft:()=>update(turn-1,tilt),ArrowRight:()=>update(turn+1,tilt),
+    ArrowUp:()=>update(turn,tilt+1),ArrowDown:()=>update(turn,tilt-1),Home:reset,Escape:close};
+  for(const dir of ['Left','Right','Up','Down'])el('frSpin'+dir).onclick=commands['Arrow'+dir];
+  el('frSpinReset').onclick=reset;
+  function key(e){
+    if(e.code==='Tab'){
+      e.preventDefault();
+      const i=focus.indexOf(document.activeElement);
+      focus[(i+focus.length+(e.shiftKey?-1:1))%focus.length].focus({preventScroll:true});
+    }else if(Object.hasOwn(commands,e.code)){
+      e.preventDefault();commands[e.code]();
+    }
+  }
+  return {get open(){return !!selection;},key,close};
 }

@@ -238,3 +238,33 @@
  .fr-tour-bottom p{display:none}
  #frontTour button{font-size:12px;padding-inline:10px;min-width:10.8vw;height:39px}
 }
+
+/* The close-up lives in a separate window so it never changes the loadout. */
+#frExpand{display:block;position:relative;width:100%;padding:0;background:none;cursor:zoom-in;color:var(--paper)}
+#frExpand span{display:flex;align-items:center;gap:7px;position:absolute;bottom:10px;right:15px;background:#061824e8;padding:7px 10px;font:700 12px Arial}
+#frExpand svg{fill:none;stroke:currentColor;stroke-width:2;width:14px;height:14px}
+#frExpand:hover span,#frExpand:focus-visible span{color:var(--aqua)}
+#frStudio{position:absolute;inset:0;background:#030f19e5;display:grid;place-items:center;overflow:auto;padding:12px}
+.fr-lightbox{width:min(96vw,1240px);margin:auto;border:1px solid var(--line);box-shadow:0 22px 62px #0006;background:radial-gradient(ellipse at 53% 40%,#476d79,#0a1e2c 75%)}
+.fr-lightbox header,.fr-lightbox footer,.fr-lightbox footer div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.fr-lightbox header,.fr-lightbox footer{padding:14px clamp(14px,2.4vw,39px)}
+.fr-lightbox header{background:#071a2855;border-bottom:1px solid var(--line)}
+.fr-lightbox small{color:var(--sun);font:800 11px Arial;letter-spacing:2px}
+.fr-lightbox h2{font-size:clamp(20px,3.2vh,32px);margin:3px 0 0}
+.fr-lightbox button{height:39px;min-width:39px;padding:0 13px;color:white;border:1px solid var(--line);background:#0c2635;font-size:13px;font-weight:700}
+.fr-lightbox button:hover{border-color:var(--aqua);color:var(--aqua)}
+.fr-lightbox footer{background:#071b2ade;border-top:1px solid var(--line);font-size:13px;color:var(--mist)}
+.fr-lightbox footer>span,#frSpinReset{flex:1;white-space:nowrap}
+.fr-lightbox footer div button{font-size:19px;padding:0}
+#frSpinReset{flex:none;margin-left:clamp(0px,5vw,83px)}
+#frDegrees{color:var(--aqua);width:50px;text-align:center;font:700 18px Arial}
+#frSpin{display:block;width:min(96%,calc((100dvh - 205px) * 1.809));min-width:min(310px,100%);height:auto;margin:10px auto;touch-action:none;cursor:grab;filter:drop-shadow(0 13px 12px #06141e77)}
+#frSpin:active{cursor:grabbing}
+@media(max-width:720px){
+ .fr-lightbox footer>span{display:none}
+ #frSpinReset{margin:0}
+ .fr-lightbox footer{flex-wrap:wrap;justify-content:center}
+ .fr-lightbox{width:calc(100vw - 26px)}
+ .fr-lightbox footer div{gap:4px}
+ #frSpin{min-width:0;width:100%}
+}

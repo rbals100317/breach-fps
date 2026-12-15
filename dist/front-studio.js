@@ -25,7 +25,9 @@ export function saltBake(T,root,width,height,options={}){
   const orient=new T.Matrix4(),bounds=new T.Box3();
   if(studio){
     const yaw=actor?(reverse?-.65:2.6):vehicle?(reverse?2.49:-.70):(reverse?-1.21:1.256);
-    orient.makeRotationFromEuler(new T.Euler(actor?.06:vehicle?.29:.228,yaw,vehicle||actor?0:.074,'ZXY'));
+    const spin=(options.turn||0)*Math.PI/12;
+    const tilt=(actor ? .06 : vehicle ? .29 : .228)+(options.tilt||0)*.272;
+    orient.makeRotationFromEuler(new T.Euler(tilt,yaw+spin,vehicle||actor?0:.074,'ZXY'));
     orient.multiply(root.matrixWorld.clone().invert());
   }
   root.traverseVisible(m=>{
@@ -45,7 +47,8 @@ export function saltBake(T,root,width,height,options={}){
   let f=height*.5/Math.tan(27*Math.PI/180),far=0;
   if(studio){
     if(!bounds.isEmpty()){bounds.getCenter(center);bounds.getSize(size);}
-    f=Math.max(size.x,size.y,.1)*5;
+    // Leave room for the closest face at end-on inspection angles.
+    f=Math.max(size.x,size.y,size.z*1.75,.1)*5;
     far=f*Math.min(width*.932/Math.max(size.x,.01),height*.886/Math.max(size.y,.01));
   }
   const out=document.createElement('canvas');
@@ -161,6 +164,7 @@ export function saltBake(T,root,width,height,options={}){
       }
     }
   }
+  if(studio&&options.draft){ctx.putImageData(img,0,0);return out;}
   const offsets=[-1,1,-width,width,-width*3+2,width*3-2,3+width,-3-width,-width*7+3,6+width*4];
   const origin=pixels.slice();
   // Contact creases and tiny fibres stay locked to the cached artwork.
