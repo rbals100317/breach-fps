@@ -500,9 +500,11 @@ export function saltHUD(map,canvas,chart){
     guide(game,cam,small);status(game,small,view);
     if(view.stats&&graphics.metrics){
       const m=graphics.metrics,x=small?10:23,y=small?15:76;
-      rect(x,y,180,43,panel);
+      rect(x,y,180,60,panel);
       text(view.fps+' FPS   ·   P95 '+(view.p95||0).toFixed(1)+' ms',x+10,y+13,12,gold,'left',700,161);
       text((graphics.gpu?'WebGL 2':'CPU')+'   '+m.width+' × '+m.height,x+10,y+30,11,muted,'left');
+      text('처리 '+(view.work||0).toFixed(1)+' ms  ·  3D '+(view.world||0).toFixed(1)+' ms',
+        x+10,y+46,11,cyan,'left',700,161);
     }
   }
   return {preview,paint,select:(x,y)=>locate(x,y,activeMap),

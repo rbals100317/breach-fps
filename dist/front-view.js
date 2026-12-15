@@ -249,6 +249,7 @@ export function saltView(map,canvas,back,settings){
   function render(game,cam,view,w,h){
     frame++;camera=cam;cam.aspect=w/h;
     const quality=settings.quality;
+    const detail=quality==='auto'&&view.scale<.81?'low':quality;
     const limit=gpu?(quality==='low'?900000:quality==='ultra'?4500000:2300000):cam.overview?720000:quality==='low'?190000:quality==='ultra'?570000:350000;
     const scale=Math.min(gpu?Math.min(devicePixelRatio,1.45):1,Math.sqrt(limit/(w*h)))*(view.scale||1);
     const rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
@@ -257,11 +258,11 @@ export function saltView(map,canvas,back,settings){
     // depth testing, so a stationary player cannot see through a wall.
     const same=!gpu&&pose.x===cam.x&&pose.y===cam.y&&pose.z===cam.z&&pose.pitch===cam.pitch&&
       pose.yaw===cam.yaw&&pose.fov===cam.fov&&pose.rw===rw&&pose.rh===rh&&pose.aspect===cam.aspect&&
-      pose.revision===map.revision&&pose.quality===quality;
+      pose.revision===map.revision&&pose.quality===detail;
     if(!same){
       hasBackdrop=false;
-      if(!gpu)Object.assign(pose,cam,{rw,rh,revision:map.revision,quality});
-      batches.select(cam,quality);
+      if(!gpu)Object.assign(pose,cam,{rw,rh,revision:map.revision,quality:detail});
+      batches.select(cam,detail);
     }
     metrics.staticDraws=gpu?Number(!!batches.terrain.length)+Number(!!batches.props.length):batches.terrain.length+batches.props.length;
     metrics.triangles=0;

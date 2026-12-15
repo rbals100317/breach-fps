@@ -182,8 +182,10 @@ export function saltScenery(map,tiles,bridge,software){
   function select(cam,quality){
     sight.turn(cam);
     terrain.length=props.length=0;
-    const range=software?860:1100;
-    const limit=software?154:quality==='low'?180:305;
+    const limited=software&&quality==='low';
+    const range=limited?615:software?860:1100;
+    const limit=limited?124:software?154:quality==='low'?180:305;
+    const horizon=limited?214:310;
     visible(bridge,props);
     for(const t of tiles){
       const dx=t.x-cam.x,dz=t.z-cam.z,r2=dx*dx+dz*dz;
@@ -194,7 +196,7 @@ export function saltScenery(map,tiles,bridge,software){
         if(t.fine)t.fine=null;
         if(t.local)t.local=t.groves=null;
       }
-      const far=software&&r2>310*310;
+      const far=software&&r2>horizon*horizon;
       if(far)t.horizon??=saltHorizon(map,t);
       visible(far?t.horizon:t.land,terrain);
       if(r2>range*range||sight.check(t.shell)<0)continue;

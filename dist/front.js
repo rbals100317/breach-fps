@@ -1,4 +1,4 @@
-import {SaltMotion,SaltCadence} from './front-motion.js';
+import {SaltMotion,SaltCadence,SaltBudget} from './front-motion.js';
 import {WEAPONS,PRIMARY,SIDEARMS,clamp} from './core.js';
 import {Saltwind} from './saltwind.js';
 import {FrontMatch,FRONT} from './front-match.js';
@@ -31,7 +31,7 @@ export function openFront(){
     fov:settings.fov,dim:settings.dim,ads:false,scale:1,fps:0,stats:saved.stats??(classic.stats==='on'),
     motion:reduce.matches?0:num(classic.movement,100,0,120)/100
   };
-  const map=new Saltwind(),hud=saltHUD(map,screen,chart),audio=frontAudio(settings),adaptive=adaptiveResolution();
+  const map=new Saltwind(),hud=saltHUD(map,screen,chart),audio=frontAudio(settings),adaptive=new SaltBudget(adaptiveResolution());
   let scene=el('frontScene'),graphics;
   function makeView(){
     try{graphics=saltView(map,scene,el('frontSky'),settings);}
@@ -171,7 +171,7 @@ export function openFront(){
   }
   function resume(){
     state='play';intro.hidden=true;modal.hidden=true;view.overview=false;
-    document.activeElement?.blur();now=performance.now();acc=0;cadence.reset();motion.reset(game);
+    document.activeElement?.blur();now=performance.now();acc=0;cadence.reset();motion.reset(game);view.work=view.world=0;
     audio.start(primary.value);capture();cursor();
   }
   function start(){
@@ -305,18 +305,25 @@ export function openFront(){
     audio.update(game);game.events.length=0;
     if(game.finished)showDialog('end');
   }
-  function draw(dt){
+  function draw(dt,record=false){
     const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);
     const render=playing()&&!view.board&&!view.map&&game.player.alive;
     const scene=render?motion.sample(game,acc/FRONT.step,FRONT.step):game;
     const cam=saltCamera(scene,view,dt);
     view.poses=scene.actors;
     if(!view.board&&!view.map&&game.player.alive)graphics.render(scene,cam,view,w,h);
+    const afterWorld=view.stats?performance.now():0;
     hud.paint(game,cam,view,graphics,w,h);
+    if(view.stats&&render&&record){
+      const now=performance.now(),k=view.work ? .2 : 1;
+      view.work=(view.work||0)*(1-k)+k*(now-view.began);
+      view.world=(view.world||0)*(1-k)+k*(afterWorld-view.drawing);
+    }
   }
   function frame(stamp){
     const dt=Math.max(0,(stamp-now)*.001);now=stamp;
     if(playing()){
+      if(view.stats)view.began=performance.now();
       // Decouple timing from the renderer and bound catch-up after a stall.
       acc+=Math.min(dt,.24);
       while(acc>=FRONT.step&&playing()){
@@ -328,7 +335,8 @@ export function openFront(){
       // Unchanging 2D overlays do not need the full display refresh rate.
       if(!playing()||!view.board&&!view.map&&game.player.alive||stamp-lastDraw>58){
         cadence.draw(stamp);view.fps=cadence.fps;view.p95=cadence.p95;
-        draw(dt);lastDraw=stamp;
+        if(view.stats)view.drawing=performance.now();
+        draw(dt,true);lastDraw=stamp;
       }
     }else if(state==='intro'&&(!lastDraw||view.motion&&stamp-lastDraw>(graphics.gpu?65:180))){
       view.fly+=lastDraw?Math.min(.35,(stamp-lastDraw)*.001):0;
@@ -340,14 +348,14 @@ export function openFront(){
   // Read-only status for the same diagnostics surface as classic modes.
   window.breachDiagnostics=()=>({
     ready:true,mode:'frontline',state,renderer:graphics.gpu?'webgl2':'software',
-    fps:view.fps,p95:view.p95,metrics:{...graphics.metrics},renderScale:view.scale,frames:graphics.frames,seconds:game.time,
+    fps:view.fps,p95:view.p95,cpuMs:view.work,worldMs:view.world,metrics:{...graphics.metrics},renderScale:view.scale,frames:graphics.frames,seconds:game.time,
     actors:game.actors.length,bots:game.actors.filter(a=>a.bot).length,
     fleet:game.cars.length,ride:game.player.car?.type||'foot',points:Math.round(game.player.points),
     tickets:game.tickets.slice(),control:game.control.slice(),effects:game.fx.length,
     command:game.command,spawnId:game.spawnId,map:view.map,scoreboard:view.board,
     damaged:map.modified.size,grenades:game.player.grenades,charges:game.player.charges,boxes:game.boxes.length,mines:game.mines.length,stats:{...game.stats}
   });
-  document.title='BREACH 6.7 — FRONTLINE 64';
+  document.title='BREACH 6.7.1 — FRONTLINE 64';
   el('game').classList.add('hidden');el('loading').classList.add('hidden');
   root.hidden=false;
   now=performance.now();draw(.03);lastDraw=now;

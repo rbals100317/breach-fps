@@ -8,7 +8,8 @@ import {saltGround,saltTiles,saltHorizon,SaltStream,saltMoving} from '../dist/fr
 import {saltScenery,SaltSight,SaltDeck,saltBox} from '../dist/front-sight.js';
 import {SaltShade} from '../dist/front-shadows.js';
 import {SaltCast} from '../dist/front-cast.js';
-import {SaltMotion,SaltCadence} from '../dist/front-motion.js';
+import {adaptiveResolution} from '../dist/resolution.js';
+import {SaltMotion,SaltCadence,SaltBudget} from '../dist/front-motion.js';
 import {coastMaterial} from '../dist/front-coast.js';
 import {SaltRaster} from '../dist/front-software.js';
 
@@ -222,4 +223,18 @@ test('Nearby CPU objects rebuild independently and restore after a rematch',()=>
   map.restore();assert.deepEqual(read(),full);
   scene.select({...cam,x:cam.x+550},'low');
   assert.ok(!tile.local&&!tile.groves);
+});
+
+test('Repeated foreground stalls drop the detail tier while pauses and isolated delays do not',()=>{
+  const budget=new SaltBudget(adaptiveResolution());
+  for(let k=0;k<10;k++)assert.equal(budget.sample(.65,false),1);
+  assert.equal(budget.sample(.6,true),1);
+  for(let k=0;k<30;k++)assert.equal(budget.sample(1/60,true),1);
+  for(let k=0;k<3;k++)assert.equal(budget.sample(.6,true),1);
+  assert.equal(budget.sample(.6,true),.7);
+  for(let k=0;k<4;k++)assert.equal(budget.sample(.5,true),.7);
+  const recovered=new Set();
+  for(let k=0;k<1800;k++)recovered.add(budget.sample(1/60,true));
+  assert.deepEqual([...recovered],[.7,.8,.9,1]);
+  budget.reset();assert.equal(budget.sample(0,true),1);
 });

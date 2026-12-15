@@ -67,3 +67,35 @@ export class SaltCadence {
     this.last=stamp;
   }
 }
+
+// A sporadic long interval (tab restore, shader compilation) is ignored.
+// If presentation stays slow, the normal controller's outlier filter would
+// otherwise discard every single sample and never reach its first low tier.
+export class SaltBudget {
+  constructor(control){this.control=control;this.reset();}
+  reset(){
+    this.control.reset();this.heavy=0;this.relief=0;this.previous=0;
+  }
+  sample(dt,active){
+    if(!active||dt<=0){
+      this.heavy=0;this.relief=0;
+      return Math.min(this.control.sample(dt,false),this.previous||1);
+    }
+    if(dt>.09){
+      this.heavy++;this.relief=0;
+      if(this.heavy>=4)this.previous=.7;
+    }else{
+      this.heavy=0;
+      if(this.previous){
+        if(dt<=.037)this.relief+=dt;
+        else this.relief=0;
+        if(this.relief>=3.5){
+          this.relief=0;
+          this.previous=this.previous>=.9?0:+(this.previous+.1).toFixed(1);
+        }
+      }
+    }
+    const sample=this.heavy>=3?Math.min(dt,.105):dt;
+    return Math.min(this.control.sample(sample,true),this.previous||1);
+  }
+}
