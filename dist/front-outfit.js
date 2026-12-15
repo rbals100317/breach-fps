@@ -1,3 +1,4 @@
+import {saltMedTrim,saltPulseTrim} from './front-relics.js';
 // Saltwind rescue fleet. Hand-painted facets share the dynamic vertex stream.
 export function saltTyre(m,x,y,z,r,phase,side,spare=false,simple=false){
   const n=16,step=2*Math.PI/n;
@@ -16,10 +17,26 @@ export function saltTyre(m,x,y,z,r,phase,side,spare=false,simple=false){
     }
     return;
   }
+  // The inner edge is masked by the chassis. Keep the moving tread,
+  // without submitting a second outer hub that faces away from the eye.
+  if(m.eye&&(spare?m.eyeX>x+.041:side*(m.eyeZ-z)<-.034)){
+    let a=P(phase,1,-.318),b=P(phase,1,0);
+    const hub=P(0,0,-.321);
+    for(let j=1;j<=12;j++){
+      const t=phase+j*Math.PI/6,u=P(t,1,-.318),v=P(t,1,0);
+      m.quad(a,b,v,u,j%2?0x263236:0x1f262b);
+      m.tri(a,u,hub,0x151e21);a=u;b=v;
+    }
+    return;
+  }
   // Shoulder, chamfered sidewall, machined lip, spokes, recessed hub.
   const edge=[[.92,-.338],[1,-.291],[1,-.054],[.916,.002],[.613,.023],[.569,.036],[.492,.009],[.28,.04],[.195,.061]];
   const band=[0x141b1e,0x252b2d,0x3b4245,0x252c30,0xa8b1a9,0x435057,0x768689,0x212e32];
-  const row=a=>edge.map(([q,d])=>P(a,q,d));
+  const row=a=>{
+    const dy=Math.sin(a)*r,dx=Math.cos(a)*r;
+    return spare?edge.map(([q,d])=>m.pos(x-d,y+dy*q,z+dx*q)):
+      edge.map(([q,d])=>m.pos(x+dx*q,y+dy*q,z+side*d));
+  };
   let prev=row(phase);
   const hub=P(0,0,.065);
   for(let i=1;i<=n;i++){
@@ -194,6 +211,7 @@ export function saltCases(m,depot,team,near,t){
     }
   }
   box(0,H+.129,.016,.347,.08,.112,dark);
+  if(near&&!depot)saltMedTrim(m,scale,team);
   if(depot){
     box(-.47,H+.42,-.267,.054,.862,.054,0x22343d);
     box(-.47,H+.82,-.267,.109,.214,.109,team);
@@ -206,10 +224,94 @@ export function saltRelay(m,tone,near){
   m.cone(0,.053,0,.478,.302,.106,0x42525a,8);
   m.cone(0,.157,0,.214,.193,.045,0xa3eeed,8);
   if(!near)return;
+  saltPulseTrim(m,tone);
   m.cone(0,.201,0,.154,.104,.087,0xf4ffeb,8);
   for(let i=0;i<8;i++){
     const a=Math.PI*i/4,dx=Math.cos(a),dz=Math.sin(a);
     m.beam([dx*.238,.179,dz*.238],[dx*.448,.108,dz*.448],.031,i%2?0x19242f:tone);
     m.beam([dx*.462,.052,dz*.462],[dx*.532,-.016,dz*.532],.041,0xe3d59d);
+  }
+}
+
+// High-detail paint is local to a vehicle, including rear service doors,
+// notches, roof stowage and the survey unit on the tracked model.
+export function saltLivery(m,c,w,d){
+  const tag=c.team?0xf99052:0x6ae4e0,ink=0x172531,metal=0x657984;
+  const aid=c.type==='medic',bug=c.type==='scout',crawler=c.type==='vector';
+  const white=0xeaeadd,lime=0xf1bf49,f=w*.5,r=d*.5;
+  for(const side of [-1,1]){
+    const z=r*side;
+    const stripe=(x,Z,y,u,v,width,col)=>{
+      const P=(a,b)=>m.pos(x,b,(Z+a)*side);
+      m.quad(P(0,y),P(width,y),P(width+u,v),P(u,v),col);
+    };
+    if(crawler){
+      const body=c.team?0x834733:0x43696c;
+      // Staggered trapezoids on the flanks, with enamel orientation tabs.
+      for(let i=0;i<6;i++){
+        const x=-2.67+i*.891;
+        const p=(dx,y,offset)=>m.pos(x+dx,y,side*(1.934+offset));
+        m.quad(p(0,1.651,0),p(.812,1.651,0),p(.739,1.126,.036),p(.087,1.126,.036),i%2?body:0x364649);
+        m.quad(p(.087,1.126,.036),p(.739,1.126,.036),p(.733,1.099,0),p(.091,1.099,0),ink);
+        m.quad(p(.085,1.591,.014),p(.751,1.59,.014),p(.746,1.562,.019),p(.089,1.561,.019),metal);
+        for(let j=0;j<3;j++)m.beam([x+.161+j*.095,1.24,side*1.976],[x+.257+j*.095,1.455,side*1.962],.024,i===2?tag:ink);
+      }
+      m.box(-1.569,2.359,side*.46,.422,.41,.758,ink,true);
+      m.box(-1.785,2.38,side*.46,.04,.281,.626,body);
+      m.box(-1.814,2.384,side*.46,.035,.057,.561,tag);
+      m.beam([-1.288,2.52,side*.844],[-1.372,3.476,side*.914],.025,ink);
+      m.box(-1.372,3.501,side*.914,.088,.127,.083,tag);
+      for(let j=0;j<5;j++)stripe(-3.036,.62+j*.148,1.35,.099,1.534,.083,j===3?tag:lime);
+      for(const x of [-2.61,-.334,2.101]){
+        m.box(x,1.7,1.36*side,.316,.111,.31,ink,true);
+        m.box(x,1.754,1.36*side,.234,.077,.194,metal);
+      }
+      // Repeating return tread remains legible from the chase camera.
+      for(let j=0;j<9;j++)m.box(-2.915,.152+.104*j,side*1.43,.081,.048,.602,0x455059);
+      continue;
+    }
+    if(bug){
+      // Cargo nets and two contrasting external utility cases.
+      const u=-1.927;
+      m.box(u,1.195,side*.648,.223,.51,.355,ink,true);
+      m.box(u-.121,1.199,side*.648,.036,.447,.296,side>0?0x5c705b:0xaf552f,true);
+      m.box(u-.137,1.199,side*.648,.052,.054,.32,metal);
+      for(const k of [-1,1])m.beam([u-.164,1.008,side*(.648+.113*k)],[u-.164,1.391,side*(.648-.113*k)],.014,0x273743);
+      m.box(u,1.476,side*.652,.073,.091,.22,ink);
+      m.box(-1.236,1.964,side*.581,.137,.143,.336,ink,true);
+      m.box(-1.312,1.974,side*.581,.023,.062,.281,0xff5144);
+      m.beam([-.93,2.111,side*.452+.071],[.381,2.11,-side*.393+.071],.022,0xe7b659);
+      m.box(1.472,1.265,.28*side,.55,.026,.184,ink);
+      for(let j=0;j<6;j++)m.box(1.211+.081*j,1.291,.281*side,.047,.028,.18,j===5?lime:metal);
+      m.beam([-.761,.707,z*1.114],[.37,1.206,z*1.07],.021,metal);
+      m.beam([.38,1.188,z*1.071],[.744,.736,z*1.112],.021,metal);
+    }else{
+      const X=-f-.189;
+      for(let j=0;j<4;j++){
+        stripe(X,.147+j*.176,1.19,.132,1.488,.088,aid?0x0b847c:tag);
+        stripe(X,.151+j*.176,1.091,.048,1.179,.087,aid?0x0b847c:lime);
+      }
+      m.box(X,2.391,.48*side,.08,.115,.703,ink,true);
+      m.box(X-.049,2.397,.48*side,.03,.066,.638,aid?0x73f8ff:0xe85834);
+      m.box(-f-.137,1.728,z*.702,.051,.307,.068,metal);
+      for(let i=0;i<3;i++)m.box(-f-.182,1.801+.097*i,z*.399,.041,.019,.592,ink);
+      if(aid){
+        m.box(-f-.167,1.981,side*.449,.044,.089,.35,0x5ae7cd);
+        m.box(-f-.17,1.981,side*.449,.041,.325,.092,0x5ae7cd);
+        m.box(-1.86,c.h+.12,side*.74,.331,.186,.204,ink,true);
+        m.box(-1.881,c.h+.192,side*.74,.243,.121,.189,0x46ddd9);
+        m.box(-.86,.992,z,2.758,.088,.096,0x1d8c82);
+        for(let k=0;k<3;k++)m.box(-2.29+.204*k,1.879,z*.981,.107,.529,.087,0x239b96);
+      }else{
+        m.beam([-.882,c.h+.27,z*.613],[-1.084,c.h+.891,z*.613],.025,ink);
+        m.box(-1.09,c.h+.934,z*.613,.065,.125,.065,tag);
+      }
+    }
+    for(let j=0;j<3;j++)stripe(-f-.173,.092+.123*j,.766,.09,.92,.068,j===0?tag:metal);
+    // Broad, sloped edge highlights on the rear side window.
+    if(!bug&&!aid)for(let j=0;j<5;j++){
+      const x=-.728+j*.579;
+      m.quad(m.pos(x-.182,2.132,z),m.pos(x+.027,2.132,z),m.pos(x+.177,2.047,z),m.pos(x-.185,2.092,z),0x92b0b9);
+    }
   }
 }

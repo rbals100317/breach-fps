@@ -8,7 +8,7 @@ import {saltCanvas} from './front-art.js';
 
 // Map and crosshair share the same projection as the world camera. The full
 // chart is also the deployment picker and squad command surface.
-export function saltHUD(map,canvas,chart){
+export function saltHUD(map,canvas,chart,smokeLayer=null){
   const cyan='#69efe5',orange='#ff8155',gold='#ffd16a',white='#f2fbfc',muted='#b3c8d2',ink='#091924',panel='#081925ce';
   const team=t=>t===0?cyan:t===1?orange:gold;
   const board=saltCanvas(1600,1200);
@@ -17,7 +17,9 @@ export function saltHUD(map,canvas,chart){
   let activeMap=null,radarBounds=null;
   const textCache=new Map();
   // Bound the label cache. Scores and timers update in the separate top strip.
-  const labels=new Set(['TIDE','EMBER','보급','Q 펄스','F 의료','G 충격','X 아크','주무기','보조무기',
+  const labels=new Set([...Object.values(WEAPONS).map(a=>a.name),'아크 브레이커','보조무기','100 HP','구급차','장갑 수송차','벡터 전차','펄스 지뢰',
+    '1 / 5 명','2 / 5 명','3 / 5 명','4 / 5 명','5 / 5 명','1 / 3 명','2 / 3 명','3 / 3 명','/ 120','/ 90',
+    'X   구조물','X   구조물 손상','E  하차      Shift  가속      Space  제동','좌클릭  아크     E  하차     Shift  가속','준비', 'TIDE','EMBER','보급','Q 펄스','F 의료','G 충격','X 아크','주무기','보조무기',
     '출격 보호','보급 구역','1 / 2 명','2 / 2 명','R','100 HP','185 HP','정찰 버기',
     '32 vs 32    ·    0 처치   0 점령','거점 7곳   /   M으로 분대 집결지 선택','M   전술 지도','A','B','C','D','E','F','G','N','+',
     'TAB   점수판     /     ESC   메뉴','TIDE    /    A 분대','km/h','620 m','345 m','1  /  2',
@@ -28,10 +30,10 @@ export function saltHUD(map,canvas,chart){
     g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();
   }
   function text(value,x,y,size,color=white,align='center',bold=700,max=1400){
-    if(g===front&&size>=9&&(labels.has(value)||Number.isInteger(value)&&value>=0&&value<5)){
+    if(g===front&&size>=9&&(labels.has(value)||Number.isInteger(value)&&value>=0&&value<=50&&size<34)){
       const key=value+':'+color+':'+size+':'+bold;
       let tile=textCache.get(key);
-      if(!tile&&textCache.size<90){
+      if(!tile&&textCache.size<166){
         g.font=font(size,bold);
         const sw=Math.ceil(g.measureText(value).width)+6;
         tile=saltCanvas(sw,Math.ceil(size*1.8));
@@ -56,6 +58,17 @@ export function saltHUD(map,canvas,chart){
   function diamond(x,y,r,color){
     g.beginPath();g.moveTo(x,y-r);g.lineTo(x+r,y);g.lineTo(x,y+r);g.lineTo(x-r,y);g.closePath();g.fillStyle=color;g.fill();
   }
+  const chevrons=new Map();
+  function chevron(x,y,color){
+    if(!chevrons.has(color)){
+      const c=saltCanvas(14,9),pen=c.getContext('2d');
+      pen.beginPath();pen.moveTo(2,2);pen.lineTo(7,5.6);pen.lineTo(12,2);
+      pen.strokeStyle='#091a24a0';pen.lineWidth=4;pen.stroke();
+      pen.strokeStyle=color;pen.lineWidth=2.4;pen.stroke();
+      chevrons.set(color,c);
+    }
+    g.drawImage(chevrons.get(color),Math.round(x)-7,Math.round(y)-6);
+  }
   function heading(x,y,r,yaw,color){
     g.save();g.translate(x,y);g.rotate(yaw);
     g.beginPath();g.moveTo(r,0);g.lineTo(-r*.75,-r*.69);g.lineTo(-r*.33,0);g.lineTo(-r*.75,r*.69);g.closePath();
@@ -71,9 +84,13 @@ export function saltHUD(map,canvas,chart){
   function timer(t){
     const s=Math.max(0,Math.ceil(t));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
   }
+  const plateSizes=new Map();
   function plate(x,y,content,color=white,size=13){
     g.font='700 '+size+'px Arial,"Noto Sans CJK KR","Malgun Gothic",sans-serif';
-    const width=Math.min(w-30,g.measureText(content).width+28);
+    const key=size+' '+content;
+    let span=plateSizes.get(key);
+    if(!span){span=g.measureText(content).width+28;if(plateSizes.size<128)plateSizes.set(key,span);}
+    const width=Math.min(w-30,span);
     rect(x-width/2,y-15,width,30,panel);text(content,x,y,size,color,'center',700,width-12);
   }
   // Bake the hillshade and fine contour lines only once.
@@ -241,12 +258,12 @@ export function saltHUD(map,canvas,chart){
     }
     for(const a of game.actors){
       if(!a.alive||a===p||p.car&&a.car===p.car||a.car&&a.car.driver!==a||game.distance(a,p)>145)continue;
-      const pt=saltProject(cam,w,h,view.poses?.[a.id]||a,a.car?a.car.h+.68:2.23+a.jump);
+      const pt=saltProject(cam,w,h,view.poses?.[a.id]||a,a.car?a.car.h+.68:2.23+a.jump-(a.crouch?.4:0));
       if(!pt||pt.x<6||pt.x>w-6||pt.y<60||pt.y>h-12)continue;
       if(a.team&&(game.distance(a,p)>88||!game.visible(p,a)))continue;
       const color=a.team?orange:a.squad?cyan:'#afff85';
       const x=pt.x,y=pt.y;
-      line(x-4,y-3,x,y,color,2.5);line(x,y,x+4,y-3,color,2.5);
+      chevron(x,y,color);
       if(a.car||!a.squad&&!a.team&&pt.d<44){
         const k=a.car?a.car.hp/a.car.max:a.health*.01;
         rect(x-12,y-9,24,3,ink);rect(x-12,y-9,24*k,3,color);
@@ -481,7 +498,12 @@ export function saltHUD(map,canvas,chart){
   // bursts visible from the camera and is attenuated for reduced motion.
   // Scale only the transparent cloud layer. Edges, sparks, flying panels,
   // character models, terrain and UI stay at their own native resolution.
-  const haze=saltCanvas(1,1),veil=haze.getContext('2d'),bursts=[];
+  // The browser can composite this low-resolution transparent layer directly.
+  // Keep the full-size HUD separate so particles never soften its labels.
+  const haze=smokeLayer||saltCanvas(1,1),veil=haze.getContext('2d'),bursts=[];
+  function showHaze(on){
+    if(smokeLayer&&Boolean(smokeLayer.hidden)===on)smokeLayer.hidden=!on;
+  }
   const lightTiles=[];
   function radiance(ion){
     const n=Number(ion);
@@ -502,9 +524,10 @@ export function saltHUD(map,canvas,chart){
       if(x*x+z*z>450*450||x*Math.cos(cam.yaw)+z*Math.sin(cam.yaw)<-20)continue;
       bursts.push(f);
     }
-    if(!bursts.length)return;
-    const budget=graphics.gpu?(view.scale<.85?170000:360000):(bursts.length>5&&view.scale<.9?57000:82000);
-    const scale=Math.min(1,Math.sqrt(budget/(w*h)));
+    if(!bursts.length){showHaze(false);return;}
+    const budget=graphics.gpu?(view.scale<.85?170000:360000):(bursts.length>5||view.scale<.9?53800:82000);
+    const pixelBudget=!graphics.gpu&&view.scale<.85?42000:budget;
+    const scale=Math.min(1,Math.sqrt(pixelBudget/(w*h)));
     const sw=Math.ceil(w*scale),sh=Math.ceil(h*scale);
     if(haze.width!==sw||haze.height!==sh){haze.width=sw;haze.height=sh;}
     veil.setTransform(sw/w,0,0,sh/h,0,0);
@@ -514,7 +537,8 @@ export function saltHUD(map,canvas,chart){
       const age=game.time-f.start;
       if(f.type!=='ion'&&fire(veil,game,cam,view,w,h,f,age,g,bursts.length))smoke=true;
     }
-    if(smoke)g.drawImage(haze,0,0,w,h);
+    if(smokeLayer)showHaze(smoke);
+    else if(smoke)g.drawImage(haze,0,0,w,h);
     let lit=false;
     for(const f of bursts){
       const age=game.time-f.start;
@@ -536,6 +560,7 @@ export function saltHUD(map,canvas,chart){
     w=width;h=height;g=front;
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     g.clearRect(0,0,w,h);activeMap=null;
+    if(view.overview||view.board||view.map||!game.player.alive)showHaze(false);
     if(view.overview)return;
     if(view.board){scores(game);return;}
     if(view.map||!game.player.alive){strategy(game,!game.player.alive);return;}

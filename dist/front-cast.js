@@ -1,10 +1,11 @@
+import {CAST_COLORS} from './regalia.js';
 // Reuse the classic articulated cast within a bounded close-up budget. A
 // human in the middle distance becomes part of the shared dynamic stream.
 export class SaltCast {
   constructor(world,map,getKit){
     this.world=world;this.map=map;this.getKit=getKit;
     this.floor=(x,z)=>map.height(x,z);
-    this.list=[];this.slots=new Map();this.active=new Set();
+    this.chosen=[];this.list=[];this.slots=new Map();this.active=new Set();
     this.box={x:0,y:0,z:0,w:.88,h:1.24,d:.88};
     this.order=new Float64Array(64);
   }
@@ -31,11 +32,26 @@ export class SaltCast {
       list.push(a);
     }
     list.sort((a,b)=>order[a.id]-order[b.id]);
-    for(const id of active)slots.get(id).g.visible=false;
-    active.clear();
+    const chosen=this.chosen;
+    chosen.length=0;
     for(const a of list){
-      if(active.size>=budget)break;
+      if(chosen.length>=budget)break;
       if(!this.map.clear(cam.x,cam.y,cam.z,a.x,a.y+a.jump+1.47,a.z))continue;
+      chosen.push(a);
+    }
+    // Preserve continuity for actors that stay near the eye. Park one
+    // inactive clone per uniform, releasing any further scene references.
+    for(const id of active){
+      const old=slots.get(id);
+      old.g.visible=false;
+      if(chosen.includes(old.owner))continue;
+      const spare=-1-(id%3+3*old.owner.team);
+      slots.delete(id);old.g.removeFromParent();
+      old.owner=null;
+      if(!slots.has(spare))slots.set(spare,old);
+    }
+    active.clear();
+    for(const a of chosen){
       let rig=slots.get(a.id);
       if(!rig){
         const code=-1-(a.id%3+3*a.team);
@@ -54,7 +70,7 @@ export class SaltCast {
       if(dt>.24||dt<0||rig.owner!==a){
         rig.tick({alive:false});rig.g.rotation.y=p.yaw;
       }
-      rig.g.scale.y=a.crouch?.76:1;
+      p.crouch=!!a.crouch;
       rig.tick(p,dt>0&&dt<=.24?dt:1/30,now,null,this.floor);
       rig.owner=a;rig.clock=now;active.add(a.id);
     }
@@ -74,43 +90,105 @@ function saltSegment(m,x,y,z,X,Y,Z,r,R,color){
   m.quad(P,U,V,W,color,.74);
 }
 
+// Ring profiles narrow the sides of the torso, jaw and head. Projected
+// normals also cull the hidden half before the software raster stage.
+const saltOctagon=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4)]);
+function castShell(m,x,y,w,d,h,top,shift,c){
+  let a,b;
+  const rim=[];
+  for(let n=0;n<=8;n++){
+    const [u,v]=saltOctagon[n&7],P=m.pos(x+w*u,y,d*v),Q=m.pos(x+shift+w*top*u,y+h,d*top*v);
+    if(n>0){
+      const [U,V]=saltOctagon[n-1],nx=(u+U)*.54,nz=(v+V)*.54;
+      if(!m.eye||nx*(m.eyeX-x)+nz*m.eyeZ>-.28||Math.abs(m.eyeY-y)>1.8){
+        m.quad(a,P,Q,b,c,.86+.16*(nx*m.cos-nz*m.sin)+.21*(nz*m.cos+nx*m.sin));
+      }
+    }
+    a=P;b=Q;rim.push(Q);
+  }
+  if(!m.eye||m.eyeY>y+h)for(let i=1;i<7;i++)m.tri(rim[0],rim[i],rim[i+1],c,1.15);
+}
+
 export function saltOperator(m,a,fine){
-  const color=a.team?0xff7641:0x42dce2,vest=a.team?0x774e41:0x354c5c;
-  const cloth=a.team?0x55443e:0x384146,gear=0x202b32;
-  const dy=a.crouch?-.42:0,speed=Math.min(1,a.move*.19),phase=Math.sin(a.step);
-  const y=dy+.035*Math.sin(a.step*2)*speed,lean=.06*speed;
+  const variant=a.id%3,style=CAST_COLORS[a.team];
+  const {vest,pants,band,trim,edge,pack,lens,accent}=style,cloth=style.suit[variant],gear=0x1b2530;
+  const dy=a.crouch?-.407:0,speed=Math.min(1,a.move*.19),phase=Math.sin(a.step);
+  const y=dy+.024*Math.sin(a.step*2)*speed,lean=.081*speed-dy*.213;
+  const head=lean+.032,h=1.46+y;
   m.setOrigin(a.x,a.y+a.jump,a.z,a.yaw);
-  if(fine&&a.jump<.1)m.cone(0,.014,0,.48,.44,.008,0x3b4142,8);
-  m.cone(0,.84+y,0,.24,.319,.59,vest,6);
-  m.cone(lean,1.48+y,0,.155,.197,.25,gear,6,false);
-  m.cone(lean,1.71+y,0,.222,.145,.138,vest,7);
-  m.box(lean+.158,1.666+y,0,.123,.11,.327,0x80a8b2);
-  for(const s of [-1,1]){
-    const stride=phase*speed*s,knee=.12+.149*stride-dy*.41;
-    const foot=.32*stride-.09*.5,up=Math.max(0,-Math.cos(a.step)*s)*.2*speed;
-    saltSegment(m,0,.91+y,.147*s,knee,.49+dy*.52,.156*s,.177,.148,cloth);
-    saltSegment(m,knee,.53+dy*.52,.156*s,foot,.107+up,.17*s,.14,.115,cloth);
-    m.box(foot+.065,.104+up,.17*s,.333,.19,.202,0x151d24);
-    const elbow=s===1?.135:.24;
-    saltSegment(m,lean,1.41+y,s*.27,elbow,1.14+y,s*.332,.162,.134,vest);
-    saltSegment(m,elbow,1.14+y,s*.332,s===1?.3:.548,1.345+y,s*.09,.131,.115,cloth);
-    m.box(lean+.046,1.363+y,s*.371,.2,.114,.074,color);
-    if(!fine)continue;
-    m.box(knee+.081,.496+dy*.52,.156*s,.14,.22,.17,0x5e6667);
-    m.box(lean,1.639+y,.197*s,.125,.165,.075,0x19242c);
-    m.box(.202,1+y,s*.122,.182,.232,.21,gear);
-    m.box(-.244,1.212+y,s*.179,.185,.412,.11,cloth);
-    m.box(.048,1.207+y,s*.268,.246,.062,.09,gear);
-  }
-  m.box(-.27,1.211+y,0,.238,.521,.385,gear);
-  m.box(-.397,1.31+y,0,.039,.075,.294,color);
-  m.box(.462,1.393+y,.099,.848,.129,.117,0x182430);
+  if(fine&&a.jump<.1)m.cone(-.093,.014,-.026,.421,.427,.007,0x353c3d,8);
   if(fine){
-    m.cone(lean,1.718+y,0,.225,.226,.045,gear,8,false);
-    m.box(lean+.2,1.749+y,0,.142,.044,.327,gear);
-    m.box(-.389,1.167+y,0,.045,.144,.303,0x455055);
-    m.box(-.312,1.55+y,.143,.018,.48,.018,gear);
-    m.box(.274,1.235+y,0,.075,.09,.12,color);
-    m.box(.359,1.496+y,.101,.191,.082,.056,gear);
+    castShell(m,0,.814+y,.154,.235,.195,.86,.018,pants);
+    castShell(m,.01,.969+y,.161,.223,.41,1.23,lean,vest);
+    castShell(m,lean,1.34+y,.184,.306,.144,.56,.026,cloth);
+    castShell(m,head,h,.102,.098,.207,1.41,.012,gear);
+    castShell(m,head,1.63+y,.161,.161,.151,.68,-.012,variant===1?pack:cloth);
+    m.box(head+.122,1.602+y,0,.074,.083,.234,variant===1?0xb48a6e:lens);
+    m.box(head+.16,1.621+y,0,.014,.013,.185,variant===1?gear:edge);
+    if(variant===2){
+      castShell(m,head,1.651+y,.177,.173,.049,.954,0,gear);
+      m.box(head+.165,1.695+y,0,.046,.062,.084,accent);
+    }else if(!variant){
+      m.box(head+.147,1.652+y,0,.213,.028,.264,pack,true);
+      m.box(head+.153,1.693+y,0,.034,.024,.069,band);
+    }else{
+      castShell(m,lean-.065,1.336+y,.196,.306,.197,.56,.021,pack);
+      for(const s of [-1,1])m.beam([lean-.255,1.39+y,0],[lean-.204,1.438+y,s*.166],.016,band);
+    }
+    m.box(lean+.201,1.295+y,0,.084,.19,.309,pack);
+    m.box(lean+.247,1.33+y,0,.023,.044,.177,band);
+    m.box(.021,.962+y,0,.355,.071,.488,gear);
+  }else{
+    m.cone(.016,.856+y,0,.231,.292,.562,vest,6);
+    m.cone(head,1.414+y,0,.142,.169,.287,gear,5,false);
+    m.cone(head,1.662+y,0,.193,.107,.119,cloth,5);
+    m.box(head+.147,1.597+y,0,.053,.067,.238,lens);
   }
+  for(const s of [-1,1]){
+    const stride=phase*speed*s,knee=.092+.157*stride-dy*.493;
+    const foot=.32*stride-.045+dy*.31,up=Math.max(0,-Math.cos(a.step)*s)*.19*speed;
+    saltSegment(m,0,.906+y,.124*s,knee,.489+dy*.46,.157*s,.156,.124,pants);
+    saltSegment(m,knee,.525+dy*.46,.157*s,foot,.121+up,.166*s,.125,.093,pants);
+    m.box(foot+.048,.092+up,.166*s,.287,.169,.164,gear);
+    const elbow=s===1?.144:.247;
+    saltSegment(m,lean,1.39+y,s*.237,elbow,1.116+y,s*.305,.139,.1,cloth);
+    saltSegment(m,elbow,1.116+y,s*.305,s===1?.31:.541,1.314+y,s*.084,.116,.076,cloth);
+    m.box(lean+.042,1.344+y,s*.339,.177,.077,.059,band);
+    if(!fine)continue;
+    m.box(knee+.088,.489+dy*.46,.157*s,.086,.162,.144,gear);
+    m.box(knee+.133,.495+dy*.46,.157*s,.018,.103,.119,0x52616b);
+    m.box(foot+.048,.026+up,.166*s,.295,.046,.17,0x111b22);
+    m.box(head,1.612+y,.157*s,.117,.137,.054,gear);
+    m.box(head,1.621+y,.186*s,.067,.037,.009,band);
+    m.box(.178,1.093+y,s*.087,.136,.142,.15,pack);
+    m.box(.246,1.102+y,s*.087,.022,.064,.115,vest);
+    m.box(lean+.05,1.384+y,s*.34,.094,.015,.065,trim);
+    m.box(.062,1.23+y,s*.247,.237,.039,.052,gear);
+    m.box(s===1?.321:.54,1.307+y,s*.088,.141,.112,.119,gear);
+    m.box(-.21+lean*.57,1.133+y,s*.174,.127,.203,.095,vest);
+  }
+  const packY=y+(variant===0?1.135:1.227),rear=-.299+lean*.65;
+  m.box(rear+.083,packY,0,.188,variant===0?.292:.392,.356,pack);
+  m.box(rear-.017,packY+.098,0,.025,.053,.262,band);
+  m.box(.485,1.374+y,.095,.785,.099,.082,gear);
+  if(!fine)return;
+  m.box(rear-.023,packY-.035,0,.035,.158,.211,vest);
+  if(variant===2){
+    m.box(rear-.044,packY-.034,0,.013,.037,.131,edge);
+    m.box(rear-.046,packY-.034,0,.013,.119,.035,edge);
+  }else for(const s of [-1,1])m.beam([rear-.049,packY-.06,0],[rear-.05,packY-.009,.09*s],.013,trim);
+  for(const s of [-1,1])m.box(rear-.028,packY,.128*s,.029,.259,.029,gear);
+  m.box(.778,1.394+y,.09,.29,.068,.09,0x485560);
+  m.box(.479,1.444+y,.093,.167,.054,.058,gear);
+  m.box(.462,1.302+y,.095,.091,.139,.076,gear);
+}
+
+// Four small coloured regions remain legible after the last LOD switch.
+export function saltFar(m,a){
+  const c=CAST_COLORS[a.team],dy=a.crouch?-.405:0;
+  m.setOrigin(a.x,a.y+a.jump,a.z,a.yaw);
+  m.box(0,1.132+dy,0,.437,.693,.539,c.pack);
+  m.box(.029,1.612+dy,0,.345,.369,.362,c.suit[a.id%3]);
+  m.box(.018,1.339+dy,0,.481,.122,.67,c.band);
+  for(const s of [-1,1])m.box(.147*Math.sin(a.step)*s*Math.min(1,a.move*.19),.422+dy*.5,s*.145,.235,.855+dy,.218,c.pants);
 }

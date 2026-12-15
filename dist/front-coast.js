@@ -320,11 +320,15 @@ export function coastField(make){
   g.putImageData(img,0,0);return layer;
 }
 
-export function coastSky(make){
+export function coastSky(make,mood='day'){
+  const dusk=mood==='sunset',rain=mood==='cloud';
   const w=4096,h=896,canvas=make(w,h),ctx=canvas.getContext('2d');
   const clamp=v=>Math.max(0,Math.min(1,v));
   const far=ctx.createLinearGradient(0,0,0,h*.807);
-  for(const [at,c] of [[0,'#1e4369'],[.2,'#255a84'],[.51,'#5088ac'],[.72,'#89b4c9'],[.871,'#d1dfe0'],[1,'#f8c890']])far.addColorStop(at,c);
+  const ramp=dusk?['#17234b','#303d69','#695f8d','#d7877b','#ffb76d','#ffdba2']:
+    rain?['#263c50','#455d71','#758e9e','#a7bac1','#c5d6d9','#e1ebed']:
+    ['#1e4369','#255a84','#5088ac','#89b4c9','#d1dfe0','#f8c890'];
+  [.0,.2,.51,.72,.871,1].forEach((at,i)=>far.addColorStop(at,ramp[i]));
   ctx.fillStyle=far;ctx.fillRect(0,0,w,h);
   // Cirrus above a second, billowing cloud bank. Advect the noise along
   // the coast, fading towards the zenith and the horizon.
@@ -337,18 +341,30 @@ export function coastSky(make){
     const low=clamp((t-.15)*2.45),fade=clamp((1-t)*9)*clamp(t*8);
     const wave=billow+.48*ridge+.126*fine-.078+.088*Math.sin(.027*y+ridge*3);
     const upper=clamp((fine+.85*ridge-.16)*1.69);
-    const cloudiness=clamp(wave*3.73)*low;
+    const cloudiness=clamp(wave*3.73+(rain?1.37:dusk?.34:0))*low;
     const rim=clamp(.5+(billow-field[((sx+11)&2047)+2048*(y+12)])*2.06+fine*.35);
     const gap=Math.abs(x-sun),warm=clamp(1-Math.min(gap,2048-gap)/414)*clamp(t*1.83);
     const shadow=clamp(.53+ridge*.86+.55*(1-rim)-t*.28);
     const value=227-57*shadow+42*rim;
-    d[o]=value+24*warm;d[o+1]=value+7;d[o+2]=value+15-warm*42;
+    if(dusk){
+      const edgeLight=clamp(rim*.62+t*.73+warm*.48-.5),hue=value*.68-49;
+      d[o]=hue+143*edgeLight;d[o+1]=hue*.82+73*edgeLight;d[o+2]=hue+36-9*edgeLight;
+    }else if(rain){
+      const haze=clamp(t*t*t*1.12),grey=(value*1.29-171)*(1-haze)+194*haze;
+      d[o]=grey;d[o+1]=grey+15;d[o+2]=grey+29;
+    }else{
+      d[o]=value+24*warm;d[o+1]=value+7;d[o+2]=value+15-warm*42;
+    }
     d[o+3]=fade*clamp(cloudiness+upper*.23)*242;
   }
   g.putImageData(cloud,0,0);ctx.drawImage(light,0,9,w,668);
   for(const x of [sun*2,w+sun*2]){
-    const glow=ctx.createRadialGradient(x,484,0,x,484,812);
-    for(const [at,c] of [[0,'#ffffff'],[.015,'#fffeee'],[.018,'#fffadfec'],[.048,'#fff7d8aa'],[.15,'#ffe2ac76'],[.45,'#ffd19838'],[1,'#ffdaaa00']])glow.addColorStop(at,c);
+    const y=dusk?554:484;
+    const glow=ctx.createRadialGradient(x,y,0,x,y,812);
+    const stops=dusk?[[0,'#fffdeb'],[.023,'#fff9d1'],[.025,'#fff0aed9'],[.057,'#ffcc7ec2'],[.217,'#ff975c7d'],[.55,'#fd616633'],[1,'#c2395b00']]:
+      rain?[[0,'#eaf9ff66'],[.26,'#c2dcea39'],[1,'#adcbde00']]:
+      [[0,'#ffffff'],[.015,'#fffeee'],[.018,'#fffadfec'],[.048,'#fff7d8aa'],[.15,'#ffe2ac76'],[.45,'#ffd19838'],[1,'#ffdaaa00']];
+    for(const [at,c] of stops)glow.addColorStop(at,c);
     ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
   }
   // Slopes are sampled on a displaced ridge. Different frequencies on
@@ -362,7 +378,7 @@ export function coastSky(make){
       const t=x*Math.PI*2/w;
       const bank=sample(x)+.24*sample(x*2,38)+.073*sample(x*5,11);
       const valley=1-(Math.cos(3*t-j*1.42)+.44*Math.sin(7*t-1.2*j))*.45;
-      line[x]=161+j*29-valley*(61-10*j)+(j<2?86:42)*bank+11*Math.sin(11*t+1.24*j);
+      line[x]=163+j*29-valley*(58-9*j)+(j<2?49:24)*bank+10*Math.sin(11*t+1.24*j);
     }
     const base=[[108,141,162],[83,116,135],[56,93,104],[35,74,78]][j];
     for(let x=0;x<w;x++){
@@ -376,14 +392,23 @@ export function coastSky(make){
         const q=(x+Math.floor(k*(.25*direction+.69*n)))&4095;
         const sl=(line[(q+7)&4095]-line[(q-7)&4095])*.071*direction;
         const grain=noise[((q*3+2*y)&4095)+(((y+j*31)&255)<<12)];
-        const edge=clamp(.42+sl*.7+grain*.33+n*.55);
-        const snow=j<2?clamp((106-y+j*9+n*37+grain*25)*.129)*clamp(.34+edge-.012*k):0;
+        const edge=clamp(.42+sl*.95+grain*.34+n*.63);
+        const snow=j<2?clamp((107-y+j*9+n*28+grain*22)*.129)*clamp(.34+edge-.012*k):0;
         const tint=(edge-.5)*42+87*snow+18*grain+Math.min(21,k*.19),sunlit=warm*edge;
         const mist=clamp(.17+.66*clamp((y-87-13*j)/114)+n*.127+warm*.144);
         pixels[at]=(base[0]+tint+22*sunlit)*(1-mist)+(192+39*warm)*mist;
         pixels[at+1]=(base[1]+tint+10*sunlit)*(1-mist)+(211+9*warm)*mist;
         pixels[at+2]=(base[2]+tint*.93)*(1-mist)+(222-24*warm)*mist;pixels[at+3]=255;
       }
+    }
+  }
+  if(dusk||rain)for(let i=0;i<pixels.length;i+=4){
+    if(!pixels[i+3])continue;
+    const a=pixels[i],b=pixels[i+1],c=pixels[i+2];
+    if(dusk){
+      pixels[i]=a*1.09+28;pixels[i+1]=b*.682+10;pixels[i+2]=c*.538+32;
+    }else{
+      pixels[i]=a*.79+20;pixels[i+1]=b*.8+19;pixels[i+2]=c*.86+16;
     }
   }
   const ranges=make(w,384);ranges.getContext('2d').putImageData(cliffs,0,0);

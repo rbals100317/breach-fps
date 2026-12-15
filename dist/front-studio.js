@@ -1,3 +1,4 @@
+import {patinaAtlas} from './patina.js';
 import {gloveStyles} from './textiles.js';
 // A small studio for the deployment screen and cached software poses.
 // Draw the real indexed meshes. Nothing here runs in the gameplay frame loop.
@@ -24,7 +25,7 @@ export function saltBake(T,root,width,height,options={}){
   const list=[],stickers=[],pt=new T.Vector3(),norm=new T.Vector3(),nm=new T.Matrix3();
   const orient=new T.Matrix4(),bounds=new T.Box3();
   if(studio){
-    const yaw=actor?(reverse?-.65:2.6):vehicle?(reverse?2.49:-.70):(reverse?-1.21:1.256);
+    const yaw=actor?(reverse?-.59:options.bust?2.856:2.6):vehicle?(reverse?2.49:-.70):(reverse?-1.21:1.256);
     const spin=(options.turn||0)*Math.PI/12;
     const tilt=(actor ? .06 : vehicle ? .29 : .228)+(options.tilt||0)*.272;
     orient.makeRotationFromEuler(new T.Euler(tilt,yaw+spin,vehicle||actor?0:.074,'ZXY'));
@@ -50,6 +51,12 @@ export function saltBake(T,root,width,height,options={}){
     // Leave room for the closest face at end-on inspection angles.
     f=Math.max(size.x,size.y,size.z*1.75,.1)*5;
     far=f*Math.min(width*.932/Math.max(size.x,.01),height*.886/Math.max(size.y,.01));
+    if(options.bust){
+      // Orbit a point on the chest instead of the complete silhouette.
+      // The long focal distance prevents the hands from hiding the face.
+      center.set(0,1.401,-.048).applyMatrix4(root.matrixWorld).applyMatrix4(orient);
+      f=4.8;far=f*height/.926;
+    }
   }
   const out=document.createElement('canvas');
   out.width=width;out.height=height;
@@ -59,9 +66,12 @@ export function saltBake(T,root,width,height,options={}){
   const vertexBuffer=new Map();
   for(const {m,transform,stamp} of [...list,...stickers]){
     const {attributes,index}=m.geometry;
-    const {position,normal,color,uv}=attributes,material=m.material,base=material.color;
+    const {position,normal,color,uv,visor}=attributes,material=m.material,base=material.color;
     const n=index?index.count:position.count,metal=material.metalness>.2,glass=material.isShaderMaterial;
     const masked=pattern&&metal,crest=paint&&m.name==='Skin relief';
+    const film=metal&&attributes.finishCode&&!options.draft?patinaAtlas(T).image.data:null;
+    const lens=glass&&uv&&material.isShaderMaterial;
+    const coords=film?new Float32Array(position.count*2):null;
     let pts=vertexBuffer.get(position);
     if(!pts||!pts.mat.equals(transform)){
       const p=new Float32Array(position.count*8);
@@ -76,6 +86,7 @@ export function saltBake(T,root,width,height,options={}){
         let r=(base?.r??.047)*(color?color.getX(i):1);
         let g=(base?.g??.129)*(color?color.getY(i):1);
         let b=(base?.b??.169)*(color?color.getZ(i):1);
+        if(lens){p[j+6]=(uv.getX(i)*2-1)*inv;p[j+7]=(uv.getY(i)*2-1)*inv;}
         if(masked){
           const tr=paint.transform;
           p[j+6]=(position.getZ(i)-tr.x)*tr.y*inv;
@@ -93,6 +104,12 @@ export function saltBake(T,root,width,height,options={}){
           else if(intensity>.15)dye.lerp(thread,.5);
           r=dye.r;g=dye.g;b=dye.b;
         }
+        if(actor&&!options.draft){
+          const u=position.getX(i)+position.getZ(i)*.76,v=position.getY(i)-position.getZ(i)*.36;
+          const patch=Math.sin(56*u+1.8*Math.sin(51*v))+.69*Math.cos(66*v)+.34*Math.sin(119*(v+u));
+          const weight=Math.abs(r-b)<.147?1+.12*patch:1;
+          r*=weight;g*=weight;b*=weight;
+        }
         if(normal)norm.fromBufferAttribute(normal,i).applyNormalMatrix(nm);
         else norm.set(0,0,1);
         const flip=vehicle&&norm.z<0?-1:1;
@@ -109,13 +126,25 @@ export function saltBake(T,root,width,height,options={}){
         p[j+3]=253*Math.sqrt(r*light)+shine*.77+key*5;
         p[j+4]=249*Math.sqrt(g*light)+shine*.91+3;
         p[j+5]=235*Math.sqrt(b*light)+shine+8+fill*7;
+        if(visor?.getX(i)>.5){
+          const sky=Math.min(1,Math.max(0,.47+reflect*1.81));
+          const gleam=98*Math.max(0,1-3.17*Math.abs(reflect-.38-.21*nx))+44*rim;
+          for(let k=3;k<=5;k++)p[j+k]=p[j+k]*(.45+.6*sky)+gleam;
+        }
       }
       pts={p,mat:transform};vertexBuffer.set(position,pts);
     }
     const p=pts.p,idx=index?.array;
+    if(film){
+      for(let i=0;i<position.count;i++){
+        const inv=p[i*8+2]*2142,px=position.getX(i),py=position.getY(i),pz=position.getZ(i);
+        coords[2*i]=(pz+.772*px)*inv;coords[2*i+1]=(py+.469*px)*inv;
+      }
+    }
     for(let k=0;k<n;k+=3){
       const a=(idx?idx[k]:k)*8,b=(idx?idx[k+1]:k+1)*8,c=(idx?idx[k+2]:k+2)*8;
       const iz=p[a+2],bz=p[b+2],cz=p[c+2];
+      const finish=film?attributes.finishCode.getX(a>>3):0;
       if(!iz||!bz||!cz)continue;
       const ax=p[a],ay=p[a+1],bx=p[b],by=p[b+1],cx=p[c],cy=p[c+1];
       const left=Math.max(0,Math.ceil(Math.min(ax,bx,cx)-.5)),right=Math.min(width-1,Math.floor(Math.max(ax,bx,cx)-.5));
@@ -158,6 +187,31 @@ export function saltBake(T,root,width,height,options={}){
               pixels[j+k]=pixels[j+k]*(1-blend)+dye*blend;
             }
           }
+          if(film){
+            const u0=(coords[a>>2]*w+coords[b>>2]*u+coords[c>>2]*v)/d;
+            const v0=(coords[(a>>2)+1]*w+coords[(b>>2)+1]*u+coords[(c>>2)+1]*v)/d;
+            const q=4*((Math.floor(u0)&511)+((Math.floor(v0)&511)<<9));
+            const hardware=finish!==3&&finish!==7&&finish!==1;
+            const luma=(film[q]-128)*.088+(film[q+1]-128)*.15+(film[q+3]-128)*.029;
+            const mark=hardware?film[q+2]*.238:0;
+            const gain=finish===7?.52:finish===3?.78:finish===5?1.119:finish===4?1.13:.964;
+            const fibre=finish===1?Math.sin(u0*.91+4*Math.sin(v0*.019))*12:0;
+            const knit=finish===6&&((u0+.7*v0)&7)<3&&((u0-.7*v0)&7)<3?21:0;
+            const patina=luma*(hardware?1:.55)+mark+fibre+knit;
+            pixels[j]=pixels[j]*gain+patina;pixels[j+1]=pixels[j+1]*gain+patina;
+            pixels[j+2]=pixels[j+2]*gain+patina+(finish===5?7:0);
+          }else if(lens){
+            // Two softboxes and a warm lower horizon reflected across a
+            // curved lens. Sample in model UVs to follow the turntable.
+            const lx=(p[a+6]*w+p[b+6]*u+p[c+6]*v)/d,ly=(p[a+7]*w+p[b+7]*u+p[c+7]*v)/d;
+            const r=Math.sqrt(lx*lx+ly*ly),h=ly-.407*lx+.13*r*r;
+            const glint=109*Math.exp(-((h-.487)**2)*117)+58*Math.exp(-((h-.274)**2)*35);
+            const warm=71*Math.exp(-((h+.581)**2)*36),edge=1-.69*Math.max(0,(r-.759)*4.1);
+            const rim=Math.max(0,1-Math.abs(r-.91)*47)*79;
+            pixels[j]=(12+warm+.55*glint)*edge+rim;
+            pixels[j+1]=(37+16*h+glint+.38*warm)*edge+rim;
+            pixels[j+2]=(52+29*h+1.28*glint+.62*warm)*edge+rim;
+          }
           pixels[j+3]=255;
           if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
         }
@@ -178,8 +232,8 @@ export function saltBake(T,root,width,height,options={}){
       if((k===0||k===2)&&delta<-.004)edge++;
     }
     const rnd=(Math.imul((x*173)^Math.imul(y,1361),1597334677)>>>24)/255;
-    const grain=(rnd-.5)*(cloth?16:10)+(cloth?((x+2*y)&3)*3-5:0);
-    const line=edge*(cloth?7:14)*(rnd+.58);
+    const grain=(rnd-.5)*(cloth?14:surface[i]===3?4:7)+(cloth?((x+2*y)&3)*3-5:0);
+    const line=edge*(cloth?7:18)*(rnd+.58);
     for(let k=0;k<3;k++){
       let value=origin[j+k];
       if(edge&&x>0&&y>0)value=.73*value+.135*(origin[j+k-4]||value)+.135*(origin[j+k-width*4]||value);

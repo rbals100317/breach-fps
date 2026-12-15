@@ -1,3 +1,4 @@
+import {CREW_CARDS} from './regalia.js';
 import {PRINTS} from './skins.js';
 import {gloveStyles} from './textiles.js';
 // Separate view state from the match so selecting a window cannot spawn a
@@ -29,7 +30,7 @@ export function saltTabs(el,prefix,panelIds,onchange=()=>{}){
 export function saltDesk(el,read,draw,finish){
   let active=0,slot=0,reverse=false,pending=0;
   const canvas=el('frModel'),showcase=el('frShowcase'),config=el('frConfig');
-  let worn=false;
+  let worn=false,member=0,zoom=true;
   const print=el('frPrint'),glove=el('frGlove'),wear=el('frWorn');
   for(const family of PRINTS){
     if(!family.dyes.length)print.add(new Option(family.label,family.id+'-0'));
@@ -44,31 +45,38 @@ export function saltDesk(el,read,draw,finish){
     finish(read().gear[slot],null,0,glove.value);
     worn=true;display();
   };
-  wear.onclick=()=>{worn=!worn;display();};
+  wear.onclick=()=>{if(active===3)zoom=!zoom;else worn=!worn;display();};
+  const cards=CREW_CARDS.map((_,i)=>el('frMember'+i));
+  cards.forEach((button,i)=>button.onclick=()=>{member=i;display();});
+  const crewCode=()=>(zoom?'bust':'unit')+member;
   const stage=el('frStage');
-  const icons=[0,1,2,3].map(i=>el('frInspect'+i));
+  const icons=[0,1,2,3,4,5].map(i=>el('frInspect'+i));
   const sub=saltTabs(el,'frSub',['frKeys','frRules','frMenuSettings']);
   function display(){
     const id=++pending;
-    showcase.hidden=active!==1&&active!==2;
+    const crew=active===3,profile=CREW_CARDS[member];
+    showcase.hidden=active!==1&&active!==2&&!crew;
     if(showcase.hidden)return;
     const {ride,vehicle,gear,labels,summary}=read(),fleet=active===1;
-    const name=fleet?vehicle?.name||'도보':labels[slot];
-    const code=fleet?ride:gear[slot];
-    const selectable=!fleet&&slot<2,showWrist=selectable&&worn;
-    el('frFinishes').hidden=wear.hidden=!selectable;
+    const name=crew?profile.label+'  /  '+profile.name:fleet?vehicle?.name||'도보':labels[slot];
+    const code=crew?crewCode():fleet?ride:gear[slot];
+    const selectable=active===2&&slot<2,showWrist=selectable&&worn;
+    el('frFinishes').hidden=!selectable;
+    wear.hidden=!selectable&&!crew;
     el('frExtra').hidden=selectable;
     el('frAngle').hidden=showWrist;
-    wear.textContent=showWrist?'모형 보기':'착용 보기';
-    wear.setAttribute('aria-pressed',String(showWrist));
+    wear.textContent=crew?(zoom?'전신 보기':'상반신 보기'):showWrist?'모형 보기':'착용 보기';
+    wear.setAttribute('aria-pressed',String(crew?zoom:showWrist));
+    showcase.dataset.team=crew?(member<3?'tide':'ember'):'';
+    if(crew)cards.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===member)));
     showcase.dataset.view=showWrist?'worn':'studio';
     if(selectable){
       const data=finish(code);
       print.value=data.print;glove.value=data.glove;
     }
     el('frCaption').textContent=name;
-    el('frPart').textContent=fleet?'TIDE   /   '+(vehicle?'GARAGE':'OPERATOR'):'TIDE   /   EQUIPMENT';
-    el('frSpec').textContent=fleet?summary:['주무기','보조무기','주변 아군 치료','이동 둔화'][slot];
+    el('frPart').textContent=crew?(member<3?'TIDE   /   아군':'EMBER   /   적군'):fleet?'TIDE   /   '+(vehicle?'GARAGE':'OPERATOR'):'TIDE   /   EQUIPMENT';
+    el('frSpec').textContent=crew?profile.gear:fleet?summary:['주무기','보조무기','주변 아군 치료','이동 둔화','충격파','차량 대응'][slot];
     el('frAngle').textContent=reverse?'처음 각도 보기':'반대편 보기';
     canvas.setAttribute('aria-label',name+(showWrist?' 착용 모습':reverse?' 반대편':' 미리보기'));
     for(let i=0;i<icons.length;i++)icons[i].setAttribute('aria-pressed',String(slot===i));
@@ -85,13 +93,11 @@ export function saltDesk(el,read,draw,finish){
       ctx.drawImage(image,(1024-image.width*scale)/2,(566-image.height*scale)*(showWrist?1:.5),image.width*scale,image.height*scale);
     });
   }
-  const choose=saltTabs(el,'frNav',['frDeploy','frDrive','frGear','frTuning'],index=>{
+  const choose=saltTabs(el,'frNav',['frDeploy','frDrive','frGear','frCrew','frTuning'],index=>{
     active=index;reverse=false;stage.scrollTop=0;display();
   });
-  for(let i=0;i<4;i++){
-    el('frQuick'+i).onclick=()=>choose(i,true);
-    icons[i].onclick=()=>inspect(i);
-  }
+  [0,1,2,4].forEach((j,i)=>el('frQuick'+i).onclick=()=>choose(j,true));
+  icons.forEach((b,i)=>b.onclick=()=>inspect(i));
   function inspect(i){
     slot=i;reverse=worn=false;display();
   }
@@ -109,6 +115,7 @@ export function saltDesk(el,read,draw,finish){
   }
   const studio=saltTurntable(el,draw,()=>{
     const {ride,vehicle,gear,labels}=read();
+    if(active===3)return {code:crewCode(),name:CREW_CARDS[member].label,reverse};
     return active===1?{code:ride,name:vehicle?.name||'도보',reverse}:
       {code:gear[slot],name:labels[slot],reverse};
   });

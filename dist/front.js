@@ -18,22 +18,24 @@ export function openFront(){
   const levels=['auto','low','high','ultra'];
   function read(key){try{return JSON.parse(localStorage.getItem(key))||{};}catch{return {};}}
   const saved=read('breach-front-1'),classic=read('breach-settings');
+  const query=new URLSearchParams(location.search);
   const num=(n,value,min,max)=>Number.isFinite(+n)?clamp(+n,min,max):value;
   const settings={
     quality:levels.includes(saved.quality)?saved.quality:'auto',
+    light:['sunset','cloud'].includes(saved.light)?saved.light:'day',
     fov:num(classic.fov,75,55,105),left:classic.handSide==='left',
     sensitivity:num(saved.sensitivity??classic.sensitivity,1,.15,3),
     volume:num(saved.volume??classic.volume,.6,0,1),
     stepVolume:num(classic.stepVolume,.85,0,1),shotVolume:num(classic.shotVolume,1,0,1),
     spatial:classic.spatial||'headphones',dim:classic.flare!=='full',
-    forceCPU:new URLSearchParams(location.search).get('render')==='cpu'
+    forceCPU:query.get('render')==='cpu'
   };
   const view={
     overview:true,board:false,map:false,fly:0,orbit:0,tilt:0,feed:[],
     fov:settings.fov,dim:settings.dim,ads:false,scale:1,fps:0,stats:saved.stats??(classic.stats==='on'),
     motion:reduce.matches?0:num(classic.movement,100,0,120)/100
   };
-  const map=new Saltwind(),hud=saltHUD(map,screen,chart),audio=frontAudio(settings),adaptive=new SaltBudget(adaptiveResolution());
+  const map=new Saltwind(),hud=saltHUD(map,screen,chart,el('frontHaze')),audio=frontAudio(settings),adaptive=new SaltBudget(adaptiveResolution());
   let scene=el('frontScene'),graphics;
   function makeView(){
     try{graphics=saltView(map,scene,el('frontSky'),settings);}
@@ -65,12 +67,12 @@ export function openFront(){
   function save(){
     try{localStorage.setItem('breach-front-1',JSON.stringify({spawn,ride,weapon:primary.value,
       side:side.value,difficulty:difficulty.value,volume:settings.volume,
-      sensitivity:settings.sensitivity,quality:settings.quality,stats:view.stats}));}catch{}
+      sensitivity:settings.sensitivity,quality:settings.quality,light:settings.light,stats:view.stats}));}catch{}
   }
   const desk=saltDesk(el,()=>({
     site:game.zones[spawn],ride,vehicle:FRONT.rides[ride],level:difficulty.value,
-    gear:[primary.value,side.value,'pack','pulse'],
-    labels:[WEAPONS[primary.value].name,WEAPONS[side.value].name,'의료 가방','펄스'],
+    gear:[primary.value,side.value,'pack','pulse','orb','arc'],
+    labels:[WEAPONS[primary.value].name,WEAPONS[side.value].name,'의료 가방','펄스','충격 수류탄','아크 브레이커'],
     summary:el('frontPerk').textContent
   }),(...args)=>graphics.portrait(...args),(...args)=>graphics.finish(...args));
   function select(){
@@ -119,6 +121,12 @@ export function openFront(){
   difficulty.onchange=()=>{desk.update();save();};
   desk.values(settings,view);
   desk.meter.onchange=()=>{view.stats=desk.meter.value==='on';save();};
+  const lighting=el('frLight');
+  lighting.value=settings.light;
+  lighting.onchange=()=>{
+    settings.light=lighting.value;graphics.setLight(settings.light);
+    lastDraw=0;save();
+  };
   quality.value=settings.quality;
   quality.onchange=()=>{settings.quality=quality.value;adaptive.reset();save();};
   const vol=el('frontVol'),sense=el('frontSense');
@@ -369,7 +377,7 @@ export function openFront(){
   addEventListener('resize',()=>{lastDraw=0;if(!playing())draw(.04);});
   // Read-only status for the same diagnostics surface as classic modes.
   window.breachDiagnostics=()=>({
-    ready:true,mode:'frontline',state,studio:desk.studio.open,tour:view.tour,panel:desk.page,renderer:graphics.gpu?'webgl2':'software',
+    ready:true,mode:'frontline',state,light:settings.light,studio:desk.studio.open,tour:view.tour,panel:desk.page,renderer:graphics.gpu?'webgl2':'software',
     fps:view.fps,p95:view.p95,cpuMs:view.work,worldMs:view.world,metrics:{...graphics.metrics},renderScale:view.scale,frames:graphics.frames,seconds:game.time,
     actors:game.actors.length,bots:game.actors.filter(a=>a.bot).length,
     fleet:game.cars.length,ride:game.player.car?.type||'foot',points:Math.round(game.player.points),
@@ -377,9 +385,12 @@ export function openFront(){
     command:game.command,spawnId:game.spawnId,map:view.map,scoreboard:view.board,
     damaged:map.modified.size,grenades:game.player.grenades,charges:game.player.charges,boxes:game.boxes.length,mines:game.mines.length,stats:{...game.stats}
   });
-  document.title='BREACH 6.8.1 — FRONTLINE 64';
+  document.title='BREACH 7.0 — FRONTLINE 64';
   el('game').classList.add('hidden');el('loading').classList.add('hidden');
   root.hidden=false;
+  // A shared showroom link never changes the saved outfit or starts a match.
+  const panel=['map','vehicles','gear','crew','settings'].indexOf(query.get('tab'));
+  if(panel>0)desk.choose(panel);
   now=performance.now();draw(.03);lastDraw=now;
   requestAnimationFrame(frame);warm();
 }

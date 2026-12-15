@@ -1,7 +1,9 @@
+import {saltOrbCase,saltArcCore} from './front-relics.js';
+import {CREW_CARDS} from './regalia.js';
 import {saltBake,saltDisplayMesh} from './front-studio.js';
 import {saltCases,saltRelay} from './front-outfit.js';
 import {FRONT} from './front-match.js';
-import {SaltShade} from './front-shadows.js';
+import {SaltShade,SaltContact} from './front-shadows.js';
 import {SaltCast} from './front-cast.js';
 import * as THREE from './vendor/three.module.js';
 import {modelFactory} from './actors.js';
@@ -84,11 +86,14 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
   strip.getContext('2d').drawImage(sky,0,0,1024,224);
   const horizon=new T.CanvasTexture(strip);
   horizon.flipY=false;horizon.wrapS=T.RepeatWrapping;
-  const grit=coastMaterial(T),clock={value:0};
+  const grit=coastMaterial(T),clock={value:0},mood={value:0};
   const shade=new T.DataTexture(shadows.data,1600,1200,T.RedFormat);
   shade.magFilter=shade.minFilter=T.LinearFilter;shade.needsUpdate=true;
+  const foot=new SaltContact(),contact=new T.DataTexture(foot.data,256,256,T.RedFormat);
+  contact.magFilter=contact.minFilter=T.LinearFilter;contact.needsUpdate=true;
+  const patchBox={value:new T.Vector3()};
   const makeMat=road=>new T.ShaderMaterial({
-    side:T.DoubleSide,uniforms:{horizon:{value:horizon},land:{value:texture},facades:{value:atlas},clock,grit:{value:grit},shade:{value:shade},groundPass:{value:road}},
+    side:T.DoubleSide,uniforms:{horizon:{value:horizon},land:{value:texture},facades:{value:atlas},clock,mood,grit:{value:grit},shade:{value:shade},patchBox,contact:{value:contact},groundPass:{value:road}},
     vertexShader:`
       attribute vec3 ink;
       varying vec2 facade;
@@ -108,8 +113,9 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
       varying vec3 tone;
       varying vec3 where;
       varying float depth;
-      uniform sampler2D land,facades,grit,shade,horizon;
-      uniform float clock;
+      uniform sampler2D land,facades,grit,shade,horizon,contact;
+      uniform vec3 patchBox;
+      uniform float clock,mood;
       uniform bool groundPass;
       const vec3 lightDir=vec3(.549,.326,.770);
       const vec3 amber=vec3(1.,.847,.63);
@@ -154,7 +160,13 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
         }else if(groundPass){
           c*=texture2D(land,field).rgb;
           float cover=texture2D(shade,field).r;
-          c*=1.-(1.-cover)*vec3(1.24,1.08,.83);
+          if(patchBox.z>.5&&depth<59.){
+            vec2 at=(where.xz-patchBox.xy)*.015625;
+            vec2 margin=min(at,1.-at);
+            float opacity=smoothstep(.0,.107,min(margin.x,margin.y));
+            cover=min(cover,1.-opacity*texture2D(contact,at).r);
+          }
+          c*=1.-(1.-cover)*vec3(1.24,1.08,.83)*(mood>1.5?.53:1.);
           if(depth<177.){
             vec3 rough=texture2D(grit,where.xz*.168).rgb-.5;
             vec3 macro=texture2D(grit,where.xz*.028).rgb-.5;
@@ -167,6 +179,10 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
             float grass=.139*rough.g+.14*macro.r+.12*grain.r;
             c+=facing*mix(vec3(stone),vec3(1.,1.1,.63)*grass,turf);
             c*=1.+.162*macro.g*facing;
+            if(mood>1.5&&wetness>.075){
+              float film=wetness*facing*(.115+.29*edge*edge);
+              c=mix(c*.94,skyMirror(reflect(-v,bump)),film);
+            }
             c+=facing*cover*wetness*(amber*pow(shine,76.)*.51+vec3(.087,.133,.168)*pow(edge,3.));
           }
           c*=mix(vec3(.942,.991,1.059),vec3(1.116,1.064,.976),side);
@@ -207,8 +223,16 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
         }
         float fog=1.-exp(-max(0.,depth)*.00041-depth*depth*.00000391);
         vec3 air=mix(vec3(.658,.775,.826),vec3(.984,.859,.659),glare*glare*.74);
+        if(mood>1.5){
+          c=c*vec3(.78,.882,.961)+vec3(.02,.02,.043);
+          air=vec3(.639,.729,.78);
+        }else if(mood>.5){
+          c=c*vec3(.89+.30*max(0.,c.r),.756,.66)+vec3(.012,.016,.082);
+          c+=vec3(.137,.057,.006)*side*side;
+          air=mix(vec3(.842,.57,.533),vec3(1.,.726,.395),glare);
+        }
         c=mix(c,air,fog);
-        c+=amber*pow(sunward,25.)*.037;
+        c+=amber*pow(sunward,25.)*(mood<.5?.037:mood>1.5?.007:.092);
         gl_FragColor=vec4(c,1.);
       }`
   });
@@ -244,8 +268,23 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
   }
   return {
     cast,
-    render(width,height,cam,batches,dynamic,model,settings,time){
+    setLight(light,replacement){
+      const dusk=light==='sunset',cloud=light==='cloud';
+      mood.value=dusk?1:cloud?2:0;
+      key.color.set(dusk?0xffb06f:cloud?0xcae0fa:0xfff3da);
+      key.intensity=dusk?2.48:cloud?1.9:3.1;
+      sun.color.set(dusk?0xffae77:cloud?0xc4d4f8:0xfff4de);
+      skyFill.color.set(dusk?0xd5c1ed:cloud?0xbed8ef:0xdaeeff);
+      rim.color.set(dusk?0xffb080:cloud?0xacccde:0xaccff4);
+      if(replacement){
+        strip.getContext('2d').drawImage(replacement,0,0,1024,224);
+        horizon.needsUpdate=true;
+      }
+    },
+    render(width,height,cam,batches,dynamic,model,settings,time,game,scale){
       clock.value=time;
+      if(foot.update(game,cam,settings.quality,scale,mood.value))contact.needsUpdate=true;
+      patchBox.value.set(foot.x,foot.z,foot.on?1:0);
       if(shadows.sync(map))shade.needsUpdate=true;
       if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
       eye.aspect=close.aspect=width/height;eye.fov=cam.fov*180/Math.PI;
@@ -274,12 +313,15 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
 
 export function saltView(map,canvas,back,settings){
   const context=settings.forceCPU?null:canvas.getContext('webgl2',{antialias:false,alpha:true,powerPreference:'high-performance'});
-  const texture=saltSurface(map),sky=saltSky(),skyc=back.getContext('2d');
+  const texture=saltSurface(map),skyc=back.getContext('2d');
+  let light=settings.light||'day',sky=saltSky(light);
   const sheet=coastAtlas(saltCanvas);
   let kit=null;
   const raster=context?null:new SaltRaster(canvas,texture,sheet);
-  const shadows=new SaltShade(map,raster);
+  if(raster&&light!=='day')raster.setLight(light,texture,sheet);
+  let shadows=new SaltShade(map,raster);
   const gpu=context?saltGL(canvas,context,texture,sheet,map,()=>kit??=modelFactory(THREE),shadows,sky):null;
+  gpu?.setLight(light);
   const {tiles,bridge}=saltTiles(map),stream=new SaltStream();
   saltGround(map,tiles);
   const batches=saltScenery(map,tiles,bridge,!gpu),metrics={staticDraws:0,triangles:0,reused:0};
@@ -290,6 +332,17 @@ export function saltView(map,canvas,back,settings){
   let skyYaw,skyPitch,skyFov;
   const pose={};
   let hasBackdrop=false;
+  function setLight(mode){
+    if(mode===light)return;
+    light=mode;sky=saltSky(light);
+    if(gpu)gpu.setLight(light,sky);
+    else{
+      raster.setLight(light,texture,sheet);
+      shadows=new SaltShade(map,raster);
+      pose.rw=-1;hasBackdrop=false;
+    }
+    skyYaw=undefined;
+  }
   function panorama(cam,w,h){
     if(back.width===w&&back.height===h&&cam.yaw===skyYaw&&cam.pitch===skyPitch&&cam.fov===skyFov)return;
     skyYaw=cam.yaw;skyPitch=cam.pitch;skyFov=cam.fov;
@@ -300,7 +353,7 @@ export function saltView(map,canvas,back,settings){
     let x=Math.round(w*.5-cam.yaw*f);
     const width=Math.round(sky.width*q);
     x=(x%width+width)%width-width;
-    skyc.fillStyle='#1e4369';skyc.fillRect(0,0,w,Math.max(0,y+1));
+    skyc.fillStyle=light==='sunset'?'#17234b':light==='cloud'?'#263c50':'#1e4369';skyc.fillRect(0,0,w,Math.max(0,y+1));
     while(x<w){
       const l=Math.max(0,x),r=Math.min(w,x+width),t=Math.max(0,y),b=Math.min(h,y+sky.height*q);
       if(l<r&&t<b)skyc.drawImage(sky,(l-x)*sky.width/width,(t-y)/q,(r-l)*sky.width/width,(b-t)/q,l,t,r-l,b-t);
@@ -320,7 +373,7 @@ export function saltView(map,canvas,back,settings){
     if(style&&kit.textiles.choose(style)){shots.clear();gallery.clear();}
     return {print:key(),glove:kit.textiles.style};
   }
-  let mannequin=null;
+  const people=new Map();
   function portrait(code,reverse=false,worn=false,turn=0,tilt=0,draft=false){
     if(worn&&Object.hasOwn(WEAPONS,code)){
       prime(code,0,true);
@@ -336,20 +389,24 @@ export function saltView(map,canvas,back,settings){
       const model=kit.equip(code);
       kit.skins.frame(code,0,0,false,0);
       art=saltBake(THREE,model.display,width,draft?251:502,{studio:true,draft,reverse,turn,tilt,...look(code)});
-    }else if(code==='foot'){
+    }else if(code==='foot'||/^(unit|bust)[0-5]$/.test(code)){
       kit??=modelFactory(THREE);
-      if(!mannequin){
-        const proxies=[],rig=kit.bot(0,true,proxies);
+      const index=code==='foot'?2:Number(code.at(-1));
+      const {id,slot}=CREW_CARDS[index];
+      if(!people.has(index)){
+        const proxies=[],rig=kit.bot(id,index<3,proxies);
         for(const p of proxies)p.removeFromParent();
-        rig.tick({x:0,y:0,z:0,yaw:0,alive:true,slot:'ar',lastSeen:-1,move:0},1/30,.25,{speed:.16,phase:1.12},()=>0);
+        rig.tick({x:0,y:0,z:0,yaw:0,alive:true,slot,lastSeen:-1,move:0},1/30,.25,{speed:.08,phase:1.12},()=>0);
         rig.g.children[3].visible=rig.g.children[4].visible=false;
-        mannequin=rig.g;
+        people.set(index,rig.g);
       }
-      art=saltBake(THREE,mannequin,width,height,{studio:true,draft,reverse,actor:true,turn,tilt});
+      art=saltBake(THREE,people.get(index),width,height,{studio:true,draft,reverse,actor:true,bust:code.startsWith('bust'),turn,tilt});
     }else{
       const prop=new SaltMesh();
       if(code==='pack')saltCases(prop,false,0x5cc8a2,true,0);
       else if(code==='pulse')saltRelay(prop,0x69e5dd,true);
+      else if(code==='orb')saltOrbCase(prop,true);
+      else if(code==='arc')saltArcCore(prop);
       else if(Object.hasOwn(FRONT.rides,code)){
         const c={...FRONT.rides[code],x:0,z:0,y:0,yaw:0,type:code,team:0,odometer:0,speed:0,arcAt:0,studio:true};
         saltRide(prop,c,true,0,{height:()=>0});
@@ -416,7 +473,7 @@ export function saltView(map,canvas,back,settings){
         kit.skins.frame(p.slot,time,0,false,0);placeGun(model,opts);
       }
     }
-    if(gpu)gpu.render(rw,rh,cam,batches,dynamic,model,settings,game.animationTime??time);
+    if(gpu)gpu.render(rw,rh,cam,batches,dynamic,model,settings,game.animationTime??time,game,view.scale);
     else{
       shadows.sync(map);
       raster.begin(rw,rh,cam,false,hasBackdrop);
@@ -425,8 +482,8 @@ export function saltView(map,canvas,back,settings){
       // A stationary camera always snapshots an empty background.
       if(!same)raster.draw(dynamic);
       if(!hasBackdrop){
-        for(const b of batches.props)raster.draw(b,batches.sight);
-        for(const b of batches.terrain)raster.draw(b,batches.sight);
+        raster.scenery(batches.props,batches.terrain,batches.sight);
+        metrics.occluded=raster.rejected;metrics.accelerated=!!raster.scan;
         if(same){raster.remember();hasBackdrop=true;}
       }else metrics.reused++;
 
@@ -442,9 +499,25 @@ export function saltView(map,canvas,back,settings){
     ctx.save();
     if(settings.left){ctx.translate(w,0);ctx.scale(-1,1);}
     const sw=h*16/9,sh=h+9;
-    ctx.drawImage(snapshot.out,(w-sw)*.5+dx+snapshot.x*sw,dy+h*.35*reload+snapshot.y*sh,snapshot.w*sw,snapshot.h*sh);
+    // Avoid filtering an unchanged, high-resolution hand image on every
+    // frame. Keep only the last display size used for this pose.
+    const iw=Math.max(1,Math.round(snapshot.w*sw)),ih=Math.max(1,Math.round(snapshot.h*sh));
+    if(snapshot.scaled?.height!==ih||snapshot.scaled.width!==iw||snapshot.light!==light){
+      const dst=snapshot.scaled=saltCanvas(iw,ih),pen=dst.getContext('2d');
+      pen.imageSmoothingQuality='high';
+      pen.drawImage(snapshot.out,0,0,iw,ih);
+      snapshot.light=light;
+      if(light!=='day'){
+        const ink=pen.getImageData(0,0,iw,ih),p=ink.data,table=raster.curve;
+        for(let i=0;i<p.length;i+=4){
+          p[i]=table[p[i]];p[i+1]=table[p[i+1]+256];p[i+2]=table[p[i+2]+512];
+        }
+        pen.putImageData(ink,0,0);
+      }
+    }
+    ctx.drawImage(snapshot.scaled,Math.round((w-sw)*.5+dx+snapshot.x*sw),Math.round(dy+h*.35*reload+snapshot.y*sh));
     ctx.restore();
   }
-  return {render,overlay,prime,portrait,finish,primeActor:i=>gpu?.cast.prime(i),metrics,get camera(){return camera;},get gpu(){return !!gpu;},get frames(){return frame;}};
+  return {render,overlay,prime,portrait,finish,setLight,primeActor:i=>gpu?.cast.prime(i),metrics,get camera(){return camera;},get gpu(){return !!gpu;},get frames(){return frame;}};
 }
 

@@ -1,3 +1,4 @@
+import {saltArcCore} from './front-relics.js';
 // Each burst is described by one simulation event. Grain, rings, fragments
 // and smoke are sampled from its age, even if a render frame is skipped.
 const saltCircle=2*Math.PI;
@@ -28,6 +29,10 @@ export function saltBurst(m,f,age,near,soft){
       prev=next;
     }
     m.beam([f.x,f.y,f.z],[f.u,f.h,f.v],.058*k,0xedffff);
+    if(near&&k>.18){
+      m.setOrigin(f.u,f.h+.33,f.v);
+      saltArcCore(m,false,age);
+    }
     return;
   }
   m.setOrigin(f.x,f.y,f.z,f.yaw||0);
@@ -105,18 +110,25 @@ export function saltFireCloud(canvas,project){
     if(!at||at.d>435||at.x< -h||at.x>w+h||at.y< -h||at.y>h*2||
        !map.clear(cam.x,cam.y,cam.z,f.x,f.y+2.3,f.z))return;
     const sm=at.d>116||view.scale<.9||load>3;
-    const budget=load>8?.5:load>5?.76:1;
+    // The fractional cost of each plume falls as multiple translucent
+    // layers occupy the same pixels. Keep fresh flashes and flying parts
+    // at full rate and thin only the body of overlapping clouds.
+    const cpu=g.canvas.width<w*.334;
+    const budget=cpu?Math.min(1,3.2/load):Math.min(1,5.75/load);
     const amount=(full,small)=>Math.ceil((sm?small:full)*budget);
     const sw=g.canvas.width/w,sh=g.canvas.height/h;
     let drew=false;
+    const limit=cpu?Math.max(24500,224000/Math.max(1,load)):Infinity;
+    let used=0;
     const stamp=(kind,x,y,z,r,rotation,alpha)=>{
-      if(alpha<=.015||r<=0)return;
+      if(alpha<=.015||r<=0||kind>1&&used>limit)return;
       const q=project(cam,w,h,{x:f.x+x,y:f.y+y,z:f.z+z});
       if(!q||q.d<1.05)return;
       const size=Math.min(h*.46,r*q.f);
       if(q.x+size<0||q.x-size>w||q.y+size<0||q.y-size>h)return;
       const cosine=Math.cos(rotation),sine=Math.sin(rotation);
-      g.globalAlpha=Math.min(1,alpha);
+      used+=4*size*size*sw*sh;
+      g.globalAlpha=Math.min(1,alpha*(.73+.27/budget));
       g.setTransform(cosine*sw,sine*sh,-sine*sw,cosine*sh,q.x*sw,q.y*sh);
       g.drawImage(texture(kind),-size,-size,2*size,2*size);
       drew=true;
@@ -176,7 +188,7 @@ export function saltFireCloud(canvas,project){
       sparks.save();
       sparks.globalCompositeOperation='lighter';
       sparks.lineCap='round';
-      for(let j=0;j<(sm?12:32);j++){
+      for(let j=0;j<amount(32,12);j++){
         const a=saltPlume[j],t=age-a.offset*.081;
         if(t<=0)continue;
         const point=time=>project(cam,w,h,{x:f.x+a.cos*time*(6+a.speed),z:f.z+a.sin*time*(6+a.speed),y:f.y+.8+(a.rise+2)*time-8.9*time*time});

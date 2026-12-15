@@ -1,11 +1,9 @@
+import {CREW_CARDS} from './regalia.js';
 // The viewer instantiates the same character rigs and clothing materials
 // as the match. No match, navigation data or player loadout is created.
 export function castStudio(T,kit,$,list,pick){
  const uniforms=['캡','후드','헬멧'];
- const roster=[
-  ['nova',2,'ar'],['echo',1,'sniper'],['flint',3,'swift'],
-  ['kite',8,'nival'],['onyx',7,'forge'],['ghost',6,'ar']
- ];
+ const roster=CREW_CARDS.map(a=>[a.name.toLowerCase(),a.id,a.slot]);
  const keys=roster.map(row=>row[0]),cards=new Map();
  let key='echo',last,clock=0,paused=false,moving=false,close=false;
  let focus=0,target=0;

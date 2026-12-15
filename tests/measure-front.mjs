@@ -31,7 +31,9 @@ for(let i=0;i<240;i++){
   assert.equal(ground.uploads+props.uploads,uploads);
   assert.equal(ground.reindexes+props.reindexes,reindexes);
   assert.ok(calls<=2&&triangles>0);
-  stats.push({calls,chunks,triangles});
+  const vertices=ground.resident+props.resident;
+  assert.ok(vertices<triangles*3);
+  stats.push({calls,chunks,triangles,vertices});
 }
 const series=key=>stats.map(x=>x[key]).sort((a,b)=>a-b);
 const values=key=>{
@@ -39,6 +41,6 @@ const values=key=>{
   return {min:list[0],median:list[Math.floor(list.length/2)],max:list.at(-1)};
 };
 console.log('Static WebGL scene only · 240 views · 16:9 · high');
-console.table({staticSubmissions:values('calls'),selectedBatches:values('chunks'),submittedTriangles:values('triangles')});
+console.table({staticSubmissions:values('calls'),selectedBatches:values('chunks'),submittedTriangles:values('triangles'),uniqueVertices:values('vertices')});
 console.log('Redundant uploads on repeated views: 0');
 console.log('Terrain rebuilds',ground.rebuilds,'Scenery rebuilds',props.rebuilds);

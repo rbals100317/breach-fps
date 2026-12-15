@@ -154,7 +154,7 @@ test('Deployment and pause tabs have complete relationships and keyboard navigat
     const html=fs.readFileSync(new URL('../dist/'+name,import.meta.url),'utf8').split('<script>')[0];
     const ids=[...html.matchAll(/\bid="([^"]+)"/g)].map(x=>x[1]);
     const tabs=[...html.matchAll(/id="(fr(?:Nav|Sub)\d)" role="tab" aria-controls="([^"]+)"/g)];
-    assert.equal(tabs.length,7);
+    assert.equal(tabs.length,8);
     for(const [,id,panel] of tabs){
       assert.equal(ids.filter(x=>x===panel).length,1);
       assert.ok(html.includes('aria-labelledby="'+id+'"'));

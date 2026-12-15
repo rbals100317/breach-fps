@@ -54,10 +54,10 @@ export function patinaAtlas(T){
 const surfaceCodes=new Map();
 for(const [code,list] of [
  [1,[0x754530,0x552d25,0x905339,0x562f23,0x955738,0x42291e]],
- [2,[0x98aabc,0xae582d,0x7c795a,0x615846,0x5b6445,0x6b5e4b,0x79845f,0x617c93,0x514737,0x67674e,0x87835f]],
+ [2,[0x2c3b44,0x344155,0x354454,0x98aabc,0xae582d,0x7c795a,0x615846,0x5b6445,0x6b5e4b,0x79845f,0x617c93,0x514737,0x67674e,0x87835f]],
  [3,[0x17191c,0x202328,0x14191e,0x202428,0x23262a,0x26282b,0x212529,0x241e1c,0x222c37,0x1c2632,0x2c3134]],
- [4,[0xb97a4a,0x957447,0xb89763,0x774b34,0x855435,0x89744e,0xd19c3c,0xa07854]],
- [5,[0x75818b,0x93a1a7,0x929ca3,0x646865,0x788187,0x808b90,0x747f89,0x7c8180,0x787d7b]],
+ [4,[0xc19964,0xe1a344,0xd58a52,0xb97a4a,0x957447,0xb89763,0x774b34,0x855435,0x89744e,0xd19c3c,0xa07854]],
+ [5,[0xb1d8e6,0x94bdcc,0x9da878,0x75818b,0x93a1a7,0x929ca3,0x646865,0x788187,0x808b90,0x747f89,0x7c8180,0x787d7b]],
  [6,[0x263035,0x282f32,0x4a3023]],
  [7,[0x101316,0x0d0e11,0x121619,0x11161a]]
 ])for(const hex of list)surfaceCodes.set(hex,code);
@@ -159,6 +159,11 @@ const finalSurface=`
  outgoingLight+=vec3(.117,.134,.153)*sensitivity*(.64*polish+.35*scratches+.28*chips);
  outgoingLight+=vec3(.088,.099,.113)*alloy*(.57+.65*refDir.y+.25*oil.g)*roomKey.x;
  outgoingLight+=vec3(.009,.011,.014)*(.61+.48*refDir.y)*roomKey.x;
+ // Cool skylight and a long narrow highlight on brushed bevels.
+ float ridgeLine=1.-smoothstep(.022,.122+.114*roughnessFactor,abs(refDir.y+.23*refDir.x-.53));
+ float stroke=clamp(.52+.62*film.g+.21*(film.r-.5),.22,1.);
+ outgoingLight+=vec3(.071,.097,.123)*ridgeLine*stroke*hardware*(.25+.61*alloy+.44*polish)*roomKey.x;
+ outgoingLight+=vec3(.105,.079,.044)*polish*stroke*bronze;
  outgoingLight*=ambient*(1.-.62*recess);
  // A soft highlight shoulder avoids clipping the pale silver finish.
  vec3 over=max(outgoingLight-.63,vec3(0.));

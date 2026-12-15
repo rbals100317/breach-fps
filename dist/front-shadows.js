@@ -1,9 +1,9 @@
-// One texel per metre. A structural edit changes just the old footprint and
-// its projected shadow. Static hills, road paint and trees never get rebaked.
+// One byte per metre. Each structure owns a small stamp, including a
+// two-metre margin. Only stamps intersecting an edit can contribute to it.
 export class SaltShade {
   constructor(map,raster=null){
     this.revision=-1;this.raster=raster;
-    this.data=new Uint8Array(1600*1200);
+    this.data=new Uint8Array(1600*1200).fill(255);
     this.items=[];
     for(const b of map.blocks){
       if(b.type==='rock')continue;
@@ -11,8 +11,7 @@ export class SaltShade {
       const z=Math.max(0,Math.floor(600+b.z-b.d/2-b.h*.78-2));
       const w=Math.min(1600,Math.ceil(800+b.x+b.w/2+2))-x;
       const d=Math.min(1200,Math.ceil(600+b.z+b.d/2+2))-z;
-      const item={b,x,z,w,d,previous:null};
-      // Save clean colours only under potential shadows, including overlaps.
+      const item={b,x,z,w,d,stamp:new Uint8Array(w*d)};
       if(raster){
         const scale=raster.tw/1600,width=w*scale;
         item.clean=new Uint32Array(width*d*scale);
@@ -23,40 +22,141 @@ export class SaltShade {
       }
       this.items.push(item);
     }
+    for(const a of this.items)a.neighbours=this.items.filter(q=>
+      q.x<a.x+a.w&&a.x<q.x+q.w&&q.z<a.z+a.d&&a.z<q.z+q.d);
     this.sync(map);
   }
-  project(b){
-    const x=800+b.x-b.w*.5,z=600+b.z-b.d*.5;
+  project({x,z,w,d,stamp},b){
+    const u=b.x+800-x,v=b.z+600-z,W=b.w*.5,D=b.d*.5;
     const run=.56*b.h,rise=.78*b.h;
-    for(let j=Math.max(0,Math.floor(z-rise));j<Math.min(1200,Math.ceil(z+b.d));j++){
-      const from=Math.max(0,(z-j-.5)/rise),to=Math.min(1,(z+b.d-j-.5)/rise);
-      const lo=Math.max(0,Math.floor(x-run*to)),hi=Math.min(1600,Math.ceil(x+b.w-run*from));
-      if(hi>lo)this.data.fill(181,j*1600+lo,j*1600+hi);
+    const r=Math.min(1.65,.46+b.h*.063);
+    for(let j=Math.max(0,Math.floor(v-D-rise-2));j<Math.min(d,v+D+2);j++){
+      const dz=v-j-.5;
+      // Distance to the six half-planes of the swept footprint. Project
+      // the sloped edges onto their unit normal for an even penumbra.
+      for(let i=Math.max(0,Math.floor(u-W-run-2));i<Math.min(w,u+W+2);i++){
+        const dx=u-i-.5;
+        const edge=Math.max(-dx-W,dx-W-run,-dz-D,dz-D-rise,
+          Math.abs(.812*dx-.583*dz)-.812*W-.583*D);
+        const rim=Math.max(Math.abs(dx)-W,Math.abs(dz)-D);
+        if(edge>=r&&rim>1.7)continue;
+        const t=Math.max(0,Math.min(1,.5-.5*edge/r));
+        const occlusion=Math.max(0,Math.min(1,1-rim*.59));
+        const alpha=255-79*t*t*(3-2*t)-34*occlusion*occlusion;
+        const k=j*w+i;
+        stamp[k]=Math.min(stamp[k],Math.round(alpha));
+      }
     }
   }
-  apply({x,z,w,d,clean}){
+  compose(item){
+    const {x,z,w,d,neighbours,clean}=item;
+    for(let j=z;j<z+d;j++)this.data.fill(255,1600*j+x,1600*j+x+w);
+    for(const q of neighbours){
+      const left=Math.max(x,q.x),right=Math.min(x+w,q.x+q.w);
+      const bottom=Math.min(z+d,q.z+q.d);
+      for(let j=Math.max(z,q.z);j<bottom;j++){
+        let a=j*1600+left,b=(j-q.z)*q.w+left-q.x;
+        for(let i=left;i<right;i++,a++,b++)this.data[a]=Math.min(this.data[a],q.stamp[b]);
+      }
+    }
+    if(!clean)return;
     const {tex,tw}=this.raster,scale=tw/1600;
     let k=0;
     for(let row=0;row<d*scale;row++){
       const base=1600*(z+Math.floor(row/scale))+x;
       let i=(z*scale+row)*tw+x*scale;
       for(let j=0;j<w*scale;j++,i++,k++){
-        const c=clean[k];
-        if(this.data[base+Math.floor(j/scale)]===255)tex[i]=c;
-        else tex[i]=0xff000000|((c&255)*.71|0)|((((c>>8)&255)*.725)<<8)|((((c>>16)&255)*.78)<<16);
+        const c=clean[k],a=(255-this.data[base+Math.floor(j/scale)])/255;
+        tex[i]=!a?c:0xff000000|((c&255)*(1-a*1.12)|0)|((((c>>8)&255)*(1-a))<<8)|((((c>>16)&255)*(1-a*.73))<<16);
       }
     }
   }
   sync(map){
     if(this.revision===map.revision)return false;
-    this.revision=map.revision;this.data.fill(255);
-    for(const {b} of this.items){
-      if(b.parts){for(const part of b.parts)this.project(part);}
-      else this.project(b);
+    this.revision=map.revision;
+    const dirty=[];
+    for(const item of this.items){
+      const b=item.b;
+      if(item.ready&&item.previous===b.parts)continue;
+      item.ready=true;item.previous=b.parts;item.stamp.fill(255);
+      if(b.parts){for(const part of b.parts)this.project(item,part);}
+      else this.project(item,b);
+      dirty.push(item);
     }
-    if(this.raster)for(const item of this.items){
-      if(item.previous===item.b.parts)continue;
-      item.previous=item.b.parts;this.apply(item);
+    for(const item of dirty)this.compose(item);
+    this.redrawn=dirty.length;
+    return !!dirty.length;
+  }
+}
+
+// A 64 m patch anchored to the world grid. An 8-bit mask combines soft
+// projected silhouettes by maximum opacity and follows the terrain in
+// the ground pass. It needs no camera, shadow-map render or new draw call.
+export class SaltContact {
+  constructor(){
+    this.data=new Uint8Array(256*256);
+    this.on=false;this.x=0;this.z=0;
+  }
+  capsule(x,z,X,Z,r,opacity){
+    const radius=r*4,soft=.81,outer=(radius+soft)**2;
+    const lowX=Math.max(0,Math.floor(Math.min(x,X)-radius-soft));
+    const lowZ=Math.max(0,Math.floor(Math.min(z,Z)-radius-soft));
+    const highX=Math.min(255,Math.ceil(Math.max(x,X)+radius+soft));
+    const highZ=Math.min(255,Math.ceil(Math.max(z,Z)+radius+soft));
+    const u=X-x,v=Z-z,k=1/Math.max(.0001,u*u+v*v);
+    const inner=Math.max(0,radius-soft)**2,gain=opacity/(outer-inner);
+    for(let j=lowZ;j<=highZ;j++){
+      const b=j+.5-z;
+      for(let i=lowX;i<=highX;i++){
+        const a=i+.5-x,t=Math.max(0,Math.min(1,(a*u+b*v)*k));
+        const d=(a-t*u)**2+(b-t*v)**2;
+        if(d>=outer)continue;
+        const at=i+256*j;
+        const s=d<inner?opacity:gain*(outer-d);
+        if(s>this.data[at])this.data[at]=s;
+      }
+    }
+  }
+  update(game,cam,quality,scale,mood){
+    if(cam.overview||quality==='low'||scale<.81){
+      this.on=false;return false;
+    }
+    const x=2*Math.round((cam.x+14*Math.cos(cam.yaw))/2)-32;
+    const z=2*Math.round((cam.z+14*Math.sin(cam.yaw))/2)-32;
+    if(this.on&&this.x===x&&this.z===z&&game.tick===this.tick&&game===this.game&&mood===this.mood)return false;
+    this.x=x;this.z=z;this.on=true;this.game=game;this.tick=game.tick;this.mood=mood;
+    this.data.fill(0);
+    const length=mood===1?1.51:mood===2?.58:1,dx=-2.24*length,dz=-3.12*length;
+    for(const a of game.actors){
+      if(!a.alive||a.car)continue;
+      const u=4*(a.x-x),v=4*(a.z-z);
+      if(u< -13||v< -13||u>269||v>269)continue;
+      const stride=Math.min(1,a.move*.18)*Math.sin(a.step)*.34;
+      const c=Math.cos(a.yaw),s=Math.sin(a.yaw),jump=a.jump||0;
+      const lift=(a.crouch?.61:1)+jump,torso=lift+.38;
+      const toeX=4*(stride*c-.156*s),toeZ=4*(stride*s+.156*c);
+      const hipX=u+lift*dx,hipZ=v+lift*dz;
+      const shoulderX=u+torso*dx,shoulderZ=v+torso*dz;
+      for(let j=-1;j<2;j+=2){
+        const i=u+j*toeX+dx*jump,k=v+j*toeZ+dz*jump;
+        this.capsule(i,k,hipX,hipZ,.144,79);
+        if(jump<.12)this.capsule(i,k,i+c,k+s,.157,132);
+      }
+      this.capsule(hipX,hipZ,shoulderX,shoulderZ,.331,106);
+      this.capsule(shoulderX,shoulderZ,u+(lift+.72)*dx,v+(lift+.72)*dz,.199,92);
+      this.capsule(shoulderX,shoulderZ,shoulderX+3.8*c,shoulderZ+3.8*s,.119,73);
+    }
+    for(const a of game.cars){
+      if(a.hp<=0)continue;
+      const u=(a.x-x)*4,v=(a.z-z)*4;
+      if(u< -31||v< -31||u>287||v>287)continue;
+      const r=a.type==='vector'?1.69:a.type==='carrier'?1.24:a.type==='medic'?1.11:.95;
+      const l=r>1.3?6.1:r>1?5.7:4.7,c=l*Math.cos(a.yaw),s=l*Math.sin(a.yaw);
+      this.capsule(u-c,v-s,u+c,v+s,r,129);
+      for(let j=1;j<=2;j++){
+        const h=j*.43*a.h;
+        this.capsule(u-c+dx*h,v-s+dz*h,u+c*.77+dx*h,v+s*.77+dz*h,r*(1-j*.103),j===1?101:84);
+      }
     }
     return true;
   }

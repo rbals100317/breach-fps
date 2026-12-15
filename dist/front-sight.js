@@ -56,7 +56,7 @@ export class SaltDeck {
   }
   allocate(capacity){
     const T=this.T;
-    this.capacity=capacity;this.used=0;this.last=[];this.slots=new WeakMap();
+    this.capacity=capacity;this.resident=0;this.used=0;this.last=[];this.slots=new WeakMap();
     const g=new T.BufferGeometry();
     const array=(v,n,normalized=false)=>new T.BufferAttribute(v,n,normalized).setUsage(T.DynamicDrawUsage);
     this.pos=array(new Float32Array(capacity*3),3);
@@ -80,32 +80,50 @@ export class SaltDeck {
       count+=size;
     }
     if(!changed)return;
-    if(this.used+append>this.capacity){
+    if(count>this.capacity||this.used+append>this.capacity){
       this.rebuilds++;
       if(count>.78*this.capacity)this.allocate(Math.ceil(Math.max(count*1.45,this.capacity*1.25)));
       else{this.slots=new WeakMap();this.used=0;}
     }
     const start=this.used,tint=this.ink.array,indices=this.index.array;
+    this.resident=0;
     let first=-1,offset=0;
     for(let i=0;i<n;i++){
       const batch=batches[i],size=batch.xyz.length/3,colors=batch.rgb;
       let slot=this.slots.get(batch);
       if(slot===undefined){
-        slot=this.used;this.slots.set(batch,slot);this.used+=size;
-        this.pos.array.set(batch.xyz,slot*3);
-        if(this.uv){
-          if(batch.uv)this.uv.array.set(batch.uv,slot*2);
-          else this.uv.array.fill(0,slot*2,(slot+size)*2);
+        // Adjacent faces in a quad share two corners. Match the preceding
+        // triangle only. A UV seam or a different facet colour splits a vertex.
+        const xyz=batch.xyz,uv=this.uv&&batch.uv,pos=this.pos.array;
+        const data=new Uint32Array(size),base=this.used;
+        for(let tri=0;tri<size;tri+=3){
+          const a=colors[tri],b=colors[tri+1],c=colors[tri+2];
+          const shared=tri>0&&a===colors[tri-3]&&b===colors[tri-2]&&c===colors[tri-1];
+          corners:for(let k=tri;k<tri+3;k++){
+            const x=k*3,u=k*2;
+            if(shared)for(let l=tri-3;l<tri;l++){
+              const y=l*3;
+              if(xyz[x]!==xyz[y]||xyz[x+1]!==xyz[y+1]||xyz[x+2]!==xyz[y+2])continue;
+              if(uv&&(uv[u]!==uv[l*2]||uv[u+1]!==uv[l*2+1]))continue;
+              data[k]=data[l];continue corners;
+            }
+            const index=this.used++,o=index*3;
+            data[k]=index;
+            pos[o]=xyz[x];pos[o+1]=xyz[x+1];pos[o+2]=xyz[x+2];
+            tint[o]=a;tint[o+1]=b;tint[o+2]=c;
+            if(this.uv){
+              this.uv.array[index*2]=uv?uv[u]:0;
+              this.uv.array[index*2+1]=uv?uv[u+1]:0;
+            }
+          }
         }
-        for(let k=0,o=slot*3;k<colors.length;k+=3){
-          const a=colors[k],b=colors[k+1],c=colors[k+2];
-          tint[o]=tint[o+3]=tint[o+6]=a;tint[o+1]=tint[o+4]=tint[o+7]=b;tint[o+2]=tint[o+5]=tint[o+8]=c;o+=9;
-        }
+        slot={data,unique:this.used-base};this.slots.set(batch,slot);
         this.uploads++;
         if(first<0)first=offset;
       }
       if(first<0&&batch!==this.last[i])first=offset;
-      if(first>=0)for(let k=0;k<size;k++)indices[offset+k]=slot+k;
+      this.resident+=slot.unique;
+      if(first>=0)indices.set(slot.data,offset);
       this.last[i]=batch;offset+=size;
     }
     this.last.length=n;
@@ -135,10 +153,11 @@ export function saltScenery(map,tiles,bridge,software){
       const b=batch.bounds;
       batch.range=(eye.x-b.x)**2+(eye.y-b.y)**2+(eye.z-b.z)**2;
     }
-    if(software&&!batch.inside&&!batch.clusters&&batch.xyz.length>=9*72){
+    if(software&&!batch.clusters&&batch.xyz.length>=9*28){
       batch.clusters=[];
-      for(let i=0;i<batch.xyz.length;i+=9*48){
-        batch.clusters.push(saltBox(batch.xyz,i,Math.min(batch.xyz.length,i+9*48)));
+      const chunk=batch.ground?9*20:9*24;
+      for(let i=0;i<batch.xyz.length;i+=chunk){
+        batch.clusters.push(saltBox(batch.xyz,i,Math.min(batch.xyz.length,i+chunk)));
       }
     }
     list.push(batch);
@@ -196,6 +215,10 @@ export function saltScenery(map,tiles,bridge,software){
     const dz=Math.max(0,Math.abs(cam.z)-285);
     const farDeck=bridge?.distant&&cam.x*cam.x+dz*dz>bridgeRange*bridgeRange;
     visible(farDeck?bridge.distant:bridge,props);
+    if(bridge?.sea)for(const batch of bridge.sea){
+      const b=batch.bounds??=saltBox(batch.xyz);
+      if((cam.x-b.x)**2+(cam.z-b.z)**2<(range+b.d)**2)visible(batch,props);
+    }
     for(const t of tiles){
       const dx=t.x-cam.x,dz=t.z-cam.z,r2=dx*dx+dz*dz;
       if(t.version!==map.tileVersions[t.index]){
@@ -206,13 +229,14 @@ export function saltScenery(map,tiles,bridge,software){
         t.verge=null;
         if(t.local)t.local=t.groves=null;
       }
-      const far=software&&r2>horizon*horizon;
+      const far=software?r2>horizon*horizon:r2>(quality==='ultra'?640:quality==='low'?360:474)**2;
       if(far)t.horizon??=saltHorizon(map,t);
       visible(far?t.horizon:t.land,terrain);
       if(r2>range*range||sight.check(t.shell)<0)continue;
       if(t.quay&&Math.abs(t.x)===50&&r2<(software&&!cam.overview?219:410)**2){
         t.dock??=t.quay();visible(t.dock,props);
       }
+      if(t.street&&r2<(software?195:330)**2)visible(t.street,props);
       if(t.paint&&r2<Math.max(limit,222)**2)visible(t.paint,props);
       if(quality!=='low'&&t.understory&&!cam.overview&&r2<(software?83:quality==='ultra'?192:146)**2){
         t.verge??=t.understory();

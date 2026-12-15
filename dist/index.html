@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="32대32 대형 점령전 솔트윈드와 기존 전장 5개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 6.8.1 — FRONTLINE 64</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=b8b097be67c4"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="32대32 대형 점령전 솔트윈드와 기존 전장 5개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 7.0 — FRONTLINE 64</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=ad56ae5128f6"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
@@ -65,6 +65,7 @@
 <main id="front" hidden aria-label="솔트윈드 대형 점령전">
  <canvas id="frontSky" aria-hidden="true"></canvas>
  <canvas id="frontScene" aria-label="솔트윈드 3D 전장"></canvas>
+ <canvas id="frontHaze" width="1" height="1" aria-hidden="true" hidden></canvas>
  <canvas id="frontHud" aria-label="경기 정보와 전술 지도"></canvas>
  <section id="frontIntro">
   <header class="fr-head">
@@ -73,7 +74,8 @@
     <button type="button" id="frNav0" role="tab" aria-controls="frDeploy" aria-selected="true" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6 2V5"/></svg>작전 지도</button>
     <button type="button" id="frNav1" role="tab" aria-controls="frDrive" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16v-5l2-2 2-5h10l2 5 2 2v5h-2v3h-3v-3H8v3H5v-3zM5 9h14M6 12h3m6 0h3"/></svg>차량</button>
     <button type="button" id="frNav2" role="tab" aria-controls="frGear" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6V3h8v3M2 6h20v14H2zM2 11h20M6 9v5m12-5v5"/></svg>장비</button>
-    <button type="button" id="frNav3" role="tab" aria-controls="frTuning" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11M7 4h4v4H7zm6 6h4v4h-4zm-7 6h4v4H6z"/></svg>설정</button>
+    <button type="button" id="frNav3" role="tab" aria-controls="frCrew" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7.5" r="4"/><path d="M3 21v-2l3-5h12l3 5v2H3zm5-6 4 5 4-5"/></svg>대원</button>
+    <button type="button" id="frNav4" role="tab" aria-controls="frTuning" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11M7 4h4v4H7zm6 6h4v4h-4zm-7 6h4v4H6z"/></svg>설정</button>
    </div>
    <nav>
     <button type="button" data-fr-full aria-label="전체 화면 전환" title="전체 화면"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
@@ -144,6 +146,8 @@
      <button type="button" id="frInspect1" aria-pressed="false">보조무기</button>
      <button type="button" id="frInspect2" aria-pressed="false">의료 가방</button>
      <button type="button" id="frInspect3" aria-pressed="false">펄스</button>
+     <button type="button" id="frInspect4" aria-pressed="false">충격 수류탄</button>
+     <button type="button" id="frInspect5" aria-pressed="false">아크</button>
     </div>
     <div id="frFinishes">
      <div class="fr-options">
@@ -152,12 +156,34 @@
      </div>
      <p>도색과 장갑은 기존 모드에도 적용됩니다.</p>
     </div>
-    <p id="frExtra" class="fr-copy" hidden>의료 가방과 펄스는 기본 지급됩니다. 아군 보급소에서 다시 채울 수 있습니다.</p>
+    <p id="frExtra" class="fr-copy" hidden>특수 장비는 출격할 때 지급됩니다. 아군 보급소에서 다시 채울 수 있습니다.</p>
    </section>
-   <section role="tabpanel" id="frTuning" aria-labelledby="frNav3" class="fr-pane" hidden>
+   <section role="tabpanel" id="frCrew" aria-labelledby="frNav3" class="fr-pane" hidden>
+    <div class="fr-kicker"><i></i>PERSONNEL</div>
+    <h2>대원 도감</h2>
+    <div class="fr-squad" role="group" aria-label="아군 TIDE">
+     <h3><i></i>TIDE <span>아군</span></h3>
+     <div class="fr-field">
+      <button type="button" id="frMember0" aria-pressed="true">노바<small>NOVA</small></button>
+      <button type="button" id="frMember1" aria-pressed="false">에코<small>ECHO</small></button>
+      <button type="button" id="frMember2" aria-pressed="false">플린트<small>FLINT</small></button>
+     </div>
+    </div>
+    <div class="fr-squad fr-ember" role="group" aria-label="적군 EMBER">
+     <h3><i></i>EMBER <span>적군</span></h3>
+     <div class="fr-field">
+      <button type="button" id="frMember3" aria-pressed="false">카이트<small>KITE</small></button>
+      <button type="button" id="frMember4" aria-pressed="false">오닉스<small>ONYX</small></button>
+      <button type="button" id="frMember5" aria-pressed="false">고스트<small>GHOST</small></button>
+     </div>
+    </div>
+    <p class="fr-copy">모형을 클릭해 원하는 각도로 돌려보세요. 도감에서 고른 대원은 출격 설정에 영향을 주지 않습니다.</p>
+   </section>
+   <section role="tabpanel" id="frTuning" aria-labelledby="frNav4" class="fr-pane" hidden>
     <div class="fr-kicker"><i></i>PREFERENCES</div>
     <h2>경기 설정</h2>
     <div class="fr-options">
+    <label>전장 조명<select id="frLight"><option value="day">한낮</option><option value="sunset">노을</option><option value="cloud">흐린 날</option></select></label>
     <label>CPU 난이도<select id="frontDifficulty"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label>
     </div>
     <div id="frHost">
@@ -639,7 +665,7 @@
 <script type="importmap" id="breachModules">{
  "imports": {
   "./acoustic.js": "./acoustic.js?v=d4a0fbcbfe22",
-  "./actors.js": "./actors.js?v=2f370c28e2c4",
+  "./actors.js": "./actors.js?v=e5471d1a75e8",
   "./aftermath.js": "./aftermath.js?v=1a20e620b75e",
   "./ai.js": "./ai.js?v=191e222f2c4d",
   "./archive.js": "./archive.js?v=30eedd951fb1",
@@ -656,8 +682,9 @@
   "./core.js": "./core.js?v=8ec1ee01c234",
   "./court.js": "./court.js?v=cb916fc23be0",
   "./crests.js": "./crests.js?v=6d9c46b5b2da",
-  "./crew.js": "./crew.js?v=9c79c39db2b5",
+  "./crew.js": "./crew.js?v=611d84cc5752",
   "./districts.js": "./districts.js?v=619b7e6ef818",
+  "./edition.js": "./edition.js?v=5152cbaf7bdf",
   "./effects.js": "./effects.js?v=78aee7c8454f",
   "./environment.js": "./environment.js?v=5ba35ac11b58",
   "./feedback.js": "./feedback.js?v=dd29050e33fd",
@@ -665,28 +692,31 @@
   "./flair.js": "./flair.js?v=559d1dd6b318",
   "./foley.js": "./foley.js?v=344b2bf2f90f",
   "./footfalls.js": "./footfalls.js?v=25bd43af37d4",
-  "./front-art.js": "./front-art.js?v=21df716e48b3",
+  "./front-art.js": "./front-art.js?v=348c2a7df758",
   "./front-audio.js": "./front-audio.js?v=be610cf59535",
-  "./front-bursts.js": "./front-bursts.js?v=fe838cd44f30",
-  "./front-cast.js": "./front-cast.js?v=c944978e95ce",
-  "./front-coast.js": "./front-coast.js?v=8c3c7ab0f6d0",
-  "./front-desk.js": "./front-desk.js?v=e36a31f870b4",
+  "./front-bursts.js": "./front-bursts.js?v=3619f7d5085c",
+  "./front-cast.js": "./front-cast.js?v=72777c6d1233",
+  "./front-coast.js": "./front-coast.js?v=36487af53eea",
+  "./front-desk.js": "./front-desk.js?v=73aa2ae36908",
   "./front-grove.js": "./front-grove.js?v=286d203274a7",
   "./front-harbour.js": "./front-harbour.js?v=7d39892f5bff",
-  "./front-hud.js": "./front-hud.js?v=14c0d36db1c9",
+  "./front-hud.js": "./front-hud.js?v=17977006a5fd",
   "./front-match.js": "./front-match.js?v=ae067ff2fa09",
   "./front-motion.js": "./front-motion.js?v=17375545932c",
-  "./front-outfit.js": "./front-outfit.js?v=d020943bc240",
-  "./front-ruins.js": "./front-ruins.js?v=ab322d76156b",
-  "./front-shadows.js": "./front-shadows.js?v=1ed98ead0e83",
-  "./front-sight.js": "./front-sight.js?v=e4ac4c21618a",
-  "./front-software.js": "./front-software.js?v=69f15e1da095",
+  "./front-outfit.js": "./front-outfit.js?v=b17064d22f79",
+  "./front-pixels.js": "./front-pixels.js?v=c10333b2d6d8",
+  "./front-relics.js": "./front-relics.js?v=2663c394c9cc",
+  "./front-ruins.js": "./front-ruins.js?v=5a964b1191ab",
+  "./front-shadows.js": "./front-shadows.js?v=b86aaf4348ab",
+  "./front-sight.js": "./front-sight.js?v=d5a3b0d65da3",
+  "./front-software.js": "./front-software.js?v=527684eb144e",
   "./front-structures.js": "./front-structures.js?v=fb9f3eba3a27",
-  "./front-studio.js": "./front-studio.js?v=b5d0a1aa6e2e",
-  "./front-surface.js": "./front-surface.js?v=779576cbeef8",
+  "./front-studio.js": "./front-studio.js?v=578bc0281632",
+  "./front-surface.js": "./front-surface.js?v=949d09a65860",
   "./front-tour.js": "./front-tour.js?v=ba17569659b9",
-  "./front-view.js": "./front-view.js?v=796612db0f8c",
-  "./front.js": "./front.js?v=2523f6244df1",
+  "./front-view.js": "./front-view.js?v=1a9ab8893736",
+  "./front-vista.js": "./front-vista.js?v=6c0ab9aa0752",
+  "./front.js": "./front.js?v=ce1a73efcf66",
   "./game.js": "./game.js?v=8a0e02aff5b4",
   "./gloves.js": "./gloves.js?v=fdc2cd477abb",
   "./halo.js": "./halo.js?v=f9fac46786e9",
@@ -694,7 +724,7 @@
   "./imprints.js": "./imprints.js?v=0113dd45ca91",
   "./inlays.js": "./inlays.js?v=ae830e758734",
   "./landmarks.js": "./landmarks.js?v=3201c835ebf7",
-  "./locomotion.js": "./locomotion.js?v=119f5480d590",
+  "./locomotion.js": "./locomotion.js?v=587f5911f168",
   "./maps.js": "./maps.js?v=a6285934e27b",
   "./moments.js": "./moments.js?v=27d2e4254e2f",
   "./motion.js": "./motion.js?v=5d308a8eac75",
@@ -702,12 +732,13 @@
   "./observer.js": "./observer.js?v=ce872644dc3e",
   "./orbit.js": "./orbit.js?v=27e12d2210e3",
   "./palm.js": "./palm.js?v=a9bf6bc56a31",
-  "./patina.js": "./patina.js?v=3e7a2331d701",
+  "./patina.js": "./patina.js?v=143967feacb8",
   "./posters.js": "./posters.js?v=fa72a344df0a",
   "./practice.js": "./practice.js?v=a349f77f4313",
   "./props.js": "./props.js?v=befd80078d64",
   "./range.js": "./range.js?v=68810065e4f4",
   "./record.js": "./record.js?v=705a90ab47fc",
+  "./regalia.js": "./regalia.js?v=d621bbf93c32",
   "./relay.js": "./relay.js?v=dc5f1df2d525",
   "./relief.js": "./relief.js?v=29ac45cb296c",
   "./resolution.js": "./resolution.js?v=273556834af2",

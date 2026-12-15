@@ -1,3 +1,4 @@
+import {saltScanBuffer} from './front-pixels.js';
 import {saltGrain} from './front-surface.js';
 import {saltBake} from './front-studio.js';
 // Small, opaque triangle backend for machines with WebGL disabled. Uses a
@@ -15,18 +16,63 @@ export class SaltRaster {
       const image=sheet.getContext('2d').getImageData(0,0,sheet.width,sheet.height);
       this.atlas=new Uint32Array(image.data.buffer);this.aw=sheet.width;
     }
+    this.fogR=178;this.fogG=203;this.fogB=210;
+    this.curve=Uint8Array.from({length:768},(_,i)=>i&255);
+    this.acceleration=saltScanBuffer(this);
     this.points=Array.from({length:7},()=>new Float64Array(5));
+  }
+  setLight(light,ground,sheet){
+    // Always read from the original artwork. Grade the two texture banks
+    // in place once, never on every redraw or in a full-screen pass.
+    const dusk=light==='sunset',cloud=light==='cloud';
+    [this.fogR,this.fogG,this.fogB]=dusk?[242,163,128]:cloud?[163,186,199]:[178,203,210];
+    const table=this.curve;
+    for(let i=0;i<256;i++){
+      table[i]=dusk?Math.min(255,i*(.89+i*.00117)+3):cloud?i*.78+5:i;
+      table[i+256]=dusk?i*.756+4:cloud?i*.882+5:i;
+      table[i+512]=dusk?i*.66+21:cloud?Math.min(255,i*.961+11):i;
+    }
+    for(const [c,memory] of [[ground,this.tex],[sheet,this.atlas]]){
+      if(!c)continue;
+      const ctx=c.getContext('2d',{willReadFrequently:true}),rows=256;
+      for(let y=0;y<c.height;y+=rows){
+        const pixels=ctx.getImageData(0,y,c.width,Math.min(rows,c.height-y)).data;
+        if(dusk||cloud)for(let j=0;j<pixels.length;j+=4){
+          pixels[j]=table[pixels[j]];pixels[j+1]=table[pixels[j+1]+256];pixels[j+2]=table[pixels[j+2]+512];
+        }
+        memory.set(new Uint32Array(pixels.buffer,pixels.byteOffset,pixels.length/4),y*c.width);
+      }
+    }
+    this.baseZ=this.baseInk=null;
   }
   begin(w,h,cam,layer=false,resume=false){
     if(this.w!==w||this.h!==h){
       this.w=this.canvas.width=w;this.h=this.canvas.height=h;
-      this.img=this.ctx.createImageData(w,h);this.pixels=new Uint32Array(this.img.data.buffer);this.depth=new Float32Array(w*h);
+      const n=w*h,a=this.acceleration;
+      this.scan=a&&n<=a.capacity?a.scan:null;
+      this.copy=false;
+      if(this.scan){
+        const bytes=new Uint8ClampedArray(a.buffer,0,4*n);
+        this.pixels=new Uint32Array(a.buffer,0,n);this.depth=new Float32Array(a.buffer,a.depth,n);
+        this.pixels.fill(0);this.depth.fill(0);
+        this.img=null;
+        if(typeof ImageData!=='undefined'){
+          try{this.img=new ImageData(bytes,w,h);}catch{}
+        }
+        this.img??=this.ctx.createImageData(w,h);
+        if(this.img.data.buffer!==a.buffer)this.copy=bytes;
+      }else{
+        this.img=this.ctx.createImageData(w,h);
+        this.pixels=new Uint32Array(this.img.data.buffer);this.depth=new Float32Array(n);
+      }
+      this.pitch=Math.ceil(w/8);this.floor=new Float32Array(this.pitch*Math.ceil(h/8));
       this.baseZ=this.baseInk=null;
     }else if(resume&&this.baseZ){
       this.depth.set(this.baseZ);this.pixels.set(this.baseInk);
     }else{
       this.depth.fill(0);this.pixels.fill(0);
     }
+    this.occlude=false;this.rejected=0;this.floor.fill(0);
     this.camera=cam;
     this.f=h*.5/Math.tan(cam.fov*.5);this.sy=Math.sin(cam.yaw);this.cy=Math.cos(cam.yaw);
     this.sp=Math.sin(cam.pitch);this.cp=Math.cos(cam.pitch);this.layer=layer;
@@ -38,16 +84,70 @@ export class SaltRaster {
     this.baseInk??=new Uint32Array(this.pixels.length);
     this.baseZ.set(this.depth);this.baseInk.set(this.pixels);
   }
-  finish(){this.ctx.putImageData(this.img,0,0);}
+  finish(){if(this.copy)this.img.data.set(this.copy);this.ctx.putImageData(this.img,0,0);}
+  // Query only screen blocks touched by a distant bounding volume. A
+  // positive minimum means every pixel in that block already has a nearer
+  // surface. It remains conservative as later draws can only add depth.
+  hidden(box){
+    const {x,y,z}=this.camera;
+    const dx=box.x-x,dy=box.y-y,dz=box.z-z;
+    const forward=dx*this.cy+dz*this.sy;
+    const depth=forward*this.cp+dy*this.sp;
+    const ax=Math.abs(this.cy),az=Math.abs(this.sy),ap=Math.abs(this.sp);
+    const span=box.w*ax+box.d*az;
+    const rz=span*this.cp+box.h*ap,near=depth-rz;
+    if(near<22)return false;
+    const rx=box.w*az+box.d*ax,ry=box.h*this.cp+span*ap;
+    const hx=dz*this.cy-dx*this.sy,hy=forward*this.sp-dy*this.cp;
+    const {w,h,f}=this,far=depth+rz;
+    const u=Math.max(0,Math.floor((hx-rx)*f/(hx>rx?far:near)+w*.5-.01))>>3;
+    const v=Math.max(0,Math.floor((hy-ry)*f/(hy>ry?far:near)+h*.5-.01))>>3;
+    const U=Math.min(w-1,Math.ceil((hx+rx)*f/(hx< -rx?far:near)+w*.5+.01))>>3;
+    const V=Math.min(h-1,Math.ceil((hy+ry)*f/(hy< -ry?far:near)+h*.5+.01))>>3;
+    const key=1/(near-.01),grid=this.floor,buffer=this.depth;
+    for(let j=v;j<=V;j++)for(let i=u;i<=U;i++){
+      const block=j*this.pitch+i;
+      if(grid[block]>key)continue;
+      const X=i*8,Y=j*8;
+      if(X+8>w||Y+8>h)return false;
+      let d=Infinity;
+      for(let b=Y*w+X,last=b+w*8;b<last;b+=w){
+        d=Math.min(d,buffer[b],buffer[b+1],buffer[b+2],buffer[b+3],buffer[b+4],buffer[b+5],buffer[b+6],buffer[b+7]);
+        if(d<=key)return false;
+      }
+      grid[block]=d;
+    }
+    this.rejected++;
+    return true;
+  }
+  scenery(props,terrain,sight){
+    // Resolve nearby silhouettes first, then test distant terrain and
+    // facades against actual coverage including cut-out trees.
+    let i=0,j=0;
+    while(i<props.length&&props[i].range<120*120)this.draw(props[i++],sight);
+    while(j<terrain.length&&terrain[j].range<171*171)this.draw(terrain[j++],sight);
+    this.occlude=true;
+    while(i<props.length||j<terrain.length){
+      const b=j===terrain.length||i<props.length&&props[i].range<terrain[j].range?props[i++]:terrain[j++];
+      if(!this.hidden(b.bounds))this.draw(b,sight);
+    }
+    this.occlude=false;
+  }
   // Clip only triangles crossing the camera plane. Scratch vertices are reused.
   draw(batch,sight){
-    if(!sight||batch.inside||!batch.clusters){
+    const {xyz,rgb,uv}=batch,a=this.acceleration;
+    this.fastRun=!!(this.scan&&!this.layer&&xyz.length&&xyz.length<=a.xyz.length&&
+      xyz instanceof Float32Array&&rgb instanceof Uint8Array&&(!uv||uv instanceof Uint16Array));
+    if(this.fastRun){
+      a.xyz.set(xyz);a.rgb.set(rgb);if(uv)a.uv.set(uv);
+    }
+    if(!sight||batch.inside&&!this.occlude||!batch.clusters){
       this.slice(batch,0,batch.xyz.length,!!batch.inside);
       return;
     }
     for(const cluster of batch.clusters){
-      const state=sight.check(cluster);
-      if(state>=0)this.slice(batch,cluster.start,cluster.end,state===1);
+      const state=batch.inside?1:sight.check(cluster);
+      if(state>=0&&(!this.occlude||!this.hidden(cluster)))this.slice(batch,cluster.start,cluster.end,state===1);
     }
   }
   slice(batch,first,end,inside){
@@ -55,7 +155,14 @@ export class SaltRaster {
     const {x,y,z}=this.camera,{sy,cy,sp,cp,sx,slope,near}=this;
     const pts=this.points;
     const u=this.tw/1600,v=this.th/1200;
-    for(let i=first,j=first/3;i<end;i+=9,j+=3){
+    for(let i=first;i<end;i+=9){
+      if(this.fastRun){
+        const flags=(ground?1:0)|(uv?2:0)|(inside?4:0);
+        i=this.acceleration.run(i/9,end/9,flags,this.w,this.h,this.tex.byteOffset,this.tw,this.tex.length,
+          this.atlas.byteOffset,this.aw,this.atlas.length,this.fogR,this.fogG,this.fogB,x,y,z,sy,cy,sp,cp,sx,slope,near,this.f,u,v)*9;
+        if(i>=end)return;
+      }
+      const j=i/3;
       const textured=ground?1:uv&&this.atlas&&uv[j*2]?2:0;
       let mask=31,clip=false;
       for(let k=0,n=i;k<3;k++,n+=3){
@@ -111,16 +218,22 @@ export class SaltRaster {
     }
     const distance=(a[2]+b[2]+c[2])/1620;
     const haze=this.layer?0:1-Math.exp(-distance*distance);
-    const color=(255<<24)|((blue+(210-blue)*haze)<<16)|((g+(203-g)*haze)<<8)|((r+(178-r)*haze)|0);
+    const cr=this.curve[r],cg=this.curve[g+256],cb=this.curve[blue+512];
+    const color=(255<<24)|((cb+(this.fogB-cb)*haze)<<16)|((cg+(this.fogG-cg)*haze)<<8)|((cr+(this.fogR-cr)*haze)|0);
     const tex=textured===2?this.atlas:this.tex,tw=textured===2?this.aw:this.tw,br=r*(1-haze)/255;
     // Fixed-point red and blue occupy independent 16-bit lanes. Fog
     // stays in the same colour space as the palette and atlas.
     const intensity=Math.min(255,Math.round(br*256));
     const micro=this.grain;
     const leaves=textured===2&&a[4]>=1536;
-    const rc=178*haze,gc=203*haze,bcFog=210*haze;
+    const rc=this.fogR*haze,gc=this.fogG*haze,bcFog=this.fogB*haze;
     const rbBias=((bcFog*256|0)<<16)+(rc*256|0),gBias=gc*256|0;
     const close=textured===1&&micro&&Math.min(a[2],b[2],c[2])<31;
+    if(this.scan){
+      this.scan(w,minY,maxY,textured?tex.byteOffset:0,tw,tex.length,color,intensity,rbBias,gBias,
+        (leaves?1:0)|(close?2:0),x0,y0,x1,y1,ab,bc,ac,ia,az,dz,au,av,tx,ty,zu,zv);
+      return;
+    }
     for(let y=minY;y<=maxY;y++){
       const py=y+.5,v=py-y0;
       const long=x0+v*ac,short=py<y1?x0+v*ab:x1+(py-y1)*bc;

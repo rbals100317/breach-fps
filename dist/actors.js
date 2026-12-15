@@ -1,3 +1,5 @@
+import {saltEnamel,saltEnamelRelief,saltCuff} from './edition.js';
+import {CAST_COLORS,castRegalia,castCuffs} from './regalia.js';
 import {bindPatina,surfaceCode} from './patina.js';
 import {castPanels,reliefForms} from './relief.js';
 import {detailPass} from './finish.js';
@@ -41,7 +43,10 @@ export function modelFactory(T,audit){
  }
  const skins=createSkinRack(T,[...Object.keys(WEAPONS),...BLADE_KEYS]);
  const pi=Math.PI,sin=Math.sin,cos=Math.cos,v=(x,y,z)=>new T.Vector3(x,y,z);
- const dotShell=new T.SphereGeometry(.5,6,4),piping=new T.CylinderGeometry(.5,.5,1,6);
+ const dotShell=new T.SphereGeometry(.5,6,4);
+ // The ends of piping and cuff rings sit inside their parent fabric.
+ const piping=new T.CylinderGeometry(.5,.5,1,4,1,true);
+ const binding=new T.CylinderGeometry(.5,.5,1,8,1,true);
  const steel=0x41474c,edge=0x53595b,carbon=0x26282b,black=0x17191c,canvas=0x595c4b,thread=0x817c68;
  const fabric=new T.MeshStandardMaterial({vertexColors:true,roughness:.87,metalness:0});
  const coating=new T.MeshStandardMaterial({vertexColors:true,roughness:.49,metalness:.42});
@@ -213,7 +218,7 @@ export function modelFactory(T,audit){
    },oval=(...a)=>insert(mat===crowd?(Math.max(a[3],a[4],a[5])<.081?dotShell:low):sphere,...a);
   function link(a,b,w,d,c,soft=false){
    const start=v(...a),end=v(...b),dir=end.clone().sub(start),p=start.lerp(end,.5);
-   insert(soft?(mat===crowd?low:sphere):(mat===crowd&&w<.026?piping:mat===crowd||mat===cuffFabric||mat===fabric&&w<.004?tubeLow:tube),p.x,p.y,p.z,w,dir.length()*(soft?1.15:1),d,c,new T.Quaternion().setFromUnitVectors(up,dir.normalize()));
+   insert(soft?(mat===crowd?low:sphere):(mat===crowd?(w<.026?piping:binding):mat===cuffFabric||mat===fabric&&w<.004?tubeLow:tube),p.x,p.y,p.z,w,dir.length()*(soft?1.15:1),d,c,new T.Quaternion().setFromUnitVectors(up,dir.normalize()));
   }
   // Chamfered cross sections with independently shaded edges.
   function shell(x,y,z,w,h,d,r,c,rot){
@@ -234,6 +239,9 @@ export function modelFactory(T,audit){
  // Cross sections give the fabric a fitted silhouette. The centre of
  // each row can shift independently, with irregular folds at the joints.
  function contour(rows,color,n=14,power=.82){
+  // The join between a sleeve band and its cuff is internal. Fewer
+  // sections on the small tubes leave head and eye curvature intact.
+  if(mat===crowd&&n<15)n=n<=8?Math.max(6,n-1):n-2;
   const start=pos.length/3,tint=new T.Color(color);
   const powerOf=a=>Math.sign(a)*Math.pow(Math.abs(a),power);
   const pt=(i,j)=>{
@@ -252,6 +260,7 @@ export function modelFactory(T,audit){
    }
   }
   if(mat===crowd&&(color===0x299fc4||color===0xe87c30))lenses.push([start,pos.length/3]);
+  if(mat===crowd&&rows.length===2)return;
   const end=start+(rows.length-1)*n;
   for(let j=1;j<n-1;j++)idx.push(start,start+j,start+j+1,end,end+j+1,end+j);
  }
@@ -901,7 +910,7 @@ export function modelFactory(T,audit){
    });
   }
 
-  detailPass(art,key);castPanels(T,art,key);
+  detailPass(art,key);castPanels(T,art,key);saltEnamelRelief(art,key);
   const lip=key==='crown'?.015:p?.014:key==='swift'?.004:key==='forge'?.012:key==='nival'?.006:.008;
   const r=side?.019:key==='swift'?.038:key==='forge'||key==='nival'?.033:.022;
    curvedBand(art,0,lip,tip+.008,r*1.16,.017,0x2c3439,22,.04);
@@ -1060,7 +1069,7 @@ export function modelFactory(T,audit){
    for(const s of [-1,1]){
     box(.042*s,.067,-.139,.003,.018,.161,steel);
     // A painted stripe needs only its visible face.
-    art.insert(decalQuad,.0438*s,.067,-.153,.081,.007,1,carbon,[0,s*pi/2,0]);
+    art.insert(decalQuad,.0438*s,.067,-.153,.081,.007,1,saltEnamel[key][1],[0,s*pi/2,0]);
     for(let j=0;j<3;j++)art.insert(decalQuad,.0438*s,.067,-.092+j*.011,.005,.011,1,j===0?0xb89763:0x7c8180,[.22,s*pi/2,0]);
    }
    if(w.scope){
@@ -1103,7 +1112,10 @@ export function modelFactory(T,audit){
    float foldLine=sin(45.*localCloth.y+2.4*cos(clothUV.x*29.)+sin(clothUV.y*43.));
    float flecks=.59*sin(43.*cotton.x+sin(63.*cotton.y)*1.8)+.34*cos(132.*cotton.y)+.19*dye;
    float clump=smoothstep(.27,.44,flecks)-.57*smoothstep(.77,.92,-flecks);
-   float foldShade=.06*foldLine-.146*clump+.08*ridges*closeness;
+   vec2 patches=floor(cotton*117.);
+   float checker=fract(sin(dot(patches,vec2(87.697,53.776)))*17369.);
+   float seam=step(.91,checker)*smoothstep(-.72,.62,flecks);
+   float foldShade=.092*foldLine-.216*clump+(.084*ridges+.118*seam)*closeness;
    outgoingLight*=.914+.065*smoothstep(-.08,.26,localCloth.y)+canvasMask*foldShade;
    outgoingLight+=vec3(.036,.046,.059)*fabricEdge;
    outgoingLight+=vec3(.032,.044,.056)*pow(max(0.,dot(bounce,normalize(vec3(.2,.84,.58)))),13.)*canvasMask;
@@ -1135,10 +1147,10 @@ export function modelFactory(T,audit){
  const templates=new Map();
  function operator(ally,variant){
   const g=new T.Group(),body=group(g,0,.94,0),legs=[];
-  const suit=(ally?[0x526b80,0x465c70,0x374e64]:[0xba9369,0xb99670,0xa47955])[variant];
-  const trim=ally?0x8298a5:0xd1ae82,pants=ally?0x34495d:0x6d5847,vest=ally?0x233441:0x493b32;
-  const band=ally?0x42d5fe:0xf06739,edge=ally?0x96eefb:0xffbc74;
-  const {link,oval,box,contour,shell,done,sweep}=batch(body);
+  const tint=CAST_COLORS[+!ally],suit=tint.suit[variant];
+  const {trim,pants,vest,band,edge}=tint;
+  const panel=batch(body);
+  const {link,oval,box,contour,shell,done,sweep}=panel;
   // The waist narrows between the folded hem and the chest. Keep the
   // weight on the pelvis and let the shoulder silhouette change with gait.
   contour([[-.162,0,.026,.288,.206,.52],[-.12,0,.021,.368,.273,.81,.045],
@@ -1335,6 +1347,7 @@ export function modelFactory(T,audit){
    h.oval(.072,.048,-.157,.031,.021,.017,black);
   }
   outfitDetail(h,{link,box},cap,hood,ally,variant);
+  castRegalia(panel,h,ally,variant);
   h.done();
   // Each uniform also has a different outline from the rear.
   for(const k of [-1,1]){
@@ -1394,6 +1407,7 @@ export function modelFactory(T,audit){
      [[0,.055,.03],[.43,.061,.028],[.72,.057,.027],[1,.033,.023,.69]],0x393f41,7);
    }
    lower.link([x-.044*k,y+.006,z],[x-.053*k,y+.059,z-.054],.039,.035,steel,true);
+   castCuffs(lower,k,elbow,wrist,ally,variant);
    lower.done().position.copy(arm.position).multiplyScalar(-1);
   }
 
@@ -1422,6 +1436,9 @@ export function modelFactory(T,audit){
    b.shell(0,.001,-.123,.134,.151,.033,.03,steel);
    for(let j=-1;j<=1;j++)b.box(0,.03*j,-.142,.084,.009,.009,carbon);
    const shoe=group(knee,.018*k,-.355,.043);shoe.name='Boot';
+   b.box(k*.073,-.009,-.11,.018,.077,.027,trim,[.17,0,.12*k]);
+   b.box(k*.076,.013,-.122,.021,.018,.013,band);
+   b.box(0,-.057,-.132,.068,.008,.014,trim);
    b.done().scale.set(.881,1,.92);
    const boot=batch(shoe);
    boot.contour([[-.067,0,-.047,.154,.278],[0,0,-.029,.155,.226],[.052,0,.002,.146,.168],[.128,0,.004,.156,.171]],carbon,12,.65);
@@ -1432,6 +1449,11 @@ export function modelFactory(T,audit){
     boot.box(0,-.091,-.177+j*.056,.163,.015,.027,carbon);
    }
    boot.link([0,.107,.004],[0,.135,.004],.161,.177,trim);
+   for(const s of [-1,1]){
+    boot.box(s*.076,-.035,-.066,.009,.025,.189,vest);
+    boot.box(s*.078,-.008,.04,.008,.04,.029,trim,[.31,0,0]);
+    boot.box(s*.082,-.054,-.121,.008,.014,.061,trim);
+   }
    boot.done().scale.set(.882,1,.962);legs.push({hip,knee});
   }
 
@@ -1480,20 +1502,20 @@ export function modelFactory(T,audit){
    g.position.set(poseAt.x,poseAt.y||0,poseAt.z);
    const gap=a.yaw-g.rotation.y;
    g.rotation.y+=Math.atan2(Math.sin(gap),Math.cos(gap))*(1-Math.exp(-dt*21));
-   const {phase,speed,tilt,forward,drop}=steps.step(poseAt,dt,g.rotation.y,studio,floor);
+   const {phase,speed,tilt,forward,drop,crouch}=steps.step(poseAt,dt,g.rotation.y,studio,floor);
    const gait=sin(phase),breathe=sin(t*2.3+id);
    const lead=T.MathUtils.clamp(Math.atan2(sin(gap),cos(gap)),-.39,.39);
    const lift=.024*speed*cos(phase*2-.32)+.009*breathe;
    sleeveR.rotation.set(lift+.109*snap+.219*pose+.46*reach,-.08*pose+.042*lead,-.18*pose-.21*reach);
    sleeveL.rotation.set(.91*lift+.099*snap-.365*after-.41*reach,.301*pose+.041*lead,.144*after-.2*reach+.026*gait*speed);
-   body.position.y=.929+(.026*Math.abs(gait)-.014)*speed+.005*breathe-Math.min(.068,drop*.51);
+   body.position.y=.929-.404*crouch+(.026*Math.abs(gait)-.014)*speed+.005*breathe-Math.min(.068,drop*.51);
    body.position.x=.018*speed*gait+.168*tilt;
-   body.position.z=.021*follow;
-   body.rotation.x=.048*follow-.047-(.045+.069*forward)*speed+(a.cast?.released?.19:a.cast?-.14:0);
+   body.position.z=.021*follow+.072*crouch;
+   body.rotation.x=-.188*crouch+.048*follow-.047-(.045+.069*forward)*speed+(a.cast?.released?.19:a.cast?-.14:0);
    body.rotation.z=.039*speed*cos(phase)-tilt;
    body.rotation.y=.087*gait*speed+.24*lead+.68*tilt;
-   head.rotation.set(.058-.034*follow+.095*speed+.013*breathe,.67*lead-.066*gait*speed-.55*tilt+.038*sin(t*1.7+id),-.62*body.rotation.z);
-   marker.rotation.y=t*2.4;
+   head.rotation.set(.058+.153*crouch-.034*follow+.095*speed+.013*breathe,.67*lead-.066*gait*speed-.55*tilt+.038*sin(t*1.7+id),-.62*body.rotation.z);
+   marker.position.y=2.114-.43*crouch;marker.rotation.y=t*2.4;
   }
   function highlight(){
    if(!prop.geometry.boundingBox)prop.geometry.computeBoundingBox();
@@ -1671,7 +1693,8 @@ export function modelFactory(T,audit){
  // Cuffs follow the wrist. The far end is constrained in camera space:
  // a rotating hand can never pull a cut-off sleeve across the lens.
  function animatedSleeve(parent,anchor,radius,side,short=false){
-  const {link,done,contour,box,shell}=batch(parent,cuffFabric);
+  const cuffArt=batch(parent,cuffFabric);
+  const {link,done,contour,box,shell}=cuffArt;
   const section=(y,w,d,light=1,ruffle=.008,offset=0,z=0)=>[y,offset*side,z,radius*w,radius*d,light,ruffle];
   // Model a flattened wrist, an asymmetric forearm and compression folds.
   // Section offsets keep the inner seam straighter than the outer elbow.
@@ -1690,6 +1713,7 @@ export function modelFactory(T,audit){
   const drape=[0,0,.006,.013,.018,.008,-.007,-.019,-.018,.007,.029,.023,.007,-.026,-.032,-.023,0,0];
   folds.forEach((row,i)=>row.push(drape[i]*side));
   contour(folds,0x47565d,24,.93);
+  saltCuff(cuffArt,section,side,radius);
   const signed=t=>Math.sign(t)*Math.pow(Math.abs(t),.93);
   for(const a of [.66,.73,2.24,4.03,4.124,5.53]){
    let previous;

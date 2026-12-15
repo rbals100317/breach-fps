@@ -12,7 +12,7 @@ export function createFootwork(T,id,left,right){
  const goal=new T.Vector3(),joint=new T.Vector3(),axis=new T.Vector3(),vector=new T.Vector3();
  const worldShin=new T.Quaternion(),offset=new T.Quaternion(),angles=new T.Euler();
  let prevX,prevZ,since=0;
- const state={speed:0,phase:id*.76,across:0,forward:1,tilt:0,drop:0};
+ const state={speed:0,phase:id*.76,across:0,forward:1,tilt:0,drop:0,crouch:0};
  function clear(){
   prevX=prevZ=undefined;since=0;
   state.speed=state.across=state.tilt=state.drop=0;state.phase=id*.76;state.forward=1;
@@ -41,6 +41,7 @@ export function createFootwork(T,id,left,right){
    }
    state.phase=(state.phase+dt*min(4.85,a.move||0)*3.04)%cycle;
   }
+  const crouch=state.crouch=reset?Number(!!a.crouch):damp(state.crouch,Number(!!a.crouch),17,dt);
   const {speed,phase,across,forward}=state;
   const lateral=across*speed,drive=forward*speed;
   state.tilt=lateral*.103;
@@ -55,18 +56,19 @@ export function createFootwork(T,id,left,right){
    const lift=swing*speed;
    const reach=sign*stride*lateral;
    const x=sign*(.172+.023*(1-speed)+reach*(reach<0?.071:.163)+abs(lateral)*.024*lift);
-   const z=.014+sign*(.088*(1-speed)+lateral*.089)-.316*stride*drive;
+   const z=.014+.068*crouch+sign*(.088*(1-speed)*(1-.64*crouch)+lateral*.089)-.316*stride*drive*(1-.46*crouch);
    let surface=0;
    if(floor&&abs(a.x)>37){
     const h=floor(a.x+cs*x+sn*z,a.z+cs*z-sn*x)-(a.y||0);
     surface=clamp(h,-.166,.202);
    }
-   const y=.098+.129*lift+surface;
+   const y=.098+.129*lift*(1-.66*crouch)+surface;
    const radius2=(x-hip.position.x)**2+z*z;
    const maxHeight=Math.sqrt(max(.01,(A+B-.003)**2-radius2));
-   hip.position.y=min(.861+.011*lift,y+maxHeight);
-   state.drop=max(state.drop,.861-hip.position.y);
-   goal.set(x-hip.position.x,y-hip.position.y,z);
+   hip.position.y=min(.861-.404*crouch+.011*lift,y+maxHeight);
+   hip.position.z=.072*crouch;
+   state.drop=max(state.drop,.861-.404*crouch-hip.position.y);
+   goal.set(x-hip.position.x,y-hip.position.y,z-hip.position.z);
    const length=goal.length();
    axis.copy(goal).multiplyScalar(1/length);
    const depth=(A*A-B*B+length*length)/(2*length);

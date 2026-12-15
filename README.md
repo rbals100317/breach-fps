@@ -1,8 +1,29 @@
-# BREACH 6.8.1 · FRONTLINE 64
+# BREACH 7.0 · FRONTLINE 64
 
 **[솔트윈드 32 대 32 출격](https://rbals100317.github.io/breach-fps/?mode=frontline)**　·　[기존 로비](https://rbals100317.github.io/breach-fps/?mode=classic)　·　[오프라인 실행판](https://rbals100317.github.io/breach-fps/BREACH.html)
 
 키보드와 마우스로 플레이하는 1인용 3D FPS입니다. 솔트윈드에서는 플레이어 한 명과 아군 봇 31명이 상대 봇 32명과 겨룹니다. 한 팀은 4인 분대 8개로 구성됩니다. 모든 대원의 움직임과 경기 판정을 브라우저에서 처리합니다.
+
+## 7.0 · 솔트윈드와 대원
+
+[대원 6명 보기](https://rbals100317.github.io/breach-fps/?mode=frontline&tab=crew)　·　[장비](https://rbals100317.github.io/breach-fps/?mode=frontline&tab=gear)　·　[차량](https://rbals100317.github.io/breach-fps/?mode=frontline&tab=vehicles)　·　[전장 조명 설정](https://rbals100317.github.io/breach-fps/?mode=frontline&tab=settings)
+
+![솔트윈드의 해질녘과 한낮, 대원과 차량 및 장비 미리보기](docs/saltwind-70.webp)
+
+위쪽은 소프트웨어 3D로 그린 전장 둘러보기와 출격 장면입니다. 아래쪽은 게임 안에서 회전해 볼 수 있는 모형입니다.
+
+- **대원** 창에서 아군 노바·에코·플린트와 적군 카이트·오닉스·고스트를 확인할 수 있습니다. 상반신과 전신을 바꿔 보고 360° 화면에서 회전해 보세요. 대원 창은 미리보기 전용입니다.
+- **설정 → 전장 조명**에서 한낮, 노을, 흐린 날을 고릅니다. 선택은 이 브라우저에 저장됩니다. 전장 둘러보기와 경기에서 하늘, 산, 지면과 장비의 색이 함께 바뀝니다. WebGL 2에서는 수면과 유리의 반사도 달라집니다.
+- 도로 표지와 가로등, 해안 절벽과 등대, 해상의 조사선, 경사와 수관에 따른 지면 음영을 추가했습니다. 건물 일부가 부서지면 그 부분과 겹치는 그림자를 다시 계산합니다.
+- 대원마다 머리와 어깨, 가방 모양을 다르게 만들고, 앉을 때는 무릎을 굽혀 발이 지면을 따라가게 했습니다. 가까운 대원의 복장과 1인칭 장비 모델은 기존 모드와 공유합니다.
+- 총기 7종에 각기 다른 입체 장식과 금속 표면을 적용하고 장갑, 소매와 손목 장비를 다듬었습니다. 차량 4종에는 차체 도색과 창문, 바퀴, 적재물 묘사를 더했습니다. 의료 가방, 펄스, 충격 수류탄과 아크 브레이커도 장비 창에서 돌려 볼 수 있습니다.
+
+### 성능 확인
+
+- 높은 화질로 동일한 주행 경로 240개 시점을 조사했습니다. WebGL 2에서 고정 지형과 구조물의 삼각형 수 중앙값은 6.8.1의 48,452개에서 7.0의 39,071개로 줄었습니다. 인접한 삼각형은 색상과 표면 좌표까지 일치하는 꼭짓점만 공유합니다. 이 수치는 화면의 초당 프레임 수와 별개입니다.
+- 전장과 건물은 두 번의 그리기 요청으로 처리합니다. 대원과 차량은 가까이 있을 때만 세밀하게 표시합니다. WebGL 2의 근거리 이동 그림자는 성능 모드에서 꺼집니다.
+- 소프트웨어 3D는 가려진 영역을 건너뛰고, 가능하면 내장 WebAssembly로 화면을 그립니다. WebAssembly를 사용할 수 없는 경우 JavaScript로 처리합니다. 연기와 먼지는 글자와 분리한 저해상도 화면에서 합성합니다.
+- 기술 참고 자료로 [MDN의 WebGL 그리기 요청 묶기](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices#batch_draw_calls)와 [Three.js의 인덱스 버퍼](https://threejs.org/docs/pages/BufferGeometry.html#index)를 사용했습니다.
 
 ## 6.8 업데이트
 
@@ -212,7 +233,7 @@ V8에서 자바스크립트 검사 364개를 통과했습니다. 3D 공간 계�
 
 ## 기존 버전과 바로가기
 
-아래 링크는 공개 서버의 버전을 엽니다. 이 패키지에서 6.8.1을 실행하려면 내려받은 HTML을 열거나 위의 소스 실행 방법을 사용하세요.
+아래 링크는 공개 서버의 버전을 엽니다. 이 패키지에서 7.0을 실행하려면 내려받은 HTML을 열거나 위의 소스 실행 방법을 사용하세요.
 
 **[게임 시작](https://rbals100317.github.io/breach-fps/)**　·　[3D 모델 확대](https://rbals100317.github.io/breach-fps/#studio)　·　[소리 비교](https://rbals100317.github.io/breach-fps/#audio)　·　[대원 확대](https://rbals100317.github.io/breach-fps/#crew)　·　[발사 장면](https://rbals100317.github.io/breach-fps/#fire)　·　[폭발 장면](https://rbals100317.github.io/breach-fps/#effects)
 

@@ -1,3 +1,4 @@
+import {saltOrbCase} from './front-relics.js';
 import {saltRandom} from './saltwind.js';
 
 // Keep each surviving wall in its original UV space. Stretching an entire
@@ -210,6 +211,5 @@ export function saltOrb(m,o,t){
   const point=u=>[o.x+(to.x-o.x)*u,o.y+(to.y-o.y)*u+Math.sin(u*Math.PI)*3.2,o.z+(to.z-o.z)*u];
   const [x,y,z]=point(k);
   m.setOrigin(0,0,0);m.beam(point(Math.max(0,k-.11)),point(k),.034,0xffc342);
-  m.setOrigin(x,y,z,t*11);m.cone(0,-.17,0,.17,.17,.33,0x29415b,6);
-  m.cone(0,-.06,0,.19,.19,.13,0xffcb43,6);
+  m.setOrigin(x,y,z,t*11);saltOrbCase(m,!m.eye||((x-m.eye.x)**2+(z-m.eye.z)**2)<9);
 }

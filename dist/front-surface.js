@@ -16,7 +16,7 @@ export function saltYards(g){
       const x=i*8,z=j*8;
       if(Math.abs(i)+Math.abs(j)>10||Math.abs(p.x+x)<50&&Math.abs(p.z+z)>39)continue;
       rect(x,z,8,8,'#524f4c');
-      const v=Math.floor(131+rand()*25),t=dock?v-4:v+8;
+      const v=Math.floor(133+rand()*14),t=dock?v-4:v+8;
       rect(x+.13,z+.15,7.82,7.83,'rgb('+t+','+v+','+(v-(dock?0:12))+')');
       rect(x+.15,z+.15,7.73,.19,'#e6e5d980');
       if(rand()<.26)rect(x+.34,z+1.1,3+rand()*4,2+rand()*4,'#2734371a');
@@ -46,7 +46,7 @@ export function saltAsphalt(g,map){
     strip(0,-a,l,2*a,base);
     for(let x=0;x<l;x+=9+rand()*16){
       const w=3+rand()*6,v=(rand()-.5)*a*.83;
-      strip(x,v-w*.5,2.4+rand()*11,w,rand()<.5?'#d3c6ad10':'#1f293122');
+      strip(x,v-w*.5,2.4+rand()*11,w,rand()<.5?'#d3c6ad0b':'#1f293113');
       strip(x,v-w*.5,.21,w,'#22252559');
       if(rand()<.46){
         let z=rand()*a-a*.5;
@@ -126,7 +126,7 @@ export function saltWeather(g,make){
   g.save();g.resetTransform();g.globalCompositeOperation='overlay';
   g.fillStyle=g.createPattern(layer,'repeat');g.fillRect(0,0,g.canvas.width,g.canvas.height);
   for(let i=0,j=0;i<land.length;i++,j+=4){
-    p[j]=p[j+1]=p[j+2]=128+land[i]*22;
+    p[j]=p[j+1]=p[j+2]=128+land[i]*16;
   }
   ctx.putImageData(im,0,0);
   g.scale(2.625,2.875);

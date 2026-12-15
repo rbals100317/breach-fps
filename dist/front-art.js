@@ -1,8 +1,9 @@
+import {saltRelief,saltCanopies,saltOffshore,saltAprons,saltLightPrint,saltLampposts} from './front-vista.js';
 import {saltQuays,saltQuayFace,saltBeacon} from './front-harbour.js';
 import {saltYards,saltAsphalt,saltSea,saltWeather} from './front-surface.js';
 import {saltGrove,saltVerge} from './front-grove.js';
-import {saltTyre,saltCrawler,saltCoachwork,saltCases,saltRelay} from './front-outfit.js';
-import {saltOperator} from './front-cast.js';
+import {saltTyre,saltCrawler,saltCoachwork,saltCases,saltRelay,saltLivery} from './front-outfit.js';
+import {saltOperator,saltFar} from './front-cast.js';
 import {coastLanes,coastRock,coastField,coastSky,coastFace,coastHall,COAST_W,COAST_H} from './front-coast.js';
 import {saltRemains,saltFall,saltOrb} from './front-ruins.js';
 import {saltBurst} from './front-bursts.js';
@@ -28,11 +29,15 @@ export function saltSurface(map,scale=2){
     const x=(rnd()>.5?-1:1)*(90+630*rnd()),z=rnd()*1100-550;
     g.save();g.translate(x,z);g.rotate(Math.round(rnd()*4)*Math.PI/4);
     const w=50+rnd()*70,d=33+rnd()*49;
-    rect(0,0,w,d,rnd()<.45?'#d7aa594c':'#69905480');
-    for(let j=1;j<d;j+=3.7)rect(0,j,w,1,'#584d3225');
+    const grain=g.createLinearGradient(0,0,w,0);
+    const gold=rnd()<.45;
+    for(const [at,alpha] of [[0,'00'],[.14,'52'],[.78,'65'],[1,'00']])grain.addColorStop(at,(gold?'#e7b95f':'#527241')+alpha);
+    rect(0,0,w,d,grain);
+    for(let j=1;j<d;j+=3.7)rect(0,j,w,1,'#584d3214');
     g.restore();
   }
   saltYards(g);
+  saltAprons(map,g);
   saltSea(g);
   for(const z of [-270,0,270]){
     const r=z?13:40;
@@ -54,10 +59,8 @@ export function saltSurface(map,scale=2){
       rect(p.x+33,p.z+1.9*i,3,.8,'#fff9df99');
     }
   }
-  for(const t of map.trees){
-    g.fillStyle='#11242b43';g.beginPath();g.ellipse(t.x-t.h*.32,t.z-t.h*.446,t.h*.59,t.h*(t.tone>.67?.28:.167),.947,0,7);g.fill();
-    g.fillStyle='#13282a3b';g.beginPath();g.ellipse(t.x,t.z,t.h*.21,t.h*.173,.94,0,7);g.fill();
-  }
+  saltLightPrint(map,g);
+  saltCanopies(map,g,saltCanvas);
   for(const b of map.blocks){
     if(b.type!=='rock')continue;
     const x=b.x-b.w/2,z=b.z-b.d/2,dx=-b.h*.56,dz=-b.h*.78;
@@ -66,13 +69,28 @@ export function saltSurface(map,scale=2){
     rect(x-.8,z-.8,b.w+1.6,b.d+1.6,'#16233744');
   }
   saltWeather(g,saltCanvas);
+  saltRelief(map,g,saltCanvas);
   return c;
 }
 
-export function saltSky(){return coastSky(saltCanvas);}
+export function saltSky(light){return coastSky(saltCanvas,light);}
 
 // Geometry is emitted as compact, equally lit triangles. Tile detail is
 // selected before submitting a batch to either renderer.
+// Shared unit rings avoid repeating sin/cos for every generated prop.
+const saltCircles=new Map();
+function saltCircleSamples(n){
+  if(!saltCircles.has(n)){
+    const data=new Float64Array(n*4);
+    for(let i=0;i<n;i++){
+      const a=2*Math.PI*(i+1)/n;
+      data.set([Math.cos(a),Math.sin(a),Math.sin(a+.33),Math.cos(a+.33)],i*4);
+    }
+    saltCircles.set(n,data);
+  }
+  return saltCircles.get(n);
+}
+
 export class SaltMesh {
   constructor(){
     this.xyz=[];this.rgb=[];this.setOrigin(0,0,0);
@@ -102,8 +120,8 @@ export class SaltMesh {
     const a=this.pos(x-u,y-v,z-t),b=this.pos(x+u,y-v,z-t),c=this.pos(x+u,y-v,z+t),e=this.pos(x-u,y-v,z+t);
     const f=[a[0],a[1]+h,a[2]],i=[b[0],b[1]+h,b[2]],j=[c[0],c[1]+h,c[2]],k=[e[0],e[1]+h,e[2]];
     const sx=.14*this.cos+.2*this.sin,sz=.2*this.cos-.14*this.sin;
-    // Skip occluded sides of moving boxes before sending them to the
-    // software path. Uncached WebGL and reusable scenery retain every side.
+    // Skip back faces of moving boxes for a known camera. Reusable
+    // scenery and gallery models keep all sides for future views.
     if(!this.eye||this.eyeZ<z-t)this.quad(a,b,i,f,color,.78-sz);
     if(!this.eye||this.eyeZ>z+t)this.quad(c,e,k,j,color,.78+sz);
     if(!this.eye||this.eyeX>x+u)this.quad(b,c,j,i,color,.78+sx);
@@ -113,11 +131,11 @@ export class SaltMesh {
   }
   cone(x,y,z,r,top,h,color,n=7,cap=true){
     let a=this.pos(x+r,y,z),b=this.pos(x+top,y+h,z);
-    const center=this.pos(x,y+h,z);
-    for(let i=1;i<=n;i++){
-      const ang=2*Math.PI*i/n,dx=Math.cos(ang),dz=Math.sin(ang);
+    const center=this.pos(x,y+h,z),ring=saltCircleSamples(n);
+    for(let i=0;i<n*4;i+=4){
+      const dx=ring[i],dz=ring[i+1];
       const c=this.pos(x+r*dx,y,z+r*dz),d=this.pos(x+top*dx,y+h,z+top*dz);
-      const l=.83+.24*Math.sin(ang+Math.atan2(this.sin,this.cos)+.33);
+      const l=.83+.24*(ring[i+2]*this.cos+ring[i+3]*this.sin);
       this.tri(a,c,d,color,l);if(top)this.tri(a,d,b,color,l);
       if(cap&&top)this.tri(b,d,center,color,1.1);
       a=c;b=d;
@@ -492,6 +510,7 @@ export function saltTiles(map){
     if(halls.length)halls[0].landmark=true;
   }
   coastLanes(map,tiles,SaltMesh);
+  saltLampposts(map,tiles,SaltMesh);
   const bridge=new SaltMesh();saltBridge(bridge,map);
   for(const t of tiles){
     t.y=map.height(t.x,t.z);t.index=tiles.indexOf(t);t.version=map.tileVersions[t.index];
@@ -513,7 +532,7 @@ export function saltTiles(map){
   }
   const distant=new SaltMesh();
   saltBridge(distant,map,true);
-  return {tiles,bridge:{...bridge.pack(),distant:distant.pack()}};
+  return {tiles,bridge:{...bridge.pack(),distant:distant.pack(),sea:saltOffshore(SaltMesh)}};
 }
 
 
@@ -571,7 +590,13 @@ function saltShell(m,base,roof,color,glass=false){
     if(glass){
       const mid=(l,h)=>[l[0]*.4+h[0]*.6,l[1]*.4+h[1]*.6,l[2]*.4+h[2]*.6];
       const q=mid(p,old),r=mid(a[i],b[i]);
-      m.quad(p,a[i],r,q,0x162938,shade);m.quad(q,r,b[i],old,color,shade);
+      const lerp=(u,v,t)=>[u[0]+t*(v[0]-u[0]),u[1]+t*(v[1]-u[1]),u[2]+t*(v[2]-u[2])];
+      const l=lerp(p,old,.23),k=lerp(a[i],b[i],.28);
+      const l2=lerp(p,old,.79),k2=lerp(a[i],b[i],.95);
+      m.quad(p,a[i],k,l,0x17222b,shade);
+      m.quad(l,k,r,q,0x264256,shade);
+      m.quad(q,r,k2,l2,color,shade);
+      m.quad(l2,k2,b[i],old,0x89adbb,shade);
     }else m.quad(p,a[i],b[i],old,color,shade);
     m.tri(top,old,b[i],color,1.1);p=a[i];old=b[i];
   }
@@ -586,7 +611,7 @@ export function saltRide(m,c,detail,t,map,close=detail){
   const dx=Math.cos(c.yaw),dz=Math.sin(c.yaw);
   const rise=(x,z)=>(map.height(c.x+x,c.z+z)-map.height(c.x-x,c.z-z))*.25;
   m.setOrigin(c.x,c.y,c.z,c.yaw,rise(2*dx,2*dz),rise(-2*dz,2*dx));
-  if(c.type==='vector'){saltVector(m,c,detail,t);if(close)saltCrawler(m,c);return;}
+  if(c.type==='vector'){saltVector(m,c,detail,t);if(close){saltCrawler(m,c);saltLivery(m,c,6,3.8);}return;}
   // An octagonal contact patch follows the grade without hiding the tyres.
   const x=w*.51,v=z+.18;
   if(!c.studio)m.quad(m.pos(-x,.026,-v*.73),m.pos(x,.026,-v*.73),m.pos(x,.026,v*.73),m.pos(-x,.026,v*.73),0x363b39);
@@ -681,7 +706,7 @@ export function saltRide(m,c,detail,t,map,close=detail){
       m.box(wx,radius*2+.162,edge,1.111,.066,.438,body);
     }
   }
-  if(close)saltCoachwork(m,c,w,d);
+  if(close){saltCoachwork(m,c,w,d);saltLivery(m,c,w,d);}
   m.box(-w*.507,.594,0,.225,.192,d+.083,black);
   m.box(w*.506,.663,0,.184,.167,d,black);
   m.box(w*.506,.982,0,.076,.309,.846,black);
@@ -692,7 +717,7 @@ export function saltRide(m,c,detail,t,map,close=detail){
 }
 
 export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,sight=null){
-  m.count=0;m.eye=software?cam:null;m.setOrigin(0,0,0);
+  m.count=0;m.eye=software||sight?cam:null;m.setOrigin(0,0,0);
   const t=game.time,dist=b=>Math.hypot(b.x-cam.x,b.z-cam.z);
   const co=Math.cos(cam.yaw),si=Math.sin(cam.yaw);
   const slope=Math.tan(cam.fov*.5)*(cam.aspect||1.9)+Math.abs(cam.pitch)*.7;
@@ -738,14 +763,7 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
     if(d>340||d<.61)continue;
     if(d<(software?45:78)){
       saltOperator(m,a,d<(software?18:45));
-    }else{
-      const dy=a.crouch?-.41:0;
-      m.setOrigin(a.x,a.y+a.jump,a.z,a.yaw);
-      m.box(0,1.13+dy,0,.44,.698,.57,a.team?0x774e41:0x354c5c);
-      m.box(0,1.66+dy,0,.357,.375,.377,0x202b32);
-      m.box(.021,1.368+dy,0,.267,.132,.72,a.team?0xff7641:0x42dce2);
-      for(const s of [-1,1])m.box(.139*Math.sin(a.step)*s*Math.min(1,a.move*.19),.422+dy*.5,s*.145,.235,.855+dy,.225,0x263139);
-    }
+    }else saltFar(m,a);
   }
   for(const c of game.cars){
     if(c.hp<=0||!visible(c)||dist(c)>495||!cam.overview&&dist(c)<=c.r+.22)continue;
