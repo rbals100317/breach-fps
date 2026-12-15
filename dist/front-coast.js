@@ -1,3 +1,4 @@
+import {frontStars} from './front-night.js';
 import {saltQuayAtlas,saltQuayFace} from './front-harbour.js';
 import {saltNursery} from './front-grove.js';
 // Original Saltwind district finishes. Each projection stays on its own
@@ -321,17 +322,18 @@ export function coastField(make){
 }
 
 export function coastSky(make,mood='day',pixelsOnly=false,trench=false){
-  const dusk=mood==='sunset',rain=mood==='cloud';
+  const dusk=mood==='sunset',rain=mood==='cloud',moon=mood==='moon';
   const w=4096,h=896,canvas=make(w,h),ctx=canvas.getContext('2d');
   const clamp=v=>Math.max(0,Math.min(1,v));
   const far=ctx.createLinearGradient(0,0,0,h*.807);
-  const ramp=dusk?['#17234b','#303d69','#695f8d','#d7877b','#ffb76d','#ffdba2']:
+  const ramp=moon?['#030a1c','#07172d','#122d51','#294a71','#526b87','#c18977']:dusk?['#17234b','#303d69','#695f8d','#d7877b','#ffb76d','#ffdba2']:
     rain?['#263c50','#455d71','#758e9e','#a7bac1','#c5d6d9','#e1ebed']:
     trench==='dust'?['#204566','#316180','#7396a5','#cfbb9c','#eec38c','#f5d595']:
     trench?['#203549','#354e5d','#677d82','#9ea7a0','#dbcaac','#ffcd8f']:
     ['#1e4369','#255a84','#5088ac','#89b4c9','#d1dfe0','#f8c890'];
   [.0,.2,.51,.72,.871,1].forEach((at,i)=>far.addColorStop(at,ramp[i]));
   ctx.fillStyle=far;ctx.fillRect(0,0,w,h);
+  if(moon)frontStars(ctx,w,h);
   // Cirrus above a second, billowing cloud bank. Advect the noise along
   // the coast, fading towards the zenith and the horizon.
   const field=coastNoise(2048,512,26122,128,1,.625),light=make(2048,480),g=light.getContext('2d');
@@ -348,7 +350,10 @@ export function coastSky(make,mood='day',pixelsOnly=false,trench=false){
     const gap=Math.abs(x-sun),warm=clamp(1-Math.min(gap,2048-gap)/414)*clamp(t*1.83);
     const shadow=clamp(.53+ridge*.86+.55*(1-rim)-t*.28);
     const value=227-57*shadow+42*rim;
-    if(dusk){
+    if(moon){
+      const navy=17+38*rim+shadow*6+t*13;
+      d[o]=navy*.75;d[o+1]=navy*.97+9;d[o+2]=navy*1.32+21;
+    }else if(dusk){
       const edgeLight=clamp(rim*.62+t*.73+warm*.48-.5),hue=value*.68-49;
       d[o]=hue+143*edgeLight;d[o+1]=hue*.82+73*edgeLight;d[o+2]=hue+36-9*edgeLight;
     }else if(rain){
@@ -360,7 +365,7 @@ export function coastSky(make,mood='day',pixelsOnly=false,trench=false){
     d[o+3]=fade*clamp(cloudiness+upper*.23)*242;
   }
   g.putImageData(cloud,0,0);ctx.drawImage(light,0,9,w,668);
-  for(const x of [sun*2,w+sun*2]){
+  if(!moon)for(const x of [sun*2,w+sun*2]){
     const y=dusk?554:484;
     const glow=ctx.createRadialGradient(x,y,0,x,y,812);
     const stops=dusk?[[0,'#fffdeb'],[.023,'#fff9d1'],[.025,'#fff0aed9'],[.057,'#ffcc7ec2'],[.217,'#ff975c7d'],[.55,'#fd616633'],[1,'#c2395b00']]:
@@ -404,10 +409,12 @@ export function coastSky(make,mood='day',pixelsOnly=false,trench=false){
       }
     }
   }
-  if(dusk||rain)for(let i=0;i<pixels.length;i+=4){
+  if(dusk||rain||moon)for(let i=0;i<pixels.length;i+=4){
     if(!pixels[i+3])continue;
     const a=pixels[i],b=pixels[i+1],c=pixels[i+2];
-    if(dusk){
+    if(moon){
+      pixels[i]=a*.31+1;pixels[i+1]=b*.38+1;pixels[i+2]=c*.47+11;
+    }else if(dusk){
       pixels[i]=a*1.09+28;pixels[i+1]=b*.682+10;pixels[i+2]=c*.538+32;
     }else{
       pixels[i]=a*.79+20;pixels[i+1]=b*.8+19;pixels[i+2]=c*.86+16;
@@ -416,7 +423,7 @@ export function coastSky(make,mood='day',pixelsOnly=false,trench=false){
   const ranges=make(w,384);ranges.getContext('2d').putImageData(cliffs,0,0);
   ctx.drawImage(ranges,0,h-384);
   const image=ctx.getImageData(0,0,w,h);
-  if(trench){
+  if(trench&&!moon){
     // Horizon haze and uneven ribbons of drifting smoke are baked once,
     // so a full panorama has no per-frame transparency or extra draw calls.
     const p=image.data;

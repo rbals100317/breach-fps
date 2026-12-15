@@ -1,3 +1,4 @@
+import {frontStride,frontStrideReset,frontSteering} from './front-control.js';
 import {mirageInit,mirageFleet,mirageDeploy,mirageGoal,mirageReserve,mirageCapture} from './mirage-siege.js';
 import {FRONT_ROSTER} from './front-roster.js';
 import {SURGE,SURGE_AI,surgeStart,surgeTick,surgeLaunch,surgeFly,surgeAid,surgeRally} from './front-surge.js';
@@ -198,6 +199,7 @@ export class FrontMatch {
     return sel&&sel.owner===0&&!sel.busy?sel:this.map.rules.bases[0];
   }
   spawn(a,site,first=false,rally=null){
+    if(!a.bot)frontStrideReset(a);
     let pt=rally?{x:rally.x,y:rally.y,z:rally.z}:this.point(site,1.1,4,first?20:23);
     // Distribute reinforcements around occupied depots. Never displace a
     // confirmed squad rally, which already checked vehicle and foot clearance.
@@ -237,7 +239,7 @@ export class FrontMatch {
        this.cars.some(v=>v!==c&&v.hp>0&&this.distance(at,v)<6)))
       at=this.point(this.map.rules.bases[c.team],3,8,40);
     c.x=at.x;c.z=at.z;c.y=this.map.height(c.x,c.z);c.hp=c.max;c.driver=null;c.riders.length=0;
-    c.speed=0;c.yaw=c.team?Math.PI:0;c.wait=0;c.crashAt=0;c.slowed=0;c.left=this.time;c.hurt=-100;c.arcAt=0;c.savedUntil=0;c.odometer=0;
+    c.steer=0;c.speed=0;c.yaw=c.team?Math.PI:0;c.wait=0;c.crashAt=0;c.slowed=0;c.left=this.time;c.hurt=-100;c.arcAt=0;c.savedUntil=0;c.odometer=0;
     c.turret=c.yaw;c.tilt=-.015;c.flash=-50;c.heat=0;c.overheat=0;c.mainAt=0;c.bumpAt=0;
   }
   nearby(a){
@@ -251,7 +253,8 @@ export class FrontMatch {
   }
   board(a,c){
     if(!c||a.car||!a.alive||c.hp<=0||a.team!==c.team||c.riders.length>=c.seats)return false;
-    if(!c.driver)c.driver=a;
+    if(!a.bot)frontStrideReset(a);
+    if(!c.driver){c.steer=0;c.driver=a;}
     a.launcher=a.queued=a.crouch=false;a.patient=null;a.aid=0;
     a.burst=0;c.riders.push(a);a.car=c;a.jump=a.vy=a.reload=0;a.yaw=c.yaw;a.pitch=0;
     a.inCarUntil=this.time+3;a.way=null;a.navAt=0;a.stall=0;
@@ -263,7 +266,7 @@ export class FrontMatch {
     const seat=c.riders.indexOf(a);
     c.riders.splice(seat,1);a.car=null;
     const leaving=c.driver===a;
-    if(leaving){c.driver=null;c.speed=0;c.left=this.time;}
+    if(leaving){c.driver=null;c.steer=0;c.speed=0;c.left=this.time;}
     let pt=null;
     const free=(x,z)=>!this.map.blocked(x,z,.67)&&
       !this.actors.some(b=>b!==a&&b.alive&&!b.car&&Math.hypot(b.x-x,b.z-z)<1.45)&&
@@ -685,7 +688,7 @@ export class FrontMatch {
     const desired=brake?0:throttle*(throttle<0?.47:1)*limit;
     const accel=brake?45:throttle===0?11:desired*c.speed<0?29:boost?17:13;
     c.speed+=Math.max(-accel*dt,Math.min(accel*dt,desired-c.speed));
-    const steering=turn*(c.speed<-.8?-1:1)*dt*(a.bot?3.7:1.92-Math.abs(c.speed)*.019);
+    const steering=(c.speed<-.8?-1:1)*dt*(a.bot?turn*3.7:frontSteering(c,turn,dt));
     c.yaw+=steering;a.yaw=c.yaw;
     const d=c.speed*dt;
     const dx=Math.cos(c.yaw)*d,dz=Math.sin(c.yaw)*d;
@@ -721,18 +724,12 @@ export class FrontMatch {
       this.steer(a,dt,x,z,input.fast,input.jump);
       if(!a.car)return;
       // Zoom holds the view in world space while the driver steers.
-      c.turret=(input.ads?heading:c.yaw)+(input.orbit||0);c.tilt=(input.tilt||0)-.015;
+      c.turret=(input.ads||input.independent?heading:c.yaw)+(input.orbit||0);c.tilt=(input.tilt||0)-.015;
       if(input.fire||input.tap)frontFire(this,a,c.turret,c.tilt);
       return;
     }
-    a.crouch=!!input.crouch;
     a.yaw=input.yaw??a.yaw;a.pitch=input.pitch??a.pitch;
-    if(input.jump&&a.jump===0&&!a.crouch)a.vy=5.5;
-    a.vy-=15*dt;a.jump=Math.max(0,a.jump+a.vy*dt);if(!a.jump)a.vy=0;
-    const run=input.fast&&!input.ads&&!input.fire;
-    const m=(a.crouch?3.6:run?10.8:input.ads?4.2:6.5)*(a.slowed>this.time?.38:1)*dt/Math.max(1,Math.hypot(x,z));
-    const c=Math.cos(a.yaw),s=Math.sin(a.yaw);
-    a.move=this.map.move(a,(x*c-z*s)*m,(x*s+z*c)*m)/dt;a.step+=a.move*dt*1.75;
+    frontStride(this.map,a,input,dt,this.time);
     if(surgeAid(this,a,input.aid&&!input.fire&&!input.fast&&!input.jump,dt,FRONT.tickets)){a.queued=false;return;}
     if(a.launcher){
       if(input.tap)a.queued=true;

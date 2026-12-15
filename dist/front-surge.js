@@ -1,3 +1,4 @@
+import {frontStrideReset} from './front-control.js';
 import {FRONT_ROSTER} from './front-roster.js';
 import {frontDig} from './front-earth.js';
 // Fixed-clock rules used exclusively by FRONTLINE.
@@ -108,6 +109,7 @@ export function surgeAid(g,a,held,dt,max){
   if(!b)return false;
   a.aid+=dt;
   if(a.aid+1e-6>=SURGE.aid){
+    if(!b.bot)frontStrideReset(b);
     Object.assign(b,{alive:true,revived:true,health:55,respawn:0,shield:g.time+1.1,
       target:null,way:null,navAt:0,orderAt:0,move:0,crouch:false,jump:0,vy:0,slowed:0,healed:g.time});
     a.points+=90;a.rescues++;a.patient=null;a.aid=0;g.stats.rescues++;

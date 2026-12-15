@@ -374,3 +374,23 @@
   #front[data-field=mirage] #frontFleet button{font-size:12px;gap:4px}
   #front[data-field=mirage] #frontFleet svg{width:34px}
 }
+
+/* Common preferences in the staging area and pause overlay. */
+#front #frTuning{width:min(548px,100%);padding:clamp(16px,2.5vh,28px);background:#071b29ee;box-shadow:0 18px 58px #02131e44}
+#frTuning>h2{margin:5px 0 15px;font-size:clamp(25px,3.7vh,38px)}
+.fr-tune-tabs,.fr-tune-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.fr-tune-tabs{margin-top:15px;border-bottom:1px solid var(--line)}
+#front .fr-tune-tabs button{background:none;color:#b2c6cd;padding:10px 2px 11px;font-size:14px;border:none;border-bottom:2px solid transparent;font-weight:750;flex:1}
+#front .fr-tune-tabs button:hover,#front .fr-tune-tabs button[aria-pressed="true"]{color:var(--aqua);border-bottom-color:var(--aqua);background:linear-gradient(transparent,#65ede612)}
+#front #frConfig .fr-config{margin:12px 0 10px;gap:12px 22px;border:0;padding:0;align-items:center}
+#front #frConfig input{display:block;margin:6px 0 0;height:24px;cursor:ew-resize}
+#front #frConfig select,#front #frTuning .fr-options select{height:38px;padding:0 9px;margin-top:5px;font-size:13px}
+#front .fr-tune-foot{border-top:1px solid var(--line);padding:10px 0 3px}
+#frTuneNote{font-size:12px;line-height:1.5;color:#c2d4db;word-break:keep-all}
+#front #frDefaults{border:1px solid #55717c;background:#162c39;color:var(--tint);padding:6px 11px;font-size:12px;white-space:nowrap}
+#front #frDefaults:hover{border-color:var(--aqua);color:var(--aqua)}
+@media(max-height:700px){
+ #frTuning .fr-kicker,#frTuning>h2{display:none}
+ #front .fr-tune-tabs{margin-top:8px}
+ #front #frConfig .fr-config{gap:8px 16px}
+}

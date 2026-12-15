@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="64대64 사막 공방전 미라지 91, 대형 점령전 애시폴과 솔트윈드, 기존 전장 5개, FRONTLINE 전용 총기 5종과 공용 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 7.3 — FRONTLINE 128</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=5140807cab41"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="64대64 사막 공방전 미라지 91, 대형 점령전 애시폴과 솔트윈드, 기존 전장 5개, FRONTLINE 전용 총기 5종과 공용 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 7.4 — FRONTLINE 128</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=ff79d60deeae"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
@@ -86,7 +86,7 @@
   <div class="fr-stage" id="frStage">
    <section role="tabpanel" id="frDeploy" aria-labelledby="frNav0" class="fr-pane">
     <div class="fr-brief">
-     <div class="fr-kicker"><i></i>FRONTLINE 7.3 &nbsp; / &nbsp; 64 vs 64</div>
+     <div class="fr-kicker"><i></i>FRONTLINE 7.4 &nbsp; / &nbsp; 64 vs 64</div>
      <div class="fr-fields" role="group" aria-label="전장 선택">
       <button type="button" data-battle="ashfall"><span>01</span>애시폴 1917</button>
       <button type="button" data-battle="saltwind"><span>02</span>솔트윈드</button>
@@ -194,15 +194,37 @@
     <div class="fr-kicker"><i></i>PREFERENCES</div>
     <h2>경기 설정</h2>
     <div class="fr-options">
-    <label>전장 조명<select id="frLight"><option value="day">한낮</option><option value="sunset">노을</option><option value="cloud">흐린 날</option></select></label>
+    <label>전장 조명<select id="frLight"><option value="day">한낮</option><option value="sunset">노을</option><option value="cloud">흐린 날</option><option value="moon">달빛 야간</option></select></label>
     <label>CPU 난이도<select id="frontDifficulty"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label>
     </div>
     <div id="frHost">
-    <div class="fr-config" id="frConfig">
-     <label><span>음량<output id="frVolume"></output></span><input id="frontVol" type="range" min="0" max="1" step=".05" value=".6"></label>
-     <label><span>마우스 감도<output id="frSensitivity"></output></span><input id="frontSense" type="range" min=".15" max="3" step=".05" value="1"></label>
-     <label>화질 <select id="frontQuality"><option value="auto">자동</option><option value="low">성능</option><option value="high">높음</option><option value="ultra">최고</option></select></label>
-     <label>성능 표시<select id="frMeter"><option value="off">끄기</option><option value="on">켜기</option></select></label>
+    <div id="frConfig">
+     <div class="fr-tune-tabs" role="group" aria-label="설정 분류">
+      <button type="button" aria-pressed="true" data-tune="image">화면 · 소리</button>
+      <button type="button" aria-pressed="false" data-tune="look">시점 · 감도</button>
+      <button type="button" aria-pressed="false" data-tune="move">이동 · 조작</button>
+     </div>
+     <div class="fr-config" data-options="image">
+      <label>화질<select id="frontQuality"><option value="auto">자동</option><option value="low">성능</option><option value="high">높음</option><option value="ultra">최고</option></select></label>
+      <label>정밀 음영 · 외곽선 보정<select id="frFX"><option value="auto">화질에 맞춤</option><option value="off">끄기</option></select></label>
+      <label>성능 표시<select id="frMeter"><option value="off">끄기</option><option value="on">켜기</option></select></label>
+      <label><span>음량<output id="frVolume"></output></span><input id="frontVol" type="range" min="0" max="1" step=".05" value=".6"></label>
+     </div>
+     <div class="fr-config" data-options="look" hidden>
+      <label><span>기본 감도<output id="frSensitivity"></output></span><input id="frontSense" type="range" min=".15" max="3" step=".05" value="1"></label>
+      <label><span>확대 감도<output id="frZoomRead"></output></span><input id="frZoom" type="range" min=".25" max="2" step=".05" value="1"></label>
+      <label><span>차량 감도<output id="frDriveSenseRead"></output></span><input id="frDriveSense" type="range" min=".25" max="2" step=".05" value="1"></label>
+      <label><span>시야각<output id="frFovRead"></output></span><input id="frFov" type="range" min="55" max="105" step="1" value="75"></label>
+      <label><span>화면 흔들림<output id="frMotionRead"></output></span><input id="frMotion" type="range" min="0" max="1.2" step=".05" value=".8"></label>
+      <label>마우스 상하 반전<select id="frInvert"><option value="off">끄기</option><option value="on">켜기</option></select></label>
+     </div>
+     <div class="fr-config" data-options="move" hidden>
+      <label>달리기 · Shift<select id="frRunMode"><option value="off">누르는 동안</option><option value="on">한 번 눌러 전환</option></select></label>
+      <label>앉기 · C / Ctrl<select id="frLowMode"><option value="off">누르는 동안</option><option value="on">한 번 눌러 전환</option></select></label>
+      <label>확대 · 우클릭<select id="frAimMode"><option value="off">누르는 동안</option><option value="on">한 번 눌러 전환</option></select></label>
+      <label>차량 시점<select id="frDriveMode"><option value="follow">차체 따라가기</option><option value="free">시선 방향 유지</option></select></label>
+     </div>
+     <div class="fr-tune-foot"><small id="frTuneNote"></small><button type="button" id="frDefaults">기본값 복원</button></div>
     </div>
     </div>
     <small id="frontBackend"></small>
@@ -287,7 +309,7 @@
    </div>
     <div class="fr-grid" id="frKeys" role="tabpanel" aria-labelledby="frSub0">
      <div><b>이동 · 시점</b><span>WASD · 마우스 / 방향키</span></div>
-     <div><b>차량 승하차</b><span>E</span></div>
+     <div><b>승하차 · 차량 시점 복귀</b><span>E · Z</span></div>
      <div><b>가속 · 달리기</b><span>Shift</span></div>
      <div><b>제동 · 점프</b><span>Space</span></div>
      <div><b>충격 수류탄</b><span>G</span></div>
@@ -295,7 +317,7 @@
      <div><b>폭발 지뢰</b><span>Q</span></div>
      <div><b>사격 · 조준</b><span>좌클릭 · 우클릭</span></div>
      <div><b>교체 · 재장전</b><span>1 / 2 · R</span></div>
-     <div><b>앉기</b><span>C</span></div>
+     <div><b>앉기 · 달릴 때 슬라이딩</b><span>C / Ctrl</span></div>
      <div><b>아크 런처</b><span>X 장착 · 좌클릭 발사</span></div>
      <div><b>아군 구조</b><span>H 길게</span></div>
      <div><b>시점 고정 · 해제</b><span>V</span></div>
@@ -706,7 +728,7 @@
   "./ai.js": "./ai.js?v=191e222f2c4d",
   "./archive.js": "./archive.js?v=30eedd951fb1",
   "./armory.js": "./armory.js?v=358c595478d4",
-  "./ash-art.js": "./ash-art.js?v=838b0812be28",
+  "./ash-art.js": "./ash-art.js?v=71bc66e66171",
   "./ashfall.js": "./ashfall.js?v=cd90e81647f1",
   "./atlas.js": "./atlas.js?v=76e5f6f4cdeb",
   "./awakening.js": "./awakening.js?v=7ad63e808644",
@@ -730,22 +752,25 @@
   "./flair.js": "./flair.js?v=559d1dd6b318",
   "./foley.js": "./foley.js?v=344b2bf2f90f",
   "./footfalls.js": "./footfalls.js?v=25bd43af37d4",
-  "./front-art.js": "./front-art.js?v=ce63a945a481",
+  "./front-art.js": "./front-art.js?v=6124649c0d65",
   "./front-audio.js": "./front-audio.js?v=162138978d4f",
   "./front-bursts.js": "./front-bursts.js?v=0cf2d9b8d4e1",
   "./front-cast.js": "./front-cast.js?v=51f8023dc7f0",
-  "./front-coast.js": "./front-coast.js?v=637e7765886a",
+  "./front-coast.js": "./front-coast.js?v=4d2f4e46d8d1",
+  "./front-control.js": "./front-control.js?v=9c85c16bca3b",
   "./front-desk.js": "./front-desk.js?v=480a9426121c",
   "./front-drive.js": "./front-drive.js?v=0897dd576f41",
   "./front-earth.js": "./front-earth.js?v=9349b98f14ca",
+  "./front-finish.js": "./front-finish.js?v=89b5834e3bb2",
   "./front-fleet.js": "./front-fleet.js?v=836ea8c4e452",
   "./front-grove.js": "./front-grove.js?v=286d203274a7",
   "./front-harbour.js": "./front-harbour.js?v=ef1fd3d3b13c",
-  "./front-hud.js": "./front-hud.js?v=af2f1a684b1d",
+  "./front-hud.js": "./front-hud.js?v=b88390cbe997",
   "./front-kit.js": "./front-kit.js?v=0fa284ce04b9",
   "./front-launcher.js": "./front-launcher.js?v=6e7666313027",
-  "./front-match.js": "./front-match.js?v=08a5c16f289a",
+  "./front-match.js": "./front-match.js?v=ff4c7d0715aa",
   "./front-motion.js": "./front-motion.js?v=da16584b64e5",
+  "./front-night.js": "./front-night.js?v=3e834930e354",
   "./front-outfit.js": "./front-outfit.js?v=1e2d7f58638c",
   "./front-pixels.js": "./front-pixels.js?v=ea82a8cb4ab9",
   "./front-relics.js": "./front-relics.js?v=2663c394c9cc",
@@ -753,16 +778,17 @@
   "./front-ruins.js": "./front-ruins.js?v=5a964b1191ab",
   "./front-shadows.js": "./front-shadows.js?v=b86aaf4348ab",
   "./front-sight.js": "./front-sight.js?v=999385916d8a",
-  "./front-software.js": "./front-software.js?v=5858e9dad5f3",
+  "./front-software.js": "./front-software.js?v=e14dda07aec6",
   "./front-structures.js": "./front-structures.js?v=fb9f3eba3a27",
   "./front-studio.js": "./front-studio.js?v=f7c653ca3092",
+  "./front-sun.js": "./front-sun.js?v=c2bdc64a5cd9",
   "./front-surface.js": "./front-surface.js?v=949d09a65860",
-  "./front-surge.js": "./front-surge.js?v=3e435aede9e7",
+  "./front-surge.js": "./front-surge.js?v=3cc31860d91c",
   "./front-tour.js": "./front-tour.js?v=15023903824f",
-  "./front-view.js": "./front-view.js?v=ab5f8dd0f6ef",
-  "./front-vista.js": "./front-vista.js?v=d6f9d608b17f",
+  "./front-view.js": "./front-view.js?v=1655e9a5577c",
+  "./front-vista.js": "./front-vista.js?v=5698fd6a040c",
   "./front-weather.js": "./front-weather.js?v=ab7bc1081f59",
-  "./front.js": "./front.js?v=d9b25e1007db",
+  "./front.js": "./front.js?v=a3854da0ca4d",
   "./game.js": "./game.js?v=8a0e02aff5b4",
   "./gloves.js": "./gloves.js?v=fdc2cd477abb",
   "./halo.js": "./halo.js?v=f9fac46786e9",
@@ -772,7 +798,7 @@
   "./landmarks.js": "./landmarks.js?v=3201c835ebf7",
   "./locomotion.js": "./locomotion.js?v=587f5911f168",
   "./maps.js": "./maps.js?v=a6285934e27b",
-  "./mirage-art.js": "./mirage-art.js?v=1124cf54c0e8",
+  "./mirage-art.js": "./mirage-art.js?v=9eee9b33ebec",
   "./mirage-siege.js": "./mirage-siege.js?v=5387c745feb8",
   "./mirage.js": "./mirage.js?v=c5ffa774fda8",
   "./moments.js": "./moments.js?v=27d2e4254e2f",

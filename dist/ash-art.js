@@ -384,6 +384,7 @@ function ashFittings(map,runs,m){
         // A wire-framed amber hurricane lamp hangs clear of the boards.
         const u=.807,k=.578;
         const [X,Y,Z]=v(u,k,.47);
+        (m.lamps??=[]).push([...p(u,k,.62),6.5]);
         m.beam(v(u,.793,.17),[X,Y+.44,Z],.038,steel);
         m.beam([X,Y+.44,Z],[X,Y+.13,Z],.019,rope);
         m.cone(X,Y-.187,Z,.164,.145,.34,0xffc466,6);

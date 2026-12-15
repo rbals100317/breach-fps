@@ -467,6 +467,9 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       text('km/h',-wide+85,-51,12,breachSpeed>=SALT_CRASH.chip?gold:muted,'left');
       if(wide>200&&breachSpeed>=SALT_CRASH.chip)text(breachSpeed>=SALT_CRASH.collapse?'붕괴':'파손',-69,-53,12,gold,'left');
       text(c.speed<0?'R':c.speed>0?'D':'N',-16,-55,20,gold,'right');
+      const mid=-wide*.5;
+      rect(mid-36,-37,72,2,'#8097a4');rect(mid-1,-39,2,6,white);
+      rect(mid+(c.steer||0)*34-2,-39,4,6,cyan);
       }
     }else if(p.launcher){
       const delay=Math.max(p.arcAt,p.raised+SURGE.draw)-game.time;
@@ -479,6 +482,10 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     }else{
       const ammo=p.kit[p.slot];
       text(FRONT_ARMS[p.slot].name,-wide+17,-92,14,muted,'left');
+      if(wide>200){
+        const status=p.slideLeft>0?'슬라이딩':p.jump?'점프':p.crouch?'앉기':p.running?'질주':'';
+        if(status)text(status,-15,-92,12,p.slideLeft?gold:cyan,'right');
+      }
       text(ammo.mag,-wide+17,-55,36,ammo.mag<5?gold:white,'left');
       text('/ '+ammo.stock,-wide+70,-52,19,muted,'left');
       if(w>620)text(p.slot===game.loadout?'주무기':'보조무기',-15,-55,11,gold,'right');

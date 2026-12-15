@@ -63,20 +63,21 @@ export class SaltRaster {
   setLight(light,ground,sheet){
     // Always read from the original artwork. Grade the two texture banks
     // in place once, never on every redraw or in a full-screen pass.
-    const dusk=light==='sunset',cloud=light==='cloud';
-    [this.fogR,this.fogG,this.fogB]=dusk?[242,163,128]:cloud?[163,186,199]:[178,203,210];
+    const dusk=light==='sunset',cloud=light==='cloud',moon=light==='moon';
+    this.night=moon;
+    [this.fogR,this.fogG,this.fogB]=moon?[46,70,101]:dusk?[242,163,128]:cloud?[163,186,199]:[178,203,210];
     const table=this.curve;
     for(let i=0;i<256;i++){
-      table[i]=dusk?Math.min(255,i*(.89+i*.00117)+3):cloud?i*.78+5:i;
-      table[i+256]=dusk?i*.756+4:cloud?i*.882+5:i;
-      table[i+512]=dusk?i*.66+21:cloud?Math.min(255,i*.961+11):i;
+      table[i]=moon?i*.39+3:dusk?Math.min(255,i*(.89+i*.00117)+3):cloud?i*.78+5:i;
+      table[i+256]=moon?i*.51+8:dusk?i*.756+4:cloud?i*.882+5:i;
+      table[i+512]=moon?i*.71+15:dusk?i*.66+21:cloud?Math.min(255,i*.961+11):i;
     }
     for(const [c,memory] of [[ground,this.tex],[sheet,this.atlas]]){
       if(!c)continue;
       const ctx=c.getContext('2d',{willReadFrequently:true}),rows=256;
       for(let y=0;y<c.height;y+=rows){
         const pixels=ctx.getImageData(0,y,c.width,Math.min(rows,c.height-y)).data;
-        if(dusk||cloud)for(let j=0;j<pixels.length;j+=4){
+        if(dusk||cloud||moon)for(let j=0;j<pixels.length;j+=4){
           pixels[j]=table[pixels[j]];pixels[j+1]=table[pixels[j+1]+256];pixels[j+2]=table[pixels[j+2]+512];
         }
         memory.set(new Uint32Array(pixels.buffer,pixels.byteOffset,pixels.length/4),y*c.width);
@@ -184,6 +185,14 @@ export class SaltRaster {
       xyz instanceof Float32Array&&rgb instanceof Uint8Array&&(!uv||uv instanceof Uint16Array));
     if(this.fastRun){
       a.xyz.set(xyz);a.rgb.set(rgb);if(uv)a.uv.set(uv);
+      // Texture banks are graded on a lighting change. Apply the same
+      // transfer only to untextured triangles in the accelerated path.
+      if(this.night&&!batch.ground)for(let i=0;i<rgb.length;i+=3){
+        if(uv&&uv[i*2])continue;
+        a.rgb[i]=this.curve[rgb[i]];
+        a.rgb[i+1]=this.curve[256+rgb[i+1]];
+        a.rgb[i+2]=this.curve[512+rgb[i+2]];
+      }
     }
     if(!sight||batch.inside&&!this.occlude||!batch.clusters){
       this.slice(batch,0,batch.xyz.length,!!batch.inside);

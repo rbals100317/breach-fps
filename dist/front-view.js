@@ -1,3 +1,6 @@
+import {FrontNight,frontNightShader} from './front-night.js';
+import {FrontSun,frontSunShader,frontShadowTiles} from './front-sun.js';
+import {FrontFinish,useFrontFinish} from './front-finish.js';
 import {frontSeat} from './front-drive.js';
 import {saltLauncher,saltArcPose} from './front-launcher.js';
 import {saltOrbCase} from './front-relics.js';
@@ -23,6 +26,15 @@ import {SaltRaster,saltSnapshot} from './front-software.js';
 export function saltCamera(game,view,dt){
   const p=game.player,c=p.car,t=game.time;
   let cam;
+  const prior=view.last,matching=prior&&prior.kind===!!c&&!!prior.overview===!!view.overview;
+  const ease=(previous,next,rate)=>{
+    if(!matching||!Number.isFinite(previous)||Math.abs(previous-next)<.0001)return next;
+    return next+(previous-next)*Math.exp(-rate*dt);
+  };
+  const weight=view.motion??1;
+  view.zoom=ease(view.zoom,view.ads?1:0,24);
+  view.run=ease(view.run,!c&&p.running&&p.move>7&&!view.ads&&!p.jump?1:0,16);
+  view.slide=ease(view.slide,p.slideLeft>0?1:0,22);
   if(view.overview){
     const a=view.fly*.042;
     cam=game.map.desert?{x:game.map.dir*(33+Math.sin(a)*17),z:-224+Math.cos(a)*16,y:39+Math.sin(a*.8)*5,
@@ -34,7 +46,9 @@ export function saltCamera(game,view,dt){
     if(view.ads){
       cam={x:c.x,y:frontSeat(c),z:c.z,yaw,pitch:view.tilt-.015,fov:.545,ads:true};
     }else{
-    const len=c.type==='scout'?8.15:10.6,co=Math.cos(yaw),si=Math.sin(yaw);
+    const velocity=Math.min(1,Math.abs(c.speed)/c.top)||0;
+    const len=(c.type==='scout'?8.15:10.6)+velocity*weight*.85;
+    const co=Math.cos(yaw),si=Math.sin(yaw);
     let x=c.x,z=c.z,y=c.y+c.h+.9;
     for(let i=1;i<=16;i++){
       const dist=len*i/16,u=c.x-co*dist,v=c.z-si*dist;
@@ -42,18 +56,30 @@ export function saltCamera(game,view,dt){
       if(!game.map.clear(c.x,c.y+c.h+.48,c.z,u,h,v))break;
       x=u;y=h;z=v;
     }
-    cam={x,y,z,yaw,pitch,fov:1.14+.1*Math.min(1,Math.abs(c.speed)*.03)};
+    // Retract instantly on contact. Let the boom extend progressively once
+    // clear so passing a wall does not throw the camera back in one frame.
+    const safe=Math.hypot(x-c.x,z-c.z);
+    const boom=Math.min(safe,ease(prior?.boom,safe,6.7));
+    if(safe>0&&boom<safe){
+      x=c.x-co*boom;z=c.z-si*boom;
+      const raised=c.y+c.h+.83;
+      y=Math.max(game.map.height(x,z)+1.5,raised+(y-raised)*boom/safe);
+    }
+    cam={x,y,z,yaw,pitch,boom,fov:1.14+.091*velocity*weight};
     }
   }else{
     const kick=Math.max(0,1-(t-p.fire)/.18);
-    cam={x:p.x,z:p.z,y:p.y+p.jump+(p.crouch?1.12:1.65)+Math.sin(p.step*2)*Math.min(.025,p.move*.003)*view.motion,
-      yaw:p.yaw,pitch:p.pitch+kick*.006*view.motion,fov:(view.ads?(FRONT_ARMS[p.slot].scope||48):view.fov)*Math.PI/180};
+    const height=ease(prior?.height,p.crouch?1.12:1.65,21);
+    const ground=Math.max(p.y-.16,Math.min(p.y+.16,ease(prior?.ground,p.y,29)));
+    const elapsed=t-(p.justLanded??-10);
+    const dip=elapsed>=0&&elapsed<.21?.076*Math.sin(elapsed*14.96)*(1-elapsed/.21):0;
+    const bob=p.jump||p.slideLeft?0:Math.sin(p.step*2)*Math.min(.023,p.move*.003)*(1-.82*view.zoom);
+    const wide=view.fov+(view.run*4+view.slide*2.5)*weight;
+    cam={x:p.x,z:p.z,y:ground+p.jump+height+(bob-dip)*weight,height,ground,
+      yaw:p.yaw,pitch:p.pitch+kick*.005*weight,fov:(view.ads?(FRONT_ARMS[p.slot].scope||48):wide)*Math.PI/180};
   }
   if(!p.alive&&!view.overview){cam.y+=4;cam.pitch=-.35;}
-  if(view.last&&view.last.kind===!!c&&view.last.overview===cam.overview){
-    const smooth=1-Math.exp(-16*dt);
-    cam.fov=view.last.fov+(cam.fov-view.last.fov)*smooth;
-  }
+  cam.fov=ease(prior?.fov,cam.fov,view.ads?23:18);
   if(view.motion&&!view.overview){
     let power=0;
     for(const f of game.fx){
@@ -83,7 +109,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
   const world=new T.Scene(),eye=new T.PerspectiveCamera(60,1,.1,2400);
   const key=new T.DirectionalLight(0xfff3da,3.1);
   key.position.set(.56,1,.78);world.add(key,new T.HemisphereLight(0xe1efff,0xb6b2a5,1.91));
-  const cast=new SaltCast(world,map,getKit);
+  const cast=new SaltCast(world,map,getKit),finish=new FrontFinish(T);
   const hands=new T.Scene(),close=new T.PerspectiveCamera(54,1,.015,5);
   const sun=new T.DirectionalLight(0xfff4de,2.94);
   const rim=new T.DirectionalLight(0xaccff4,1.42);
@@ -104,9 +130,10 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
   const foot=new SaltContact(),contact=new T.DataTexture(foot.data,256,256,T.RedFormat);
   contact.magFilter=contact.minFilter=T.LinearFilter;contact.needsUpdate=true;
   const patchBox={value:new T.Vector3()};
+  const sunlight=new FrontSun(T,atlas),lamps=new FrontNight(T),night={value:false};
   const lights=new FrontLights(T),emitters={value:lights.slots},atmosphere={value:true};
   const makeMat=road=>new T.ShaderMaterial({
-    side:T.DoubleSide,uniforms:{horizon:{value:horizon},land:{value:texture},facades:{value:atlas},clock,mood,emitters,atmosphere,grit:{value:grit},shade:{value:shade},patchBox,contact:{value:contact},groundPass:{value:road}},
+    side:T.DoubleSide,uniforms:{night,...lamps.uniforms,...sunlight.uniforms,linearTarget:finish.linear,horizon:{value:horizon},land:{value:texture},facades:{value:atlas},clock,mood,emitters,atmosphere,grit:{value:grit},shade:{value:shade},patchBox,contact:{value:contact},groundPass:{value:road}},
     vertexShader:`
       attribute vec3 ink;
       varying vec2 facade;
@@ -129,8 +156,10 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
       uniform sampler2D land,facades,grit,shade,horizon,contact;
       uniform vec3 patchBox;
       uniform float clock,mood;
-      uniform bool groundPass,atmosphere;
+      uniform bool linearTarget,groundPass,atmosphere;
       uniform vec4 emitters[4];
+      ${frontSunShader}
+      ${frontNightShader}
       const vec3 lightDir=vec3(.549,.326,.770);
       const vec3 amber=vec3(1.,.847,.63);
       vec3 skyMirror(vec3 r){
@@ -143,6 +172,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
         vec3 n=normalize(cross(dFdx(where),dFdy(where)));
         float side=max(0.,dot(n,lightDir));
         float edge=1.-clamp(dot(n,v),0.,1.);
+        float exposure=sunlight(n,max(0.,dot(n,normalize(vec3(.56,mood>.5&&mood<1.5?.66:1.,.78)))));
         float sunward=max(0.,dot(-v,lightDir));
         float glare=sunward*sunward;
         float facing=1.-smoothstep(42.,242.,depth);
@@ -180,7 +210,8 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
             float opacity=smoothstep(.0,.107,min(margin.x,margin.y));
             cover=min(cover,1.-opacity*texture2D(contact,at).r);
           }
-          c*=1.-(1.-cover)*vec3(1.24,1.08,.83)*(mood>1.5?.53:1.);
+          float contactLight=1.-(1.-cover)*(hasSun?mix(.62,1.,smoothstep(29.,73.,depth)):1.);
+          c*=1.-(1.-contactLight)*vec3(1.24,1.08,.83)*(mood>1.5?.53:1.);
           if(depth<242.){
             vec3 rough=texture2D(grit,where.xz*.168).rgb-.5;
             vec3 macro=texture2D(grit,where.xz*.028).rgb-.5;
@@ -190,6 +221,22 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
             float turf=smoothstep(.025,.112,c.g-c.b);
             float wetness=${map.desert?'0.':'(1.-turf)*smoothstep(-.14,.32,macro.g)'};
             float stone=.114*rough.r+.051*rough.g+.09*grain.b;
+            if(linearTarget&&depth<70.){
+              // Fine aggregate follows the surface and fades before pixel
+              // frequency. Use the green channel for damp clay vs bare stone.
+              float nearDetail=1.-smoothstep(21.,70.,depth);
+              vec3 pores=texture2D(grit,where.xz*vec2(1.34,1.27)).rgb-.5;
+              float mineral=clamp(1.-3.4*abs(c.r-c.b),0.,1.);
+              stone+=nearDetail*(pores.r*.117+pores.b*.122);
+              float spec=pow(max(0.,dot(reflect(-v,normalize(bump+pores*.165)),lightDir)),32.);
+              c+=nearDetail*min(1.,exposure)*(.065*mineral+.026)*spec;
+              if(${map.desert?'true':'false'}){
+                float sandMask=smoothstep(.073,.213,c.r-c.b);
+                float drift=sin(where.x*.55+where.z*.79+macro.r*6.)+rough.r*.64;
+                float ripple=sin(where.x*9.+where.z*16.+drift*1.7+4.*macro.g);
+                c+=vec3(.054,.046,.026)*ripple*sandMask*nearDetail;
+              }
+            }
             float grass=.139*rough.g+.14*macro.r+.12*grain.r;
             c+=facing*mix(vec3(stone),vec3(1.,1.1,.63)*grass,turf);
             c*=1.+.162*macro.g*facing;
@@ -197,6 +244,11 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
               if(mood<1.5)wetness*=.59;
               float film=wetness*facing*(.115+.29*edge*edge);
               c=mix(c*.94,skyMirror(reflect(-v,bump)),film);
+              if(linearTarget){
+                float puddle=smoothstep(.115,.31,macro.g+.061*rough.b+.03*grain.r)*abs(n.y)*facing;
+                vec3 sheen=skyMirror(reflect(-v,normalize(n+vec3(grain.r,.0,grain.b)*.063)));
+                c=mix(c*.98,sheen,puddle*(.12+.34*edge)*cover);
+              }
             }
             c+=facing*cover*wetness*(amber*pow(shine,76.)*.51+vec3(.087,.133,.168)*pow(edge,3.));
           }
@@ -236,6 +288,10 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
             }
           }
         }
+        if(hasSun){
+          vec3 indirect=mood>1.5?vec3(.837,.86,.896):mood>.5?vec3(.52,.595,.77):vec3(.581,.684,.79);
+          c*=mix(indirect,vec3(1.045,1.026,1.),exposure);
+        }
         if(atmosphere){
           // Moving cloud cover sampled in world space. The offset with
           // altitude carries shadows over walls and down the other side.
@@ -253,6 +309,20 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
             c+=vec3(.117,.166,.188)*ring*(1.-age)*smoothstep(.65,1.,abs(n.y))*(1.-smoothstep(12.,56.,depth));
           }
         }
+        vec3 albedo=c;
+        if(night){
+          float brightness=dot(c,vec3(.29,.6,.11));
+          c=c*vec3(.32,.48,.718)+vec3(.013,.032,.061);
+          c=mix(c,vec3(.078,.115,.189)*brightness,.085);
+          if(!groundPass){
+            float lit=step(.51,fract(sin(dot(floor(where.xz*.121)+floor(where.y*.49),vec2(17.1,71.2)))*14923.7));
+            float glazing=smoothstep(.038,.105,albedo.b-albedo.r)*smoothstep(.1,.27,brightness)*(1.-smoothstep(.44,.66,brightness));
+            if(facade.x>.0&&facade.y<.749&&abs(n.y)<.2)c=mix(c,vec3(.981,.634,.284)*(.7+brightness*.55),glazing*lit);
+            if(facade.x==0.&&tone.r>.83&&tone.g>.55&&tone.b<.62)c+=vec3(.54,.29,.072);
+            if(facade.x==0.&&tone.g>.63&&tone.b>.58&&tone.r<.53)c+=vec3(.024,.254,.275);
+          }
+          c=localLight(c,albedo,n);
+        }
         if(depth<254.){
           for(int i=0;i<4;i++){
             vec4 emitter=emitters[i];
@@ -269,7 +339,10 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
         float density=mood>1.5?.00000208:atmosphere?.00000131:.00000188;
         float fog=1.-exp(-max(0.,depth)*.00024-depth*depth*density);
         vec3 air=mix(vec3(.658,.775,.826),vec3(.984,.859,.659),glare*glare*.74);
-        if(mood>1.5){
+        if(night){
+          air=mix(vec3(.163,.257,.401),vec3(.396,.402,.5),glare*.5);
+          fog=1.-exp(-depth*.0007-depth*depth*.00000191);
+        }else if(mood>1.5){
           c=c*vec3(.78,.882,.961)+vec3(.02,.02,.043);
           air=vec3(.639,.729,.78);
         }else if(mood>.5){
@@ -283,7 +356,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
           air=mix(air,vec3(.839,.753,.644),.292);
           c+=vec3(.045,.032,.021)*sunward*sunward;
         }
-        if(${map.desert?'true':'false'}){
+        if(!night&&${map.desert?'true':'false'}){
           vec3 dust=mix(vec3(.915,.773,.581),vec3(.994,.835,.628),glare);
           air=mix(air,dust,mood>1.5?.28:.67);
           float sand=texture2D(grit,where.xz*.0027+vec2(clock*.003,clock*-.0011)).r;
@@ -292,7 +365,8 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
         }
         c=mix(c,air,fog);
         c+=amber*pow(sunward,25.)*(mood<.5?.037:mood>1.5?.007:.092);
-        gl_FragColor=vec4(c,1.);
+        c=max(c,vec3(0.));
+        gl_FragColor=vec4(linearTarget?c*c:c,1.);
       }`
   });
   const plain=makeMat(false),terrain=makeMat(true);
@@ -326,15 +400,20 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
     buffer.visible=count>0;
   }
   return {
-    cast,
+    cast,finish,sunlight,
     setLight(light,replacement){
       const dusk=light==='sunset',cloud=light==='cloud';
+      night.value=light==='moon';
       mood.value=dusk?1:cloud?2:0;
       key.color.set(dusk?0xffb06f:cloud?0xcae0fa:0xfff3da);
       key.intensity=dusk?2.48:cloud?1.9:3.1;
       sun.color.set(dusk?0xffae77:cloud?0xc4d4f8:0xfff4de);
       skyFill.color.set(dusk?0xd5c1ed:cloud?0xbed8ef:0xdaeeff);
       rim.color.set(dusk?0xffb080:cloud?0xacccde:0xaccff4);
+      if(night.value){
+        key.color.set(0x8dcaff);key.intensity=1.65;sun.color.set(0xa2d5ff);
+        skyFill.color.set(0x809cd2);rim.color.set(0x73adf9);
+      }
       if(replacement){
         strip.getContext('2d').drawImage(replacement,0,0,1024,224);
         horizon.needsUpdate=true;
@@ -344,6 +423,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
       clock.value=time;
       atmosphere.value=settings.quality!=='low'&&scale>.765;
       lights.update(game,cam,settings.quality,scale,settings.dim);
+      if(night.value)lamps.update(game,cam,batches);
       if(foot.update(game,cam,settings.quality,scale,mood.value))contact.needsUpdate=true;
       patchBox.value.set(foot.x,foot.z,foot.on?1:0);
       if(shadows.sync(map))shade.needsUpdate=true;
@@ -352,7 +432,10 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
       eye.rotation.set(cam.pitch,-cam.yaw-Math.PI/2,0,'YXZ');eye.position.set(cam.x,cam.y,cam.z);
       eye.updateProjectionMatrix();close.updateProjectionMatrix();
       staticSet.sync(batches.props);land.sync(batches.terrain);moving(dynamic);
+      sunlight.draw(renderer,cam,map,batches,buffer,dynamic.bodies,settings,useFrontFinish(settings,scale));
+      finish.begin(renderer,width,height,eye,settings,scale);
       renderer.clear();renderer.render(world,eye);
+      finish.resolve(renderer);
       if(model){
         if(current!==model){
           if(current)hands.remove(current.g);
@@ -360,7 +443,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
         }
         const angle=.947-cam.yaw,sx=Math.sin(angle),sz=Math.cos(angle);
         const patch=shadows.data[Math.floor(600+cam.z)*1600+Math.floor(800+cam.x)]??255;
-        const daylight=patch<250?.31:1;
+        const daylight=night.value?.235:patch<250?.31:1;
         sun.position.set(sx,1,-sz);sun.intensity=daylight*3.1;
         rim.position.set(-sx,.45,sz);rim.intensity=1.22+daylight*.44;
         skyFill.intensity=1.59+daylight*.48;
@@ -389,6 +472,14 @@ export function saltView(map,canvas,back,settings){
   const {tiles,bridge}=saltTiles(map),stream=new SaltStream(),tracks=new FrontTreads();
   saltGround(map,tiles);
   const batches=saltScenery(map,tiles,bridge,!gpu),metrics={staticDraws:0,triangles:0,reused:0};
+  batches.casters=(x,z)=>frontShadowTiles(tiles,bridge,x,z);
+  batches.eachLamp=visit=>{
+    if(bridge.lamps)for(const p of bridge.lamps)visit(...p);
+    for(const tile of tiles){
+      if(tile.verge?.lamps)for(const p of tile.verge.lamps)visit(...p);
+      if(tile.street?.lamps)for(const p of tile.street.lamps)visit(...p);
+    }
+  };
   // The deployment screen can prime a rig while idle. Fallback snapshots
   // are keyed by loadout and zoom and are never rebuilt per frame.
   const shots=new Map();
@@ -418,7 +509,7 @@ export function saltView(map,canvas,back,settings){
     if(raster){raster.panorama(sky,w,h,x,y,width,q);return;}
     if(back.width!==w||back.height!==h){back.width=w;back.height=h;}
     skyc.fillStyle='#9cb8be';skyc.fillRect(0,0,w,h);
-    skyc.fillStyle=light==='sunset'?'#17234b':light==='cloud'?'#263c50':'#1e4369';skyc.fillRect(0,0,w,Math.max(0,y+1));
+    skyc.fillStyle=light==='moon'?'#030a1c':light==='sunset'?'#17234b':light==='cloud'?'#263c50':'#1e4369';skyc.fillRect(0,0,w,Math.max(0,y+1));
     while(x<w){
       const l=Math.max(0,x),r=Math.min(w,x+width),t=Math.max(0,y),b=Math.min(h,y+sky.height*q);
       if(l<r&&t<b)skyc.drawImage(sky,(l-x)*sky.width/width,(t-y)/q,(r-l)*sky.width/width,(b-t)/q,l,t,r-l,b-t);
@@ -544,6 +635,7 @@ export function saltView(map,canvas,back,settings){
     saltMoving(game,cam,!gpu,stream,cast,batches.sight,detail);
     tracks.draw(stream,game,cam,detail==='low');
     const dynamic=stream.pack(),p=game.player,time=game.time;
+    dynamic.bodies=stream.bodyCount;
     metrics.moving=dynamic.xyz.length/9;metrics.total=metrics.triangles+metrics.moving;
     let model=null;snapshot=null;
     if(!cam.overview&&!p.car&&p.alive&&p.launcher){
@@ -559,13 +651,18 @@ export function saltView(map,canvas,back,settings){
         const age=time-p.fire;
         kit??=modelFactory(THREE,null,FRONT_SERIES,frontEdition);model=kit.equip(p.slot);
         const opts={time,shotAge:age<.18?age:-1,shotIndex:Math.floor(time*10),motion:view.motion,
-          dim:settings.dim,bob:Math.min(1,p.move*.18)*view.motion,step:p.step,run:p.move>8?1:0,
+          dim:settings.dim,bob:Math.min(1,p.move*.18)*view.motion,step:p.step,run:view.run||0,slide:view.slide||0,
           jump:p.jump*.25,refill:p.reload?1-(p.reload-time)/FRONT_ARMS[p.slot].reload:0,
-          zoom,look:0,focus:0,draw:0,swayX:0,swayY:0,recoil:Math.max(0,1-age/.15)};
+          zoom:view.zoom??zoom,look:0,focus:0,draw:0,
+          swayX:(view.swayX||0)*view.motion*(1-view.zoom),swayY:(view.swayY||0)*view.motion*(1-view.zoom),recoil:Math.max(0,1-age/.15)};
         kit.skins.frame(p.slot,time,0,false,0);placeGun(model,opts);
       }
     }
-    if(gpu)gpu.render(rw,rh,cam,batches,dynamic,model,settings,game.animationTime??time,game,view.scale);
+    if(gpu){
+      gpu.render(rw,rh,cam,batches,dynamic,model,settings,game.animationTime??time,game,view.scale);
+      metrics.post=gpu.finish.active;
+      metrics.sun=gpu.sunlight.uniforms.hasSun.value;metrics.bakes=gpu.sunlight.updates;
+    }
     else{
       shadows.sync(map);
       raster.begin(rw,rh,cam,false,hasBackdrop);
@@ -588,8 +685,8 @@ export function saltView(map,canvas,back,settings){
     const p=game.player,k=Math.min(1,p.move/6)*view.motion,t=game.time;
     const raise=p.launcher?Math.max(0,1-(t-p.raised)/.33)**2:0;
     const kick=p.launcher&&t>=p.blast?Math.max(0,1-(t-p.blast)/.34)**3*view.motion:0;
-    const dx=Math.sin(p.step)*k*4+h*(raise*.13+kick*.038);
-    const dy=Math.sin(p.step*2)*k*2+(p.launcher?h*(raise*.52-kick*.042):Math.max(0,1-(t-p.fire)*7)*-8);
+    const dx=Math.sin(p.step)*k*4+h*(raise*.13+kick*.038+(view.swayX||0)*view.motion);
+    const dy=h*((view.slide||0)*.063+(view.run||0)*.041+(view.swayY||0))*view.motion+Math.sin(p.step*2)*k*2+(p.launcher?h*(raise*.52-kick*.042):Math.max(0,1-(t-p.fire)*7)*-8);
     const reload=p.reload?Math.sin(Math.PI*(p.reload-t)/FRONT_ARMS[p.slot].reload):0;
     ctx.save();
     if(settings.left){ctx.translate(w,0);ctx.scale(-1,1);}

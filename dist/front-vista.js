@@ -191,6 +191,7 @@ export function saltLampposts(map,tiles,Mesh){
     m.box(0,.43,0,.32,1.43,.34,dark);
     m.box(0,1,0,.335,.17,.36,0xffb845);
     if(!tall){m.box(0,1.173,0,.33,.16,.34,0xffedd6);continue;}
+    (m.lamps??=[]).push([...m.pos(0,8.41,2.53),19]);
     m.beam([0,.95,0],[0,7.82,0],.11,0x58636b);
     m.beam([0,7.82,0],[0,8.65,2.51],.093,light);
     m.beam([0,7.06,0],[0,8.328,1.58],.053,dark);

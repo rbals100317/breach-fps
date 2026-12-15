@@ -493,6 +493,7 @@ export function mirageTiles(map,Mesh){
     m.beam([0,8,0],[0,9,-s*3],.114,0x6c6966);
     m.box(0,8.97,-s*3,.55,.26,1.32,0x3a4142);
     m.box(0,8.819,-s*3,.41,.077,1.152,0xffedaa);
+    (m.lamps??=[]).push([...m.pos(0,8.75,-s*3),22]);
   }
   // Elevated motorway signs are decorative and well above the driveable area.
   for(const [x,id] of [[-210,3],[51,4],[312,6]]){

@@ -157,6 +157,7 @@ export class SaltMesh {
   }
   pack(){
     const data={xyz:new Float32Array(this.xyz),rgb:new Uint8Array(this.rgb)};
+    if(this.lamps)data.lamps=this.lamps;
     if(this.prints){
       const uv=data.uv=new Uint16Array(data.xyz.length/3*2);
       for(const {first,u,v,R,B} of this.prints){
@@ -667,7 +668,8 @@ export function saltRide(m,c,detail,t,map,close=detail){
   const dx=Math.cos(c.yaw),dz=Math.sin(c.yaw);
   const rise=(x,z)=>(map.height(c.x+x,c.z+z)-map.height(c.x-x,c.z-z))*.25;
   const incline=s=>Math.max(-.24,Math.min(.24,s));
-  m.setOrigin(c.x,c.y,c.z,c.yaw,incline(rise(2*dx,2*dz)),incline(rise(-2*dz,2*dx)));
+  const lean=c.type==='vector'||!c.steer?0:.033*c.steer*Math.min(1,Math.abs(c.speed)/24);
+  m.setOrigin(c.x,c.y,c.z,c.yaw,incline(rise(2*dx,2*dz)),incline(rise(-2*dz,2*dx))+lean);
   if(c.fixed){fleetBattery(m,c,detail,close,t);frontMountArt(m,c,t,detail);return;}
   if(c.type==='vector'){saltVector(m,c,detail,t,close);frontMountArt(m,c,t,detail);return;}
   // An octagonal contact patch follows the grade without hiding the tyres.
@@ -760,8 +762,17 @@ export function saltRide(m,c,detail,t,map,close=detail){
     const radius=bug?.463:.538;
     for(const wx of orca?[-2.11,-.766,.766,2.11]:carrier?[-1.8,0,1.8]:[-w*.336,w*.336]){
       const travel=close&&!c.studio?incline(map.height(c.x+wx*dx-edge*dz,c.z+wx*dz+edge*dx)-c.y-wx*m.grade-edge*m.roll):0;
-      if(carrier&&(wx===0||orca&&Math.abs(wx)<1))fleetWheel(m,wx,edge+s*.151,radius,-(c.odometer||0)/radius,s,true);
-      else saltTyre(m,wx,radius+Math.max(-.12,Math.min(.072,travel)),edge+s*.151,radius,-(c.odometer||0)/radius,s,false,!close);
+      const steer=wx>0?(c.steer||0)*(wx<1?.17:bug?.48:.34):0;
+      const grade=m.grade,roll=m.roll,pivot=edge+s*.151;
+      if(steer){
+        const [px,py,pz]=m.pos(wx,0,pivot);
+        const co=Math.cos(steer),si=Math.sin(steer);
+        m.setOrigin(px,py,pz,c.yaw+steer,grade*co+roll*si,roll*co-grade*si);
+      }
+      const xT=steer?0:wx,zT=steer?0:pivot;
+      if(carrier&&(wx===0||orca&&Math.abs(wx)<1))fleetWheel(m,xT,zT,radius,-(c.odometer||0)/radius,s,true);
+      else saltTyre(m,xT,radius+Math.max(-.12,Math.min(.072,travel)),zT,radius,-(c.odometer||0)/radius,s,false,!close);
+      if(steer)m.setOrigin(c.x,c.y,c.z,c.yaw,grade,roll);
       m.box(wx,radius*2+.086,edge,1.156,.137,.439,black,true);
       m.box(wx,radius*2+.162,edge,1.111,.066,.438,body);
     }
@@ -889,6 +900,7 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
       }
     }
   }
+  m.bodyCount=m.count;
   for(const b of [...game.boxes,...game.depots]){
     if(!visible(b,3)||dist(b)>240||dist(b)<1.44)continue;
     const depot=b.owner===undefined;
