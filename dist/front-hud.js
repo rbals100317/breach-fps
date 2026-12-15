@@ -1,0 +1,481 @@
+import {saltFireCloud} from './front-bursts.js';
+import {SALT} from './saltwind.js';
+import {SALT_CRASH} from './front-structures.js';
+import {FRONT} from './front-match.js';
+import {WEAPONS} from './core.js';
+import {saltProject} from './front-view.js';
+import {saltCanvas} from './front-art.js';
+
+// Map and crosshair share the same projection as the world camera. The full
+// chart is also the deployment picker and squad command surface.
+export function saltHUD(map,canvas,chart){
+  const cyan='#69efe5',orange='#ff8155',gold='#ffd16a',white='#f2fbfc',muted='#b3c8d2',ink='#091924',panel='#081825dc';
+  const team=t=>t===0?cyan:t===1?orange:gold;
+  const board=saltCanvas(1600,1200);
+  const front=canvas.getContext('2d'),fire=saltFireCloud(saltCanvas,saltProject);
+  let g=board.getContext('2d'),w=1600,h=1200;
+  let activeMap=null,radarBounds=null;
+  const textCache=new Map();
+  // Only static labels are cached. Variable scores and timers stay live.
+  const labels=new Set(['TIDE','EMBER','보급','M   전술 지도','A','B','C','D','E','F','G','N','+',
+    'TAB   점수판     /     ESC   메뉴','TIDE    /    A 분대','km/h','620 m','345 m','1  /  2',
+    'E  하차      Shift  가속      Space  제동','E  승차     Q  펄스 지뢰     F  의료 가방']);
+  const font=(size,bold)=>bold+' '+size+'px Arial,"Noto Sans CJK KR","Malgun Gothic",sans-serif';
+  function rect(x,y,b,d,color){g.fillStyle=color;g.fillRect(x,y,b,d);}
+  function line(x,y,u,v,color,width=1){
+    g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.moveTo(x,y);g.lineTo(u,v);g.stroke();
+  }
+  function text(value,x,y,size,color=white,align='center',bold=700,max=1400){
+    if(labels.has(value)&&g===front&&size>=10&&Number.isInteger(size)){
+      const key=value+':'+color+':'+size+':'+bold;
+      let tile=textCache.get(key);
+      if(!tile&&textCache.size<90){
+        g.font=font(size,bold);
+        const sw=Math.ceil(g.measureText(value).width)+6;
+        tile=saltCanvas(sw,Math.ceil(size*1.8));
+        const c=tile.getContext('2d');c.textAlign='center';c.textBaseline='middle';
+        c.fillStyle=color;c.font=font(size,bold);c.fillText(value,sw/2,tile.height/2);
+        textCache.set(key,tile);
+      }
+      if(tile&&tile.width<max+7){
+        g.drawImage(tile,Math.round(x-(align==='left'?3:align==='right'?tile.width-3:tile.width/2)),Math.round(y-tile.height/2));
+        return;
+      }
+    }
+    g.fillStyle=color;g.textAlign=align;g.textBaseline='middle';
+    g.font=font(size,bold);
+    g.fillText(String(value),x,y,max);
+  }
+  function ring(x,y,r,color,width=0,start=0,end=Math.PI*2){
+    g.beginPath();g.arc(x,y,r,start,end);
+    if(width){g.lineWidth=width;g.strokeStyle=color;g.stroke();}
+    else {g.fillStyle=color;g.fill();}
+  }
+  function diamond(x,y,r,color){
+    g.beginPath();g.moveTo(x,y-r);g.lineTo(x+r,y);g.lineTo(x,y+r);g.lineTo(x-r,y);g.closePath();g.fillStyle=color;g.fill();
+  }
+  function heading(x,y,r,yaw,color){
+    g.save();g.translate(x,y);g.rotate(yaw);
+    g.beginPath();g.moveTo(r,0);g.lineTo(-r*.75,-r*.69);g.lineTo(-r*.33,0);g.lineTo(-r*.75,r*.69);g.closePath();
+    g.strokeStyle=ink;g.lineWidth=Math.max(1,r*.32);g.stroke();g.fillStyle=color;g.fill();g.restore();
+  }
+  function mark(x,y,r,p,selected=false){
+    const color=team(p.owner);
+    if(selected)ring(x,y,r+4,white,1.8);
+    diamond(x,y,r+2,ink);diamond(x,y,r,color);
+    text(p.code,x,y+.7,r*.97,ink,'center',900);
+    if(p.busy)ring(x,y,r+3,gold,2);
+  }
+  function timer(t){
+    const s=Math.max(0,Math.ceil(t));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  }
+  function plate(x,y,content,color=white,size=13){
+    g.font='700 '+size+'px Arial,"Noto Sans CJK KR","Malgun Gothic",sans-serif';
+    const width=Math.min(w-30,g.measureText(content).width+28);
+    rect(x-width/2,y-15,width,30,panel);text(content,x,y,size,color,'center',700,width-12);
+  }
+  // Bake the hillshade and fine contour lines only once.
+  const relief=Array.from({length:50},(_,i)=>'rgb('+(24+i)+','+(46+i)+','+(54+i)+')');
+  for(let z=0;z<1200;z+=4)for(let x=0;x<1600;x+=4){
+    const y=map.height(x-800,z-600);
+    const slope=map.height(x-795,z-595)-y;
+    const shade=Math.max(0,Math.min(49,9+y*.31+slope*4+(y%6<.43?9:0)))|0;
+    rect(x,z,4,4,relief[shade]);
+  }
+  for(const t of map.trees)ring(t.x+800,t.z+600,t.h*.43,'#153f3b9e');
+  rect(750,0,100,1200,'#195a70');
+  for(const z of SALT.bridges)rect(747,600+z-(z?13:40),106,z?26:80,'#7d9399');
+  for(const r of map.roads){
+    line(r.x+800,r.z+600,r.u+800,r.v+600,'#0a202ddd',r.width+2);
+    line(r.x+800,r.z+600,r.u+800,r.v+600,'#758c91',r.width*.72);
+  }
+  for(const b of map.blocks)rect(800+b.x-b.w/2,600+b.z-b.d/2,b.w,b.d,b.type==='rock'?'#32464a':'#b4b3a0');
+  for(let x=0;x<1600;x+=100)line(x,0,x,1200,'#c0deed26',1);
+  for(let z=0;z<1200;z+=100)line(0,z,1600,z,'#c0deed26',1);
+  // Flatten the many small terrain paths once. A separate half-scale
+  // surface keeps the per-frame radar cheap on software canvas backends.
+  const radar=saltCanvas(800,600),radarPen=radar.getContext('2d');
+  radarPen.drawImage(board,0,0,800,600);
+  radarPen.putImageData(radarPen.getImageData(0,0,800,600),0,0);
+  let route=null,marker=null;
+  function path(game){
+    const p=game.player,focus=game.focus;
+    if(!route||route.revision!==map.revision||p!==route.actor||focus.id!==route.id||p.car!==route.car||Math.abs(p.x-route.x)+Math.abs(p.z-route.z)>8){
+      const points=map.trail(p,focus.id,p.car?.r||.68);
+      route={revision:map.revision,actor:p,x:p.x,z:p.z,car:p.car,id:focus.id,points};
+    }
+    return route.points;
+  }
+  function layout(game,box,mode,site=-1){
+    const small=mode==='mini',brief=mode==='brief',p=game.player;
+    const {x,y,width,height}=box;
+    const scale=small?width/(p.car?620:345):width/1600;
+    const oX=x+width/2-(small?p.x*scale:0),oZ=y+height/2-(small?p.z*scale:0);
+    const X=a=>oX+scale*a.x,Z=a=>oZ+scale*a.z;
+    const fontScale=brief?2:small?.66:Math.min(1.23,width/600+.15),r=15*fontScale;
+    g.save();g.beginPath();g.rect(x,y,width,height);g.clip();
+    rect(x,y,width,height,ink);
+    // Crop before scaling so the minimap never resamples the whole valley.
+    const src=small?radar:board,k=(small?.5:1)/scale;
+    g.drawImage(src,src.width/2+(x-oX)*k,src.height/2+(y-oZ)*k,width*k,height*k,x,y,width,height);
+    for(const b of map.modified){
+      const sw=Math.max(3,b.w*scale),sh=Math.max(3,b.d*scale);
+      rect(X(b)-sw/2,Z(b)-sh/2,sw,sh,'#493b38');
+      for(const part of b.parts)rect(X(part)-part.w*scale/2,Z(part)-part.d*scale/2,part.w*scale,part.d*scale,'#c1b9a3');
+      if(!b.parts.length)line(X(b)-sw/2,Z(b)-sh/2,X(b)+sw/2,Z(b)+sh/2,'#e1955e',1.1);
+    }
+    for(const b of SALT.bases){
+      rect(X(b)-6*fontScale,Z(b)-6*fontScale,12*fontScale,12*fontScale,b.x<0?cyan:orange);
+      if(!small)text('HQ',X(b),Z(b)+16*fontScale,9*fontScale,white);
+    }
+    for(const a of game.zones)ring(X(a),Z(a),Math.max(34*scale,1.85*r),team(a.owner)+'25');
+    const inside=a=>!small||(Math.abs(a.x-p.x)*scale<width*.52&&Math.abs(a.z-p.z)*scale<height*.54);
+    if(!brief){
+      if(p.alive){
+        g.save();g.setLineDash([5,4]);g.strokeStyle=gold;g.lineWidth=small?1.85:2.4;
+        g.beginPath();g.moveTo(X(p),Z(p));for(const q of path(game))g.lineTo(X(q),Z(q));g.stroke();g.restore();
+      }
+      for(const d of game.depots){
+        if((d.id<0?d.team:game.zones[d.id].owner)!==0)continue;
+        rect(X(d)-4,Z(d)-4,8,8,'#4ccf90');text('+',X(d),Z(d),9,ink);
+      }
+      for(const b of game.boxes)if(!b.team)text('+',X(b),Z(b),15,'#94ffb7');
+      for(const mine of game.mines)if(!mine.team||game.distance(mine,p)<25)ring(X(mine),Z(mine),3.2,team(mine.team),1.45);
+      for(const c of game.cars){
+        if(!inside(c)||c.hp<=0||c.team&&game.distance(c,p)>98)continue;
+        g.save();g.translate(X(c),Z(c));g.rotate(c.yaw);
+        rect(-5,-3.3,10,6.6,ink);rect(-4,-2.3,8,4.6,c.driver?team(c.team):'#b7dbdc');
+        g.restore();
+      }
+      for(const a of game.actors){
+        if(!inside(a)||a.car||a===p||!a.alive||a.team&&(game.distance(a,p)>85||!game.visible(p,a)))continue;
+        ring(X(a),Z(a),a.team?2.1:a.squad===0?3.1:1.9,a.team?orange:a.squad===0?'#b4ff87':cyan);
+      }
+    }
+    for(const z of game.zones){
+      if(!inside(z))continue;
+      const selected=brief?z.id===site:!p.alive?z.id===game.spawnId:z.id===game.command;
+      mark(X(z),Z(z),r,z,selected);
+      if(!small){
+        const label=brief?z.name:(z.id+1)+'  '+z.name;
+        const extent=(z.name.length*6+18)*fontScale;
+        rect(X(z)-extent,Z(z)+r+6*fontScale,extent*2,18*fontScale,'#091724df');
+        text(label,X(z),Z(z)+r+15.5*fontScale,11*fontScale,selected?gold:white);
+      }
+    }
+    if(!brief){
+      ring(X(p),Z(p),11,'#ffffff5a',1.5);
+      heading(X(p),Z(p),9,p.car?.yaw??p.yaw,white);
+    }
+    text('N',x+width-14*fontScale,y+15*fontScale,13*fontScale,white);
+    line(x+width-14*fontScale,y+24*fontScale,x+width-14*fontScale,y+33*fontScale,white,1.7);
+    g.restore();
+  }
+  function preview(game,site){
+    g=chart.getContext('2d');
+    layout(game,{x:0,y:0,width:chart.width,height:chart.height},'brief',site);g=front;
+  }
+  function locate(x,y,box){
+    if(!box)return null;
+    let best=box.width*.075,id=null;
+    for(const z of SALT.zones){
+      const d=Math.hypot(x-box.x-box.width*(z.x+800)/1600,y-box.y-box.height*(z.z+600)/1200);
+      if(d<best){best=d;id=z.id;}
+    }
+    return id;
+  }
+  function top(game,size){
+    g.save();g.translate(w/2,17);g.scale(size,size);
+    const lw=164;
+    for(let i=0;i<2;i++){
+      const origin=i?55:-55-lw,color=team(i);
+      rect(origin,0,lw,41,panel);rect(origin,39,lw,3,'#445565');
+      const bar=lw*game.tickets[i]/FRONT.tickets;
+      rect(origin+(i?0:lw-bar),39,bar,3,color);
+      text(Math.ceil(game.tickets[i]),origin+(i?32:lw-32),20,26,color);
+      text(FRONT.team[i],origin+(i?lw-35:35),16,12,white);
+      text('거점 '+game.control[i],origin+(i?lw-35:35),29,10,muted);
+    }
+    rect(-52,0,104,42,'#081520f5');text(timer(game.remaining),0,21,22);
+    for(const z of game.zones)mark((z.id-3)*37,66,14,z,game.command===z.id);
+    g.restore();
+  }
+  function localZone(game){
+    const p=game.player;
+    return game.zones.find(z=>game.distance(p,z)<SALT.radius);
+  }
+  function pointers(game,cam,view){
+    const p=game.player,target=game.focus,zone=localZone(game);
+    const used=[];
+    for(const z of [target,...game.zones.filter(q=>q!==target)]){
+      const at=saltProject(cam,w,h,z,17),d=game.distance(p,z);
+      if(z===zone||!at||Math.abs(at.x-w*.5)<145&&at.y<151||d>465&&z!==target||at.x<27||at.x>w-27||at.y<65||at.y>.79*h)continue;
+      if(used.some(pt=>Math.abs(pt.x-at.x)<93&&Math.abs(pt.y-at.y)<52))continue;
+      if(Math.abs(at.x-w*.5)<50&&Math.abs(at.y-h*.5)<51)at.y=h*.5-65;
+      mark(at.x,at.y,z===target?15:12,z,z===target);
+      rect(at.x-24,at.y+18,48,16,panel);
+      text(Math.round(d)+'m',at.x,at.y+26,11);
+      used.push(at);
+    }
+    for(const a of game.actors){
+      if(!a.alive||a===p||p.car&&a.car===p.car||a.car&&a.car.driver!==a||game.distance(a,p)>145)continue;
+      const pt=saltProject(cam,w,h,a,a.car?a.car.h+.68:2.23+a.jump);
+      if(!pt||pt.x<6||pt.x>w-6||pt.y<60||pt.y>h-12)continue;
+      if(a.team&&(game.distance(a,p)>88||!game.visible(p,a)))continue;
+      const color=a.team?orange:a.squad?cyan:'#afff85';
+      const x=pt.x,y=pt.y;
+      line(x-4,y-3,x,y,color,2.5);line(x,y,x+4,y-3,color,2.5);
+      if(a.car||!a.squad&&!a.team&&pt.d<44){
+        const k=a.car?a.car.hp/a.car.max:a.health*.01;
+        rect(x-12,y-9,24,3,ink);rect(x-12,y-9,24*k,3,color);
+      }
+    }
+    for(const item of [...game.depots,...game.boxes,...game.mines]){
+      const d=game.distance(item,p);
+      if(d>47||item.life&&item.team===1&&d>17||d<1.1)continue;
+      const depot=item.id!==undefined;
+      if(depot&&(item.id<0?item.team:game.zones[item.id].owner)!==0)continue;
+      const pt=saltProject(cam,w,h,item,depot?3.54:1.9);
+      if(!pt||pt.d<1.6||pt.d>50||pt.y<96||pt.y>h-90)continue;
+      const isMine=item.owner&&item.hp===undefined;
+      const color=isMine?team(item.team):'#8ef9b1';
+      if(isMine)ring(pt.x,pt.y,8,color,1.9);
+      else {rect(pt.x-9,pt.y-9,18,18,panel);text('+',pt.x,pt.y,17,color);}
+      if(depot&&d<22)text('보급',pt.x,pt.y-18,11,white);
+    }
+    if(!p.car||p.car.type==='vector'){
+      const target=game.arcTarget(p,p.yaw+view.orbit,p.car?view.tilt:p.pitch);
+      if(target){
+        const pt=saltProject(cam,w,h,target,target.h*.57);
+        if(pt&&pt.x>40&&pt.x<w-40&&pt.y>70&&pt.y<h-70){
+          const r=Math.min(72,Math.max(16,pt.f*target.r*1.23));
+          const ready=(p.car||p).arcAt<=game.time&&(p.car||p.charges);
+          const color=ready?'#7eeeff':muted;
+          for(const u of [-1,1])for(const v of [-1,1]){
+            const x=pt.x+r*u,y=pt.y+r*.65*v;
+            line(x,y,x-9*u,y,color,2);line(x,y,x,y-9*v,color,2);
+          }
+          rect(pt.x-47,pt.y+r*.65+5,94,19,panel);
+          text('X   '+target.name,pt.x,pt.y+r*.65+14,12,color);
+        }
+      }
+      if(!target){
+        const yaw=p.yaw+view.orbit,pitch=p.car?view.tilt:p.pitch;
+        if(!marker||marker.game!==game||game.time-marker.time>.09||marker.revision!==map.revision||
+          Math.abs(marker.yaw-yaw)+Math.abs(marker.pitch-pitch)>.035){
+          marker={game,revision:map.revision,time:game.time,yaw,pitch,pt:map.surface(p,yaw,pitch,FRONT.arc.reach)};
+        }
+        const block=marker.pt.block;
+        if(block&&block.type!=='rock'&&game.distance(marker.pt,p)<85){
+          const label=map.blocks[block.index].parts?'구조물 손상':'구조물';
+          const x=w/2,y=h/2+43;
+          rect(x-53,y-10,106,20,panel);
+          text('X   '+label,x,y,11,(p.car||p).arcAt>game.time?muted:'#95f8ff');
+        }
+      }
+    }
+    if(zone&&(zone.owner!==0||zone.busy||zone.bar>-.999)){
+      const label=zone.count[0]&&zone.count[1]?'교전 중':zone.owner===1?'중립화 중':'점령 중';
+      const y=h*.24;
+      rect(w*.5-112,y-20,224,44,panel);
+      text(zone.code+'   '+zone.name+'   /   '+label,w*.5,y-3,14);
+      rect(w*.5-94,y+13,188,4,'#657582');
+      rect(w*.5-94,y+13,188*Math.abs(zone.bar),4,zone.bar>0?orange:cyan);
+    }
+  }
+  function guide(game,cam,small){
+    const p=game.player,z=game.focus;
+    const turnAt=path(game).find(b=>game.distance(b,p)>(p.car?32:14))||z;
+    const bearing=Math.atan2(turnAt.z-p.z,turnAt.x-p.x)-cam.yaw;
+    const turn=Math.atan2(Math.sin(bearing),Math.cos(bearing));
+    const x=w/2,y=small?91:119;
+    if(!small){
+      rect(x-113,y-14,226,28,'#081825c9');
+      heading(x-94,y,7,turn-Math.PI/2,gold);
+      text((game.command!==-1?'집결  ':'')+z.code+'   '+z.name+'     '+Math.round(game.distance(z,p))+' m',x+7,y,13,white,'center',700,186);
+    }
+    const slow=(p.car||p).slowed>game.time;
+    const warnings=[];
+    if(slow)warnings.push('펄스 감속');
+    if(p.atDepot)warnings.push('보급 구역');
+    if(game.time-p.healed<.42)warnings.push('치료 중 +');
+    if(p.shield>game.time)warnings.push('출격 보호');
+    if(warnings.length)plate(w*.5,h*.66,warnings.join('    /    '),cyan,12);
+    if(game.alertUntil>game.time)plate(w*.5,h*.732,game.alert,gold,13);
+    if(Math.abs(p.x)>774||Math.abs(p.z)>574)plate(w*.5,h*.365,'작전 구역 경계   ·   안쪽으로 이동하세요',orange);
+  }
+  function status(game,small,view){
+    const p=game.player,c=p.car,scale=small?.78:1;
+    const margin=small?13:26,low=h-margin;
+    const width=Math.min(small?156:220,w*.235),height=width*.76;
+    radarBounds={x:margin,y:low-height-29,width,height};
+    rect(margin-2,radarBounds.y-2,width+4,height+33,panel);
+    layout(game,radarBounds,'mini');
+    text('M   전술 지도',margin+9,low-13,small?10:12,white,'left');
+    text(c?'620 m':'345 m',margin+width-7,low-13,10,muted,'right');
+    g.save();g.translate(w-margin,low);g.scale(scale,scale);
+    const wide=w>620?243:182;
+    rect(-wide,-112,wide,112,panel);rect(-wide,-112,3,112,cyan);
+    if(c){
+      text(c.name,-wide+17,-91,14,white,'left');
+      text(c.riders.length+' / '+c.seats+' 명',-15,-91,12,muted,'right');
+      text(Math.round(Math.abs(c.speed)*3.6),-wide+17,-56,33,white,'left');
+      const breachSpeed=Math.abs(c.speed)*3.6;
+      text('km/h',-wide+85,-51,12,breachSpeed>=SALT_CRASH.chip?gold:muted,'left');
+      if(wide>200&&breachSpeed>=SALT_CRASH.chip)text(breachSpeed>=SALT_CRASH.collapse?'붕괴':'파손',-69,-53,12,gold,'left');
+      text(c.speed<0?'R':c.speed>0?'D':'N',-16,-55,20,gold,'right');
+    }else{
+      const ammo=p.kit[p.slot];
+      text(WEAPONS[p.slot].name,-wide+17,-92,14,muted,'left');
+      text(ammo.mag,-wide+17,-55,36,ammo.mag<5?gold:white,'left');
+      text('/ '+ammo.stock,-wide+70,-52,19,muted,'left');
+      if(w>620)text('1  /  2',-15,-55,11,gold,'right');
+    }
+    const fraction=c?c.hp/c.max:p.health/100;
+    rect(-wide+17,-24,wide-105,6,'#4e626c');rect(-wide+17,-24,(wide-105)*fraction,6,fraction<.35?orange:cyan);
+    text(c?Math.ceil(c.hp)+' HP':Math.ceil(p.health)+' HP',-15,-21,14,fraction<.35?orange:cyan,'right');
+    if(!c){
+      rect(-wide,-149,wide,33,panel);
+      text('Q  펄스 '+(p.dropAt>game.time?Math.ceil(p.dropAt-game.time)+'s':p.pulse),-wide+15,-132,12,p.pulse?gold:muted,'left');
+      text('F  의료 '+(p.medicAt>game.time?Math.ceil(p.medicAt-game.time)+'s':p.pack),-15,-132,12,p.pack?cyan:muted,'right');
+    }
+    if(!c){
+      rect(-wide,-218,wide,29,panel);
+      text('G  충격 수류탄',-wide+15,-203,12,p.grenades?white:muted,'left');
+      text(p.throwAt>game.time?(p.throwAt-game.time).toFixed(1)+' s':p.grenades+' / 2',-15,-203,12,gold,'right');
+    }
+    if(!c||c.type==='vector'){
+      const y=c?-133:-169,delay=(c||p).arcAt-game.time;
+      const label=delay>0?delay.toFixed(1)+' s':c?'준비':p.charges+' / 3';
+      rect(-wide,y-14,wide,28,panel);
+      const color=delay>0||!c&&!p.charges?muted:'#7eeeff';
+      text('X  아크 브레이커',-wide+15,y,12,color,'left');
+      text(label,-15,y,12,color,'right');
+    }
+    g.restore();
+    if(w>727){
+      let line1=c?'E  하차      Shift  가속      Space  제동':'E  승차     Q  펄스 지뢰     F  의료 가방';
+      const nearest=c?null:game.nearby(p);
+      if(nearest)line1='E  '+nearest.name+' 탑승';
+      if(c?.type==='vector')line1='좌클릭  아크     E  하차     Shift  가속';
+      plate(w/2,h-(small?34:45),line1,nearest?cyan:white,small?11:13);
+    }
+    if(!small){
+      rect(23,21,180,50,panel);text('TIDE    /    A 분대',35,37,13,cyan,'left');
+      text('32 vs 32    ·    '+p.kills+' 처치   '+p.captures+' 점령',35,56,12,white,'left');
+      if(view.stats)text(view.fps+' FPS',32,91,13,gold,'left');
+      rect(w-202,17,185,28,panel);text('TAB   점수판     /     ESC   메뉴',w-26,31,12,white,'right');
+    }
+    let n=0;
+    for(const msg of view.feed){
+      if(game.time-msg.time>5||small&&n>=2)continue;
+      const y=(small?115:65)+n*26;
+      const wid=small?142:178;
+      rect(w-margin-wid,y-11,wid,23,'#0a1928cf');rect(w-margin-3,y-11,3,23,msg.color);
+      text(msg.label,w-margin-10,y,small?10:12,msg.color,'right',700,wid-16);n++;
+    }
+  }
+  function crosshair(game,view){
+    const p=game.player,x=w/2,y=h/2;
+    if(!p.car&&view.ads&&WEAPONS[p.slot].scope){
+      const r=Math.min(w,h)*.434;g.beginPath();g.rect(0,0,w,h);g.arc(x,y,r,0,Math.PI*2,true);
+      g.fillStyle='#050b11f7';g.fill('evenodd');line(x-r,y,x+r,y,'#172a32',1.4);line(x,y-r,x,y+r,'#172a32',1.4);ring(x,y,2,orange);
+    }else if(!p.car){
+      const kick=Math.max(0,1-(game.time-p.fire)*7);
+      const gap=view.ads?4:7+Math.min(p.move,7)*.6+kick*5;
+      for(let i=0;i<4;i++){
+        const dx=Math.cos(i*Math.PI/2),dy=Math.sin(i*Math.PI/2);
+        line(x+dx*gap,y+dy*gap,x+dx*(gap+6),y+dy*(gap+6),ink,3.3);
+        line(x+dx*gap,y+dy*gap,x+dx*(gap+6),y+dy*(gap+6),white,1.65);
+      }
+      ring(x,y,1.6,cyan);
+    }
+    if(p.car?.type==='vector'){
+      ring(x,y,16,'#cdfff6cc',1);ring(x,y,2,cyan);
+    }
+    if(game.time-p.hit<.18)for(const d of [-1,1])for(const s of [-1,1])line(x+6*d,y+6*s,x+12*d,y+12*s,orange,2.8);
+    if(p.reload)plate(x,y+66,'재장전    '+(p.reload-game.time).toFixed(1)+'s',cyan,12);
+    const age=game.time-p.hurt;
+    if(age<.85){
+      const a=p.bearing-(p.car?.yaw??p.yaw)-Math.PI*.5;
+      g.globalAlpha=1-age/.85;ring(x,y,88,'#f3503b',6,a-.31,a+.31);g.globalAlpha=1;
+    }
+    if(p.health<31){
+      const v=g.createRadialGradient(x,y,h*.28,x,y,Math.max(w,h)*.58);
+      v.addColorStop(0,'#b51f1200');v.addColorStop(1,'#b51f1266');rect(0,0,w,h,v);
+    }
+  }
+  function strategy(game,death){
+    rect(0,0,w,h,'#071320d9');
+    const width=Math.max(1,Math.min(w*.9,(h-168)*4/3,1120));
+    const box=activeMap={x:(w-width)/2,y:(h-width*.75)*.5,width,height:width*.75};
+    if(width<80)return;
+    rect(box.x-2,box.y-2,width+4,box.height+4,'#617683');
+    layout(game,box,'map');
+    const title=death?'재출격까지 '+Math.ceil(game.player.respawn-game.time)+'초   /   '+game.spawnPoint().name:'전술 지도   /   A 분대';
+    text(title,w/2,box.y-44,21,white);
+    text(death?'안전한 아군 거점 선택  1 – 7    ·    0  본부':'거점 클릭 또는 1 – 7로 분대 집결   ·   다시 선택하면 해제',w/2,box.y-17,13,cyan,'center',700,w*.94);
+    text('◆ 아군 거점      + 의료 가방      ○ 펄스      ▪ 차량',w/2,box.y+box.height+24,13,muted,'center',700,w*.96);
+    if(!death)plate(w*.5,box.y+box.height+58,'M   /   Esc    전장 복귀',gold,14);
+  }
+  function scores(game){
+    rect(0,0,w,h,'#07131ee8');
+    const size=Math.min(1.2,w/1080,h/625);
+    g.save();g.translate(w*.5,h*.5);g.scale(size,size);
+    text('FRONTLINE    /    SALTWIND                  '+timer(game.remaining),0,-263,20,white);
+    for(const teamID of [0,1]){
+      const x=teamID?14:-514;
+      text(FRONT.team[teamID]+'     '+Math.ceil(game.tickets[teamID]),x,-212,24,team(teamID),'left');
+      text('거점  '+game.control[teamID]+'     대원  32',x+494,-212,14,muted,'right');
+      const list=game.actors.filter(a=>a.team===teamID).sort((a,b)=>b.points-a.points||a.id-b.id);
+      for(let i=0;i<2;i++){
+        const X=x+i*254;
+        for(const [label,dx] of [['대원',12],['처치',90],['탈락',130],['점령',170],['점수',218]])
+          text(label,X+dx,-179,12,muted,dx===12?'left':'center');
+        for(let j=0;j<16;j++){
+          const a=list[i*16+j],y=j*25-151;
+          rect(X,y-11,246,23,a.bot?'#173040b3':'#20645f');
+          text((a.alive?'':'× ')+a.name,X+12,y,13,a.alive?team(teamID):muted,'left');
+          [a.kills,a.deaths,a.captures,Math.round(a.points)].forEach((v,k)=>text(v,X+[90,130,170,218][k],y,13));
+        }
+      }
+    }
+    text('TAB    /    점수판 닫기',0,265,14,gold);g.restore();
+  }
+  // World geometry handles occlusion. The glow is only composited for
+  // bursts visible from the camera and is attenuated for reduced motion.
+  function bloom(game,cam,view){
+    for(const f of game.fx){
+      if(f.type!=='wreck'&&f.type!=='ion'&&f.type!=='burst'&&f.type!=='fall')continue;
+      const age=game.time-f.start;
+      if(f.type!=='ion')fire(g,game,cam,view,w,h,f,age);
+      if(f.type==='fall')continue;
+      if(age>.68)continue;
+      const a=saltProject(cam,w,h,f,1.8);
+      if(!a||a.x<-90||a.x>w+90||a.y<-90||a.y>h+90||a.d>180||
+         !map.clear(cam.x,cam.y,cam.z,f.x,f.y+1.8,f.z))continue;
+      const r=Math.max(13,Math.min(h*.62,a.f*(f.type!=='ion'?11:6)));
+      const grad=g.createRadialGradient(a.x,a.y,0,a.x,a.y,r);
+      grad.addColorStop(0,f.type!=='ion'?'#fff6a3':'#bcfeff');
+      grad.addColorStop(.4,f.type!=='ion'?'#ff803a9d':'#51bdf2a5');
+      grad.addColorStop(1,f.type!=='ion'?'#ff621000':'#0491ce00');
+      g.save();g.globalCompositeOperation='lighter';g.globalAlpha=(1-age/.68)**2*(view.motion?view.dim?.48:.78:.2);
+      rect(a.x-r,a.y-r,r*2,r*2,grad);g.restore();
+    }
+  }
+  function paint(game,cam,view,graphics,width,height){
+    w=width;h=height;g=front;
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    g.clearRect(0,0,w,h);activeMap=null;
+    if(view.overview)return;
+    if(view.board){scores(game);return;}
+    if(view.map||!game.player.alive){strategy(game,!game.player.alive);return;}
+    const small=w<900||h<555;
+    bloom(game,cam,view);graphics.overlay(g,game,view,w,h);
+    pointers(game,cam,view);crosshair(game,view);
+    top(game,Math.min(1,w/480,small?.74:1));
+    guide(game,cam,small);status(game,small,view);
+  }
+  return {preview,paint,select:(x,y)=>locate(x,y,activeMap),
+    startAt:(x,y)=>locate(x,y,{x:0,y:0,width:chart.width,height:chart.height})};
+}
