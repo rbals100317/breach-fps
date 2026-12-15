@@ -1,8 +1,12 @@
+import {SaltShade} from './front-shadows.js';
+import {SaltCast} from './front-cast.js';
 import * as THREE from './vendor/three.module.js';
 import {modelFactory} from './actors.js';
 import {placeGun} from './motion.js';
 import {WEAPONS} from './core.js';
-import {SaltStream,saltSurface,saltSky,saltGround,saltTiles,saltMoving} from './front-art.js';
+import {SaltStream,saltCanvas,saltSurface,saltSky,saltGround,saltTiles,saltMoving} from './front-art.js';
+import {coastAtlas,coastMaterial} from './front-coast.js';
+import {SaltDeck,saltScenery} from './front-sight.js';
 import {SaltRaster,saltSnapshot} from './front-software.js';
 
 export function saltCamera(game,view,dt){
@@ -56,23 +60,32 @@ export function saltProject(cam,w,h,at,lift=0){
   return {x:w*.5+pan*f,y:h*.5-(y*cp-depth*sp)*f,d,f};
 }
 
-function saltGL(canvas,context,ground){
+function saltGL(canvas,context,ground,sheet,map,getKit,shadows){
   const T=THREE,renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:false});
   renderer.autoClear=false;renderer.setClearColor(0x000000,0);
   const world=new T.Scene(),eye=new T.PerspectiveCamera(60,1,.1,1900);
+  const key=new T.DirectionalLight(0xfff3da,3.1);
+  key.position.set(.56,1,.78);world.add(key,new T.HemisphereLight(0xe1efff,0xb6b2a5,1.91));
+  const cast=new SaltCast(world,map,getKit);
   const hands=new T.Scene(),close=new T.PerspectiveCamera(58,1,.015,5);
   const sun=new T.DirectionalLight(0xfff4de,2.94);
   sun.position.set(-.4,1,.22);hands.add(sun,new T.HemisphereLight(0xcce5fa,0xa5aa8a,2.2));
-  const texture=new T.CanvasTexture(ground);
+  const texture=new T.CanvasTexture(ground),atlas=new T.CanvasTexture(sheet);
+  atlas.flipY=false;atlas.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
   texture.flipY=false;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  const grit=coastMaterial(T),clock={value:0};
+  const shade=new T.DataTexture(shadows.data,1600,1200,T.RedFormat);
+  shade.magFilter=shade.minFilter=T.LinearFilter;shade.needsUpdate=true;
   const makeMat=road=>new T.ShaderMaterial({
-    side:T.DoubleSide,uniforms:{land:{value:texture}},
+    side:T.DoubleSide,uniforms:{land:{value:texture},facades:{value:atlas},clock,grit:{value:grit},shade:{value:shade},groundPass:{value:road}},
     vertexShader:`
       attribute vec3 ink;
+      varying vec2 facade;
       varying vec3 tone;
       varying vec3 where;
       varying float depth;
       void main(){
+        facade=uv/vec2(2048.,1536.);
         tone=ink;
         where=position;
         vec4 p=modelViewMatrix*vec4(position,1.);
@@ -80,67 +93,98 @@ function saltGL(canvas,context,ground){
         gl_Position=projectionMatrix*p;
       }`,
     fragmentShader:`
+      varying vec2 facade;
       varying vec3 tone;
       varying vec3 where;
       varying float depth;
-      uniform sampler2D land;
-      float grain(vec2 p) {
-        vec3 a=fract(vec3(p.xyx)*.1031);
-        a+=dot(a,a.yzx+33.33);
-        return fract((a.x+a.y)*a.z);
-      }
+      uniform sampler2D land,facades,grit,shade;
+      uniform float clock;
+      uniform bool groundPass;
       void main(){
         vec3 c=tone;
-        ${road?'c*=texture2D(land,where.xz/vec2(1600.,1200.)+.5).rgb;':''}
-        c+=(grain(floor((where.xz+where.y*vec2(.52,1.))*38.))-.5)*.055*(1.-smoothstep(5.,28.,depth));
+        bool tide=where.y<.5&&abs(where.x)<=50.;
+        if(groundPass||tide){
+          vec2 field=where.xz/vec2(1600.,1200.)+.5;
+          c*=texture2D(land,field).rgb;
+          c*=1.-(1.-texture2D(shade,field).r)*vec3(1.,.95,.76);
+          if(tide){
+            if(!groundPass)c=vec3(.125,.319,.363);
+            vec2 p=where.xz;
+            vec2 flow=vec2(clock*.114,clock*.067);
+            vec3 sea=texture2D(grit,p*vec2(.023,.16)+flow*.18).rgb;
+            vec3 wind=texture2D(grit,p.yx*vec2(.047,.32)-flow*.24).rgb;
+            vec3 n=normalize(vec3((sea.r-wind.g)*.23,1.,(sea.b+wind.r-1.)*.31));
+            vec3 v=normalize(cameraPosition-where);
+            float reflection=pow(1.-clamp(dot(n,v),0.,1.),3.);
+            float shimmer=max(0.,dot(reflect(-v,n),normalize(vec3(.61,.58,.52))));
+            c=mix(c*vec3(.7,.96,1.),vec3(.68,.84,.88),.16+.58*reflection);
+            c+=.13*(sea.r+wind.b-1.)+vec3(1.,.92,.75)*pow(shimmer,112.)*.66;
+            c+=.21*smoothstep(46.5,50.,abs(where.x)+1.7*sea.g);
+          }else if(depth<155.){
+            vec3 g=texture2D(grit,where.xz*.157).rgb-.5;
+            float k=1.-smoothstep(22.,155.,depth);
+            c+=k*(.14*g.r+.078*g.g);
+            c*=1.+.129*(texture2D(grit,where.xz*.027).g-.5)*k;
+          }
+        }else{
+          if(facade.x>0.)c*=texture2D(facades,facade).rgb;
+          if(depth<80.){
+            vec3 p=where*.23;
+            float fine=1.-smoothstep(14.,80.,depth);
+            vec3 detail=texture2D(grit,p.xz+vec2(.31,1.)*p.y).rgb-.5;
+            c+=.074*fine*detail.r;
+            // Cool glass and dark lacquer pick up a glancing sky reflection.
+            float glass=smoothstep(.035,.145,c.b-c.r);
+            vec3 n=normalize(cross(dFdx(where),dFdy(where)));
+            vec3 v=normalize(cameraPosition-where);
+            float edge=1.-clamp(abs(dot(n,v)),0.,1.);
+            c+=glass*fine*(.084+.21*edge*edge)*vec3(.66,.86,1.);
+          }
+        }
         float fog=1.-exp(-depth*depth*.00000343);
         gl_FragColor=vec4(mix(c,vec3(.698,.796,.824),fog),1.);
       }`
   });
   const plain=makeMat(false),terrain=makeMat(true);
+  const land=new SaltDeck(T,terrain,122000),staticSet=new SaltDeck(T,plain,288000,true);
+  // Draw opaque scenery before the shaded ground, allowing early depth tests.
+  land.mesh.renderOrder=3;staticSet.mesh.renderOrder=1;
+  world.add(staticSet.mesh,land.mesh);
   let current=null,buffer=null;
-  function bind(batch,dynamic=false){
-    if(batch.model)return batch.model;
+  function moving(batch){
     const count=batch.xyz.length/3;
-    if(dynamic&&buffer&&buffer.geometry.attributes.position.count<count){
-      world.remove(buffer);buffer.geometry.dispose();buffer=null;
+    if(!buffer||buffer.geometry.attributes.position.array.buffer!==batch.xyz.buffer){
+      if(buffer){world.remove(buffer);buffer.geometry.dispose();}
+      const geom=new T.BufferGeometry();
+      const pos=new T.BufferAttribute(new Float32Array(batch.xyz.buffer),3);
+      const ink=new T.BufferAttribute(new Uint8Array(pos.array.length),3,true);
+      geom.setAttribute('position',pos.setUsage(T.DynamicDrawUsage));
+      geom.setAttribute('ink',ink.setUsage(T.DynamicDrawUsage));
+      buffer=new T.Mesh(geom,plain);buffer.frustumCulled=false;
+      buffer.matrixAutoUpdate=false;buffer.renderOrder=2;world.add(buffer);
     }
-    const geom=dynamic&&buffer?buffer.geometry:new T.BufferGeometry();
-    if(!geom.attributes.position){
-      const size=dynamic?Math.max(65536,count*2):count;
-      const xyz=new T.BufferAttribute(dynamic?new Float32Array(size*3):batch.xyz,3);
-      const colors=new T.BufferAttribute(new Uint8Array(size*3),3,true);
-      if(dynamic){xyz.setUsage(T.DynamicDrawUsage);colors.setUsage(T.DynamicDrawUsage);}
-      geom.setAttribute('position',xyz);geom.setAttribute('ink',colors);
-    }
-    if(dynamic){
-      const position=geom.attributes.position;position.array.set(batch.xyz);
-      position.clearUpdateRanges();position.addUpdateRange(0,batch.xyz.length);position.needsUpdate=true;
-    }
-    const ink=geom.attributes.ink;
+    const {position,ink}=buffer.geometry.attributes,dst=ink.array,src=batch.rgb;
     for(let i=0,j=0;i<count;i+=3){
-      const a=batch.rgb[i],b=batch.rgb[i+1],c=batch.rgb[i+2];
-      for(let k=0;k<3;k++){ink.array[j++]=a;ink.array[j++]=b;ink.array[j++]=c;}
+      dst[j]=dst[j+3]=dst[j+6]=src[i];dst[j+1]=dst[j+4]=dst[j+7]=src[i+1];
+      dst[j+2]=dst[j+5]=dst[j+8]=src[i+2];j+=9;
     }
-    ink.clearUpdateRanges();ink.addUpdateRange(0,count*3);ink.needsUpdate=true;
-    geom.setDrawRange(0,count);
-    if(dynamic&&buffer)return buffer;
-    const mesh=new T.Mesh(geom,batch.ground?terrain:plain);
-    mesh.frustumCulled=!dynamic;
-    world.add(mesh);
-    if(dynamic)buffer=mesh;else batch.model=mesh;
-    return mesh;
+    for(const b of [position,ink]){
+      b.clearUpdateRanges();
+      if(count){b.addUpdateRange(0,count*3);b.needsUpdate=true;}
+    }
+    buffer.geometry.setDrawRange(0,count);
+    buffer.visible=count>0;
   }
   return {
-    drop(batch){if(batch?.model){world.remove(batch.model);batch.model.geometry.dispose();batch.model=null;}},
-    render(width,height,cam,batches,moving,model,settings){
+    cast,
+    render(width,height,cam,batches,dynamic,model,settings,time){
+      clock.value=time;
+      if(shadows.sync(map))shade.needsUpdate=true;
       if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
       eye.aspect=close.aspect=width/height;eye.fov=cam.fov*180/Math.PI;
       eye.rotation.set(cam.pitch,-cam.yaw-Math.PI/2,0,'YXZ');eye.position.set(cam.x,cam.y,cam.z);
       eye.updateProjectionMatrix();close.updateProjectionMatrix();
-      for(const b of world.children)b.visible=false;
-      for(const b of batches)bind(b).visible=true;
-      bind(moving,true).visible=true;
+      staticSet.sync(batches.props);land.sync(batches.terrain);moving(dynamic);
       renderer.clear();renderer.render(world,eye);
       if(model){
         if(current!==model){
@@ -157,25 +201,37 @@ function saltGL(canvas,context,ground){
 export function saltView(map,canvas,back,settings){
   const context=settings.forceCPU?null:canvas.getContext('webgl2',{antialias:false,alpha:true,powerPreference:'high-performance'});
   const texture=saltSurface(map),sky=saltSky(),skyc=back.getContext('2d');
-  const gpu=context?saltGL(canvas,context,texture):null;
-  const raster=gpu?null:new SaltRaster(canvas,texture);
-  const {tiles,bridge}=saltTiles(map),ground=saltGround(map,gpu?null:tiles),stream=new SaltStream();
+  const sheet=coastAtlas(saltCanvas);
+  let kit=null;
+  const raster=context?null:new SaltRaster(canvas,texture,sheet);
+  const shadows=new SaltShade(map,raster);
+  const gpu=context?saltGL(canvas,context,texture,sheet,map,()=>kit??=modelFactory(THREE),shadows):null;
+  const {tiles,bridge}=saltTiles(map),stream=new SaltStream();
+  saltGround(map,tiles);
+  const batches=saltScenery(map,tiles,bridge,!gpu),metrics={staticDraws:0,triangles:0,reused:0};
   // The deployment screen can prime a rig while idle. Fallback snapshots
   // are keyed by loadout and zoom and are never rebuilt per frame.
-  let kit=null;
-  const batches=[];
   const shots=new Map();
   let snapshot=null,camera=null,frame=0;
+  let skyYaw,skyPitch,skyFov;
+  const pose={};
+  let hasBackdrop=false;
   function panorama(cam,w,h){
+    if(back.width===w&&back.height===h&&cam.yaw===skyYaw&&cam.pitch===skyPitch&&cam.fov===skyFov)return;
+    skyYaw=cam.yaw;skyPitch=cam.pitch;skyFov=cam.fov;
     if(back.width!==w||back.height!==h){back.width=w;back.height=h;}
     skyc.fillStyle='#9cb8be';skyc.fillRect(0,0,w,h);
-    const f=h*.5/Math.tan(cam.fov*.5),q=f/978;
-    const y=h*.5+Math.tan(cam.pitch)*f-1000*q;
-    let x=w*.5-cam.yaw*f;
-    const width=sky.width*q;
+    const f=h*.5/Math.tan(cam.fov*.5),q=f*2*Math.PI/sky.width;
+    const y=h*.5+Math.tan(cam.pitch)*f-sky.height*.78*q;
+    let x=Math.round(w*.5-cam.yaw*f);
+    const width=Math.round(sky.width*q);
     x=(x%width+width)%width-width;
-    skyc.fillStyle='#266390';skyc.fillRect(0,0,w,Math.max(0,y+1));
-    while(x<w){skyc.drawImage(sky,x,y,width,sky.height*q);x+=width;}
+    skyc.fillStyle='#214b72';skyc.fillRect(0,0,w,Math.max(0,y+1));
+    while(x<w){
+      const l=Math.max(0,x),r=Math.min(w,x+width),t=Math.max(0,y),b=Math.min(h,y+sky.height*q);
+      if(l<r&&t<b)skyc.drawImage(sky,(l-x)*sky.width/width,(t-y)/q,(r-l)*sky.width/width,(b-t)/q,l,t,r-l,b-t);
+      x+=width;
+    }
   }
   function prime(slot,zoom=0){
     if(!WEAPONS[slot]||zoom&&WEAPONS[slot].scope)return;
@@ -197,28 +253,23 @@ export function saltView(map,canvas,back,settings){
     const scale=Math.min(gpu?Math.min(devicePixelRatio,1.45):1,Math.sqrt(limit/(w*h)))*(view.scale||1);
     const rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
     if(!view.board&&!view.map)panorama(cam,rw,rh);
-    batches.length=0;
-    if(ground)batches.push(ground);
-    batches.push(bridge);
-    const cos=Math.cos(cam.yaw),sin=Math.sin(cam.yaw);
-    const frustum=Math.tan(cam.fov*.5)*w/h;
-    for(const t of tiles){
-      if(t.version!==map.tileVersions[t.index]){
-        gpu?.drop(t.coarse);gpu?.drop(t.fine);t.fine=null;
-        t.coarse=t.make(false);t.version=map.tileVersions[t.index];
-      }
-      const x=t.x-cam.x,z=t.z-cam.z,d=Math.hypot(x,z),f=cos*x+sin*z;
-      if(t.fine&&d>395){gpu?.drop(t.fine);t.fine=null;}
-      const side=Math.abs(cos*z-sin*x);
-      const horizontal=Math.max(0,f)*frustum;
-      if(t.land&&f>=-121&&side<=horizontal+100*(1+frustum)+Math.abs(cam.pitch)*d) batches.push(t.land);
-      if(d>(gpu?1100:860)||f< -118||side>horizontal+115*(1+frustum)+Math.abs(cam.pitch)*d*.86)continue;
-      const near=d<(gpu?(quality==='low'?180:305):154);
-      if(near&&!t.fine)t.fine=t.make(true);
-      const mesh=near?t.fine:t.coarse;
-      if(mesh.xyz.length)batches.push(mesh);
+    // Reuse depth as well as colour. Moving geometry still goes through
+    // depth testing, so a stationary player cannot see through a wall.
+    const same=!gpu&&pose.x===cam.x&&pose.y===cam.y&&pose.z===cam.z&&pose.pitch===cam.pitch&&
+      pose.yaw===cam.yaw&&pose.fov===cam.fov&&pose.rw===rw&&pose.rh===rh&&pose.aspect===cam.aspect&&
+      pose.revision===map.revision&&pose.quality===quality;
+    if(!same){
+      hasBackdrop=false;
+      if(!gpu)Object.assign(pose,cam,{rw,rh,revision:map.revision,quality});
+      batches.select(cam,quality);
     }
-    const dynamic=saltMoving(game,cam,!gpu,stream),p=game.player,time=game.time;
+    metrics.staticDraws=gpu?Number(!!batches.terrain.length)+Number(!!batches.props.length):batches.terrain.length+batches.props.length;
+    metrics.triangles=0;
+    for(const b of batches.terrain)metrics.triangles+=b.xyz.length/9;
+    for(const b of batches.props)metrics.triangles+=b.xyz.length/9;
+    const cast=gpu?.cast.draw(game,cam,batches.sight,quality,view.scale);
+    metrics.actors=cast?.size||0;metrics.width=rw;metrics.height=rh;
+    const dynamic=saltMoving(game,cam,!gpu,stream,cast,batches.sight),p=game.player,time=game.time;
     let model=null;snapshot=null;
     if(!cam.overview&&!p.car&&p.alive&&!(view.ads&&WEAPONS[p.slot].scope)){
       const zoom=view.ads&&!p.reload?1:0;
@@ -235,10 +286,16 @@ export function saltView(map,canvas,back,settings){
         kit.skins.frame(p.slot,time,0,false,0);placeGun(model,opts);
       }
     }
-    if(gpu)gpu.render(rw,rh,cam,batches,dynamic,model,settings);
+    if(gpu)gpu.render(rw,rh,cam,batches,dynamic,model,settings,game.animationTime??time);
     else{
-      raster.begin(rw,rh,cam);
-      for(const b of batches)raster.draw(b);
+      shadows.sync(map);
+      raster.begin(rw,rh,cam,false,hasBackdrop);
+      if(!hasBackdrop){
+        for(const b of batches.props)raster.draw(b,batches.sight);
+        for(const b of batches.terrain)raster.draw(b,batches.sight);
+        if(same){raster.remember();hasBackdrop=true;}
+      }else metrics.reused++;
+
       raster.draw(dynamic);raster.finish();
     }
   }
@@ -249,9 +306,10 @@ export function saltView(map,canvas,back,settings){
     const reload=p.reload?Math.sin(Math.PI*(p.reload-t)/WEAPONS[p.slot].reload):0;
     ctx.save();
     if(settings.left){ctx.translate(w,0);ctx.scale(-1,1);}
-    ctx.drawImage(snapshot,(w-h*16/9)*.5+dx,dy+h*.35*reload,h*16/9,h+9);
+    const sw=h*16/9,sh=h+9;
+    ctx.drawImage(snapshot.out,(w-sw)*.5+dx+snapshot.x*sw,dy+h*.35*reload+snapshot.y*sh,snapshot.w*sw,snapshot.h*sh);
     ctx.restore();
   }
-  return {render,overlay,prime,get camera(){return camera;},get gpu(){return !!gpu;},get frames(){return frame;}};
+  return {render,overlay,prime,primeActor:i=>gpu?.cast.prime(i),metrics,get camera(){return camera;},get gpu(){return !!gpu;},get frames(){return frame;}};
 }
 

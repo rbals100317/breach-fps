@@ -1,3 +1,5 @@
+import {saltOperator} from './front-cast.js';
+import {coastLanes,coastPine,coastRock,coastField,coastSky,coastFace,coastHall,COAST_W,COAST_H} from './front-coast.js';
 import {saltRemains,saltFall,saltOrb} from './front-ruins.js';
 import {saltBurst} from './front-bursts.js';
 import {SALT,saltRandom} from './saltwind.js';
@@ -17,13 +19,7 @@ export function saltSurface(map,scale=2){
     g.lineWidth=w;g.strokeStyle=color;g.setLineDash(pattern);
     g.beginPath();g.moveTo(x,z);g.lineTo(u,v);g.stroke();
   };
-  rect(-800,-600,1600,1200,'#959350');
-  for(let i=0;i<9300;i++){
-    const x=rnd()*1600-800,z=rnd()*1200-600,r=rnd()**2*98+6;
-    const t=rnd();
-    g.fillStyle=t<.35?'#455f4730':t<.64?'#ead48439':t<.91?'#70904d34':'#574d3b28';
-    g.beginPath();g.ellipse(x,z,r,r*.51,Math.sin(z*.02)*.7,0,Math.PI*2);g.fill();
-  }
+  g.drawImage(coastField(saltCanvas),-800,-600,1600,1200);
   for(let i=0;i<104;i++){
     const x=(rnd()>.5?-1:1)*(90+630*rnd()),z=rnd()*1100-550;
     g.save();g.translate(x,z);g.rotate(Math.round(rnd()*4)*Math.PI/4);
@@ -40,8 +36,8 @@ export function saltSurface(map,scale=2){
     }
   }
   // Tidal water. Three concrete decks carry the highways over it.
-  rect(-50,-600,100,1200,'#338a91');
-  for(let i=0;i<6100;i++)rect(-50+rnd()*96,rnd()*1200-600,1+rnd()*5,.3+rnd()*.5,rnd()>.5?'#a1dddc68':'#12547248');
+  rect(-50,-600,100,1200,'#276574');
+  for(let i=0;i<6100;i++)rect(-50+rnd()*96,rnd()*1200-600,1+rnd()*5,.3+rnd()*.5,rnd()>.5?'#abd0c955':'#143f5b4c');
   for(const z of [-270,0,270]){
     const r=z?13:40;
     rect(-52,z-r,104,r*2,'#9a9c91');
@@ -53,11 +49,8 @@ export function saltSurface(map,scale=2){
   }
   g.lineCap='butt';
   for(const r of map.roads){
-    const {x,z,u,v,width:w,dx,dz,k}=r;
-    stroke(x,z,u,v,.34,'#ffdda1',[4,5]);
+    const {x,z,u,v,dx,dz,k}=r;
     for(const side of [-1,1]){
-      const n=side*Math.sqrt(k)*(w/2-.8);
-      stroke(x+n*dz,z-n*dx,u+n*dz,v-n*dx,.27,'#e7e7db');
       for(const l of [1.4,3.1]){
         const t=side*Math.sqrt(k)*l;
         stroke(x+t*dz,z-t*dx,u+t*dz,v-t*dx,.66,'#292d361b');
@@ -77,62 +70,16 @@ export function saltSurface(map,scale=2){
     g.fillStyle='#162c2e45';g.beginPath();g.ellipse(t.x-t.h*.22,t.z-t.h*.36,t.h*.54,t.h*.21,1.06,0,7);g.fill();
   }
   for(const b of map.blocks){
+    if(b.type!=='rock')continue;
     const x=b.x-b.w/2,z=b.z-b.d/2,dx=-b.h*.56,dz=-b.h*.78;
     g.fillStyle='#19273857';g.beginPath();g.moveTo(x+dx,z+dz);g.lineTo(x+b.w+dx,z+dz);
     g.lineTo(x+b.w,z);g.lineTo(x+b.w,z+b.d);g.lineTo(x,z+b.d);g.lineTo(x+dx,z+b.d+dz);g.closePath();g.fill();
     rect(x-.8,z-.8,b.w+1.6,b.d+1.6,'#16233744');
   }
-  const img=g.getImageData(0,0,c.width,c.height),data=img.data;
-  for(let i=0;i<data.length;i+=4){
-    const t=rnd()*20-10;data[i]+=t;data[i+1]+=t;data[i+2]+=t;
-  }
-  g.putImageData(img,0,0);
   return c;
 }
 
-export function saltSky(){
-  const w=6144,h=1280,c=saltCanvas(w,h),g=c.getContext('2d'),rnd=saltRandom(628);
-  const grd=g.createLinearGradient(0,0,0,1050);
-  for(const [s,color] of [[0,'#266390'],[.42,'#62aacb'],[.75,'#b1d8df'],[.91,'#fce7c3'],[1,'#a2c6ce']])grd.addColorStop(s,color);
-  g.fillStyle=grd;g.fillRect(0,0,w,h);
-  const glow=g.createRadialGradient(588,637,8,588,637,601);
-  glow.addColorStop(0,'#fffddc');glow.addColorStop(.055,'#ffedcadb');glow.addColorStop(.4,'#ffd69f6b');glow.addColorStop(1,'#ffdcaa00');
-  g.fillStyle=glow;g.fillRect(0,0,w,h);
-  for(let i=0;i<72;i++){
-    const x=rnd()*w,y=220+rnd()*630,q=45+rnd()*163;
-    for(let j=0;j<24;j++){
-      const k=(rnd()-.5)*2;
-      g.fillStyle=j<8?'#bcd6df30':'#fffee82e';
-      g.beginPath();g.ellipse(x+q*k,y-q*(.24-.23*Math.abs(k))*rnd(),q*(.16+rnd()*.52),q*(.05+rnd()*.18),-.035,0,7);g.fill();
-    }
-  }
-  // Periodic ridges wrap seamlessly as the camera pans past north.
-  for(let j=0;j<4;j++){
-    const pts=[];
-    for(let x=0;x<=w;x+=6){
-      const t=x*Math.PI*2/w;
-      const y=865+j*33+Math.cos(t*8+j*5)*52+Math.sin(t*19+j)*24+Math.sin(t*33+j)*14+Math.sin(t*122)*4+rnd()*5;
-      pts.push([x,y]);
-    }
-    g.fillStyle=['#b0bec1','#869fae','#678699','#507383'][j];
-    g.beginPath();g.moveTo(0,h);for(const [x,y] of pts)g.lineTo(x,y);g.lineTo(w,h);g.fill();
-    for(let i=7;i<pts.length-3;i+=3){
-      const [x,y]=pts[i];g.fillStyle=j<2&&y<833?'#fff8e155':'#cbe2da24';
-      g.beginPath();g.moveTo(x,y);g.lineTo(...pts[i+3]);g.lineTo(x-27,y+29);g.fill();
-    }
-  }
-  // Blend the sky texture at its horizontal wrap.
-  const px=g.getImageData(0,0,w,h);
-  for(let j=0;j<h;j++)for(let i=0;i<132;i++){
-    const a=(w*j+i)*4,b=(w*j+w-1-i)*4,k=.5*(1-i/132)**2;
-    for(let n=0;n<3;n++){
-      const d=(px.data[b+n]-px.data[a+n])*k;
-      px.data[a+n]+=d;px.data[b+n]-=d;
-    }
-  }
-  g.putImageData(px,0,0);
-  return c;
-}
+export function saltSky(){return coastSky(saltCanvas);}
 
 // Geometry is emitted as compact, equally lit triangles. Tile detail is
 // selected before submitting a batch to either renderer.
@@ -185,7 +132,16 @@ export class SaltMesh {
     this.quad([A[0]+dx,A[1]+H,A[2]+dz],[B[0]+dx,B[1]+H,B[2]+dz],[B[0]-dx,B[1]-H,B[2]-dz],[A[0]-dx,A[1]-H,A[2]-dz],color,.94);
   }
   pack(){
-    return {xyz:new Float32Array(this.xyz),rgb:new Uint8Array(this.rgb)};
+    const data={xyz:new Float32Array(this.xyz),rgb:new Uint8Array(this.rgb)};
+    if(this.prints){
+      const uv=data.uv=new Uint16Array(data.xyz.length/3*2);
+      for(const {first,u,v,R,B} of this.prints){
+        const l=Math.round(u*COAST_W),r=Math.round(R*COAST_W);
+        const hi=Math.round(v*COAST_H),lo=Math.round(B*COAST_H);
+        uv.set([l,lo,r,lo,r,hi,l,lo,r,hi,l,hi],2*first);
+      }
+    }
+    return data;
   }
 }
 
@@ -209,6 +165,31 @@ export class SaltStream extends SaltMesh {
   }
   pack(){return {xyz:this.xyz.subarray(0,this.count*9),rgb:this.rgb.subarray(0,this.count*3)};}
 }
+// The horizon mesh keeps all 40 edge samples of a tile. Neighbours of
+// either resolution meet exactly. The coast and road decks stay full size.
+export function saltHorizon(map,t){
+  if(Math.abs(t.x)<100)return t.land;
+  const mesh=new SaltMesh();
+  const point=(i,j)=>{
+    const x=t.x-50+i*10,z=t.z-50+j*10;
+    return [x,map.height(x,z),z];
+  };
+  for(let z=0;z<10;z+=5)for(let x=0;x<10;x+=5){
+    const middle=point(x+2.5,z+2.5),rim=[];
+    for(let i=0;i<5;i+=z===0?1:5)rim.push(point(x+i,z));
+    for(let j=0;j<5;j+=x===5?1:5)rim.push(point(x+5,z+j));
+    for(let i=5;i>0;i-=z===5?1:5)rim.push(point(x+i,z+5));
+    for(let j=5;j>0;j-=x===0?1:5)rim.push(point(x,z+j));
+    for(let k=0;k<rim.length;k++){
+      const a=rim[k],b=rim[(k+1)%rim.length];
+      const dx=a[0]-middle[0],dz=a[2]-middle[2],ex=b[0]-middle[0],ez=b[2]-middle[2];
+      const slope=((a[1]-middle[1])*(ez-ex)+(b[1]-middle[1])*(dx-dz))/(dx*ez-dz*ex);
+      mesh.tri(a,b,middle,0xffffff,Math.min(1,.94-slope*.18));
+    }
+  }
+  return {...mesh.pack(),ground:true};
+}
+
 export function saltGround(map,tiles=null) {
   const m=new SaltMesh();
   if(tiles)for(const t of tiles)t.land=new SaltMesh();
@@ -237,6 +218,17 @@ function saltLandmark(m,b,fine){
       const r=k=>5.18*Math.cos(k*Math.PI/10),y=k=>5.18*Math.sin(k*Math.PI/10);
       m.cone(0,h+2.55+y(j),0,r(j),r(j+1),y(j+1)-y(j),j%2?0xe6e5dd:ice,n,false);
     }
+    if(fine){
+      m.cone(0,h+2.35,0,5.67,5.67,.27,0x273e4d,18,false);
+      for(let j=0;j<16;j++){
+        const a=j*Math.PI/8;
+        m.box(5.49*Math.cos(a),h+2.528,5.49*Math.sin(a),.21,.146,.24,j%4?0xbcc2bd:0xffcc88);
+      }
+      for(let j=0;j<7;j++){
+        const at=k=>[5.29*Math.cos(k*Math.PI/7),h+2.55+5.29*Math.sin(k*Math.PI/7),.12];
+        m.beam(at(j),at(j+1),.369,steel);
+      }
+    }
     m.box(-3,h+9,2,.17,17,.17,steel);m.box(-3,h+17.5,2,.31,.44,.31,0xff7553);
   }
   if(area===2||area===5){
@@ -250,7 +242,16 @@ function saltLandmark(m,b,fine){
     m.box(-8,h+L+1.75,0,6,2.1,6,steel,true);m.box(5,h+L-1.9,0,4,2.9,4,steel,true);
     m.box(5.4,h+L-1.2,0,3.4,.9,4.1,0x8ec6ca,true);
     for(const sx of [-1,1])m.beam([sx*4,h+L+7,0],[5+sx*19,h+L+1,0],.22,ice);
-    m.box(0,h+L+4,0,8,7,1.34,col,true);
+    for(const s of [-1,1]){
+      m.beam([s*4,h+L,0],[s*2.9,h+L+7,0],.461,col);
+      m.beam([s*2.9,h+L+7,0],[-s*3.5,h+L,0],.182,steel);
+      if(!fine)continue;
+      m.box(5,h+L+1.81,s*3.46,39.75,.13,.136,ice,true);
+      for(let j=0;j<16;j++)m.box(j*2.58-14.44,h+L+1.33,s*3.46,.117,1.01,.112,ice);
+      for(const i of [-1,1])m.beam([s*2.97,h+L+7.16,0],[5+i*15,h+L+1.01,s*3.53],.096,steel);
+      m.box(s*3,h+L+7.32,0,.29,.33,.31,0xff6347);
+    }
+    m.box(0,h+L+7,0,6.57,.45,1.07,col,true);
     if(fine)for(const sx of [-1,1])m.box(19+sx,h+L-4,0,.11,8,.11,steel,true);
     m.box(19,h+L-8,0,3,.71,1.1,amber,true);
   }
@@ -261,19 +262,50 @@ function saltLandmark(m,b,fine){
         m.beam([sx*r,y,sz*r],[(r-.64)*sx,y+7,sz*(r-.64)],.27,steel);
         m.beam([sx*r,y,sz*r],[-(r-.64)*sx,y+7,sz*(r-.64)],.14,steel);
       }
-      if(j>0)m.box(.1,y+7,0,18,.65,1.6,steel,true);
+      if(j>0){
+        m.box(.1,y+7,0,18,.65,1.6,steel,true);
+        for(const side of [-1,1]){
+          m.beam([side*r,y+4,0],[side*8.81,y+7,0],.185,steel);
+          if(fine)for(let k=0;k<5;k++)
+            m.cone(side*7.96,y+5.2+k*.295,0,.327,.19,.261,k%2?ice:0x5e8584,5);
+        }
+      }
     }
     m.box(0,h+30,0,.4,6,.4,amber);
   }
   if(area===6)for(const sx of [-1,1]){
     for(let k=0;k<7;k++)m.cone(sx*3,h+4*k,0,2.35-k*.14,2.21-k*.14,4,k%2?ice:0xc94d36,n,false);
     m.cone(sx*3,h+27.96,0,1.47,1.57,.5,steel,n);
+    m.cone(sx*3,h+28.47,0,1.131,.97,.12,0x233139,n);
+    if(fine)for(let k=1;k<4;k++){
+      const radius=2.86-k*.29;
+      m.cone(sx*3,h+7*k,0,radius,radius,.23,steel,14);
+      m.cone(sx*3,h+7*k+.79,0,radius,radius,.114,amber,14,false);
+      for(let j=0;j<8;j++)m.box(sx*3+radius*Math.cos(j*.785),h+7*k+.421,radius*Math.sin(j*.785),.092,.799,.092,steel);
+    }
   }
 }
 function saltBlock(m,b,fine){
   const {x,y,z,w,d,h,type,paint}=b;
   m.setOrigin(x,y,z);
   const dark=0x293943,pale=0xd6d4be,painted=[0x348da1,0xbf5d43,0xe0a339,0x586a74,0x648e83][paint];
+  if(!fine&&(type==='hall'||type==='cargo')){
+    const site=b.area<0?7:b.area;
+    const cargo=type==='cargo',height=h+(cargo?.03:.27);
+    for(let j=0;j<4;j++){
+      const W=j%2?d:w,Z=(j%2?w:d)*.5;
+      m.setOrigin(x,y-.74,z,j*Math.PI*.5);
+      coastFace(m,cargo?16+paint:site+(j%2?8:0),W,height+.74,Z,[1,.92,.74,.8][j]);
+    }
+    m.setOrigin(x,y+height,z);
+    m.quad(m.pos(-w/2,0,-d/2),m.pos(w/2,0,-d/2),m.pos(w/2,0,d/2),m.pos(-w/2,0,d/2),cargo?painted:0x768186);
+    if(b.landmark){m.setOrigin(x,y,z);saltLandmark(m,b,false);}
+    return;
+  }
+  if(!fine&&type==='wall'){
+    m.box(0,h*.5-.16,0,w,h+.32,d,0xabaea2);
+    return;
+  }
   if(type==='turbine'){
     m.cone(0,-1,0,2.42,1.1,h+1,0xf7f5de,fine?12:6);
     m.cone(0,1,0,2.39,2.27,4,0x42989e);
@@ -288,9 +320,10 @@ function saltBlock(m,b,fine){
     m.box(0,h,0,1,1,1,0xff9451);
     m.box(0,19,0,9,1.2,2.6,dark,true);
     if(fine)for(const z of [-3,3])m.box(0,22,z,.65,4,.65,pale,true);
+  }else if(type==='rock'&&fine){
+    coastRock(m,b);
   }else if(type==='rock'){
-    m.cone(0,-1,0,w*.53,w*.39,h*.85,paint%2?0x80796a:0x666c65,fine?7:4);
-    m.cone(0,h*.85-1,0,w*.39,w*.18,h*.15+1,0x969183,fine?7:4);
+    m.cone(0,-1,0,w*.56,w*.253,h+1,paint%2?0x80796a:0x666c65,4);
   }else if(type==='silo'){
     const n=fine?17:7;
     m.cone(0,-2,0,w*.5,w*.5,h+2,0xc0c4ba,n);
@@ -300,42 +333,57 @@ function saltBlock(m,b,fine){
       m.box(.37*sx,h*.5,-w*.51,.1,h,.1,0xf1ca6e);
       m.box(0,h*.5,sx*w*.5,.48,h*1.1,.48,dark);
     }
-  }else if(type==='cargo'||type==='wall'){
-    const wall=type==='wall';
-    m.box(0,(h-.5)/2,0,w,h+.5,d,wall?0xb8b8a9:painted);
-    if(fine){
-      m.box(0,h-.07,0,w+.07,.14,d+.07,wall?0xffbd3b:dark);
-      for(const sz of [-1,1]){
-        if(!wall)for(let i=-w*.45;i<w*.48;i+=.55)m.box(i,h*.49,d*.501*sz,.11,h*.96,.085,painted);
-        m.box(w*.25,h*.72,sz*(d*.5+.07),w*.19,.29,.09,wall?dark:pale);
+  }else if(type==='cargo'){
+    m.box(0,-.46,0,w,1,d,dark);
+    for(let j=0;j<4;j++){
+      m.setOrigin(x,y,z,j*Math.PI*.5);
+      const W=j%2?d:w,Z=(j%2?w:d)*.5;
+      coastFace(m,16+paint,W,h,Z,[1,.9,.65,.78][j]);
+      if(!fine)continue;
+      m.box(-W*.5+.053,h*.5,Z,.11,h,.15,0x404951);
+      if(j%2)for(const sign of [-1,1]){
+        m.beam([sign*W*.21,.14,Z+.04],[sign*W*.21,h-.19,Z+.04],.041,0xbbc0b5);
+        m.box(sign*W*.18,.91,Z+.08,.37,.078,.08,pale);
       }
-      for(const sx of [-1,1])for(const sz of [-1,1])m.box(sx*(w/2+.04),h*.5,sz*d*.29,.12,h,.09,dark);
+    }
+    m.setOrigin(x,y,z);m.box(0,h-.039,0,w+.04,.15,d+.04,painted);
+    if(fine)for(const s of [-1,1])m.box(0,h+.034,d*.46*s,w,.052,.08,dark);
+  }else if(type==='wall'){
+    m.box(0,.03,0,w,.84,d,0x787e7a);
+    m.box(0,h*.51,0,w,h,d*.81,0xb8b9ac);
+    m.box(0,h-.04,0,w+.07,.14,d*.83,0xeeb043);
+    if(fine)for(const side of [-1,1]){
+      const v=side*d*.414;
+      for(let j=-2;j<=2;j++){
+        m.beam([j*w*.183-.22,h*.35,v],[j*w*.183+.22,h*.83,v],.15,0x34414a);
+      }
+      for(const k of [-1,1])m.box(k*w*.41,.35,v,.16,.32,.13,0xf68637);
     }
   }else{
-    m.box(0,(h-2)/2,0,w,h+2,d,paint%2?0xb8baa9:0xd6c9ab);
-    m.box(0,h,0,w+.55,.52,d+.55,dark,true);
-    m.box(0,h-.91,0,w+.11,1.36,d+.11,painted);
+    coastHall(m,b,fine,painted);
     if(b.landmark)saltLandmark(m,b,fine);
-    if(!fine)return;
-    for(const sz of [-1,1]){
-      const edge=sz*(d*.5+.05);
-      m.box(0,1.64,edge,4.8,3.6,.15,0x54636a);
-      for(let i=0;i<6;i++)m.box(0,.41+.53*i,edge+sz*.1,4.82,.07,.1,0x899294);
-      m.box(0,3.61,edge+sz*.6,5.55,.2,1.4,dark,true);
-      for(const sx of [-1,1])m.box(sx*w*.42,h*.5,edge,.48,h,.44,0xede6ce);
-    }
-    for(const s of [-1,1]){
-      m.box(s*(w*.5+.07),h*.52,0,.22,1.33,d*.87,0x29495b);
-      for(let i=-2;i<=2;i++)m.box(s*(w*.5+.14),h*.52,i*d*.18,.21,1.51,.18,pale);
-    }
-    m.box(-w*.2,h+.66,d*.23,3,1.23,2.4,0xa4ada4);
-    m.box(-w*.2,h+1.28,d*.23,2.63,.09,1.97,dark);
-    if(!b.landmark&&b.area===1&&paint===1)m.cone(0,h,0,3.6,1.55,3.3,0xf7f7da,10);
+    else if(b.area===1&&paint===1)m.cone(0,h+.3,0,3.6,1.55,3.3,0xf7f7da,10);
   }
 }
 
-function saltBridge(m){
+function coastFaceAt(m,i,w,h,z,y){
+  m.oy+=y;coastFace(m,i,w,h,z,1);m.oy-=y;
+}
+function saltBridge(m,map){
   const steel=0x546975,light=0xd0dadd,orange=0xd67042;
+  for(const z of SALT.bridges){
+    const w=z?13:40;
+    m.quad([-50,.12,z-w],[50,.12,z-w],[50,.12,z+w],[-50,.12,z+w],0x265360);
+    for(const x of [-35,35]){
+      m.box(x,5.71,z,5.8,.79,w*2-.28,0x485763,true);
+      for(const k of [-1,1]){
+        const at=z+k*(w-2.6);
+        m.box(x,2.84,at,3.8,6.5,3.67,0x646f71);
+        m.box(x,.43,at,5.65,1.62,5.61,0x526165);
+        m.box(x,4.71,at,4.61,1.43,4.58,0x808989);
+      }
+    }
+  }
   for(const side of [-1,1]){
     m.box(side*51,3,0,2,10,1200,0x858985);
     for(const z of SALT.bridges){
@@ -352,11 +400,35 @@ function saltBridge(m){
       m.box(x,47.8,z,.86,.87,.84,0xffb745);
       for(let i=0;i<6;i++){
         m.beam([x,47-i*2.7,z],[s*(4+i*5),8,z],.16,light);
-        m.beam([x,47-i*2.7,z],[s*(98-i*10),8,z],.19,light);
+        const end=s*(98-i*10),y=map.height(end,z);
+        m.beam([x,47-i*2.7,z],[end,y+.36,z],.19,light);
+        if(i<5)m.box(end,y+.16,z,1.19,1.26,.99,steel);
       }
     }
   }
-  for(const x of [-35,35])m.box(x,40,0,3,2.2,79,orange,true);
+  for(const x of [-35,35]){
+    m.box(x,40,0,3,2.2,79,orange,true);
+    for(const side of [-1,1]){
+      m.beam([x,27,39*side],[x,39,27*side],.71,orange);
+      m.beam([x,9,39*side],[x,18,30*side],.55,orange);
+      m.box(x,8.08,39.23*side,4.47,.44,1.42,steel);
+    }
+  }
+  for(const s of [-1,1]){
+    m.setOrigin(46*s,8,0,-s*Math.PI*.5);
+    for(const side of [-1,1]){
+      m.box(side*39.37,5.6,0,.41,11.26,.42,steel);
+      m.box(side*39.37,.63,0,.58,1.23,.84,light);
+      m.beam([side*39.37,6.74,0],[side*34,10.6,0],.23,steel);
+    }
+    m.box(0,10.47,0,79,.42,.59,steel,true);
+    m.box(0,11.76,0,79,.21,.48,steel,true);
+    for(let j=-15;j<15;j++)m.beam([j*2.62,j%2?11.7:10.45,0],[(j+1)*2.62,j%2?10.45:11.7,0],.104,steel);
+    m.box(0,9.94,0,8.51,3.44,.382,steel,true);
+    coastFaceAt(m,s<0?22:21,8.41,3.31,.205,8.29);
+    m.setOrigin(46*s,8,0,s*Math.PI*.5);coastFaceAt(m,23,8.41,3.31,.205,8.29);
+  }
+  m.setOrigin(0,0,0);
 }
 
 export function saltTiles(map){
@@ -372,22 +444,31 @@ export function saltTiles(map){
     halls.sort((a,b)=>d(a)-d(b));
     if(halls.length)halls[0].landmark=true;
   }
-  const bridge=new SaltMesh();saltBridge(bridge);
+  coastLanes(map,tiles,SaltMesh);
+  const bridge=new SaltMesh();saltBridge(bridge,map);
   for(const t of tiles){
     t.y=map.height(t.x,t.z);t.index=tiles.indexOf(t);t.version=map.tileVersions[t.index];
-    t.make=fine=>{
+    t.make=(fine,blocks=t.blocks,trees=t.trees)=>{
       const m=new SaltMesh();
-      for(const b of t.blocks){
+      for(const b of blocks){
         if(b.parts)saltRemains(m,map,b,fine);else saltBlock(m,b,fine);
       }
-      for(let i=0;i<t.trees.length;i+=fine?1:3){
-        const {x,z,h,tone}=t.trees[i],r=h*(.14+tone*.09);
+      for(let i=0;i<trees.length;i+=fine?1:3){
+        const {x,z,h,tone}=trees[i],r=h*(.14+tone*.09);
         m.setOrigin(x,map.height(x,z),z);
-        if(fine){
-          m.cone(0,-.7,0,.28,.17,h*.47,0x675039,5,false);
-          m.cone(0,h*.18,0,r,0,h*.57,0x234b40,6);
-          m.cone(0,h*.38,0,r*.91,0,h*.49,tone>.5?0x386854:0x356452,6);
-          m.cone(0,h*.61,0,r*.66,0,h*.39,tone>.5?0x598060:0x4f7455,6);
+        if(fine===2){
+          // A continuous silhouette with a scalloped lower edge. The trunk
+          // and individual tiers become visible on approach.
+          const tip=m.pos(.14,h,0),tint=tone>.5?0x335d45:0x2f594b;
+          let first;
+          for(let j=0;j<=9;j++){
+            const a=j*.6981317+x,sz=j%3===1?r*.715:r*1.09;
+            const p=m.pos(Math.cos(a)*sz,j%3===1?h*.224:-.51,Math.sin(a)*sz);
+            if(j)m.tri(first,p,tip,tint,.87+.23*Math.sin(a+.53));
+            first=p;
+          }
+        }else if(fine){
+          coastPine(m,x,z,h,r,tone);
         }else m.cone(0,0,0,r*1.43,0,h,tone>.5?0x315f50:0x456b4d,4);
       }
       return m.pack();
@@ -402,15 +483,25 @@ export function saltTiles(map){
 // vehicle in third person. The medical livery uses a mint-coloured plus.
 function saltVector(m,c,detail,t){
   const green=c.team?0xaf573a:0x336067,trim=c.team?0xff784d:0x5cf1ee;
-  m.box(0,.12,0,6,.17,3.5,0x303533);
-  m.box(0,1.05,0,5.6,1.2,2.69,green,true);
+  m.box(0,.038,0,5.94,.026,3.471,0x353938);
+  if(detail){
+    saltShell(m,[0,.51,5.433,2.581,.48],[-.134,1.201,5.924,2.827,.26],0x243b42);
+    saltShell(m,[-.134,1.185,5.924,2.827,.26],[-.159,1.68,5.086,2.592,.33],green);
+    for(let i=0;i<7;i++)m.box(-2.436+i*.122,1.704,0,.068,.082,1.452,0x243236);
+  }else m.box(0,1.05,0,5.6,1.2,2.69,green,true);
   for(const s of [-1,1]){
     m.box(0,.79,s*1.35,5.78,1.33,.67,0x202931,true);
     m.box(0,1.36,s*1.38,5.95,.44,.94,0x516166,true);
     m.box(-2.95,1.31,s*1.13,.12,.21,.43,0xff6441);
     m.box(2.99,1.42,s*1.32,.07,.17,.55,0xffebb3);
     if(detail){
-      for(let j=-3;j<=3;j++)m.box(.76*j,.68,s*1.68,.61,.78,.10,0x606967);
+      for(let j=-3;j<=3;j++){
+        const x=.768*j;
+        m.box(x,.678,s*1.69,.676,.72,.094,0x606967);
+        m.box(x,.66,s*1.754,.412,.42,.061,0x283b3f);
+        m.box(x,.659,s*1.794,.187,.211,.045,0x929991);
+        m.box(x,1.522,s*1.872,.687,.23,.086,green);
+      }
       for(let j=-7;j<=7;j++)m.box(j*.367+Math.sin(c.odometer*4)*.085,.2,s*1.43,.15,.26,.68,0x313638);
       m.box(0,1.45,s*1.84,4.55,.1,.08,trim);
     }
@@ -426,109 +517,160 @@ function saltVector(m,c,detail,t){
   const charge=Math.max(0,1-(c.arcAt-t)/3.4);
   if(detail)for(let i=-3;i<=3;i++)m.box(-2.86,1.27,i*.25,.08,.19,.18,(i+4)/7<=charge?trim:0x263944);
 }
+// A pair of clipped rectangles makes a bevelled shell or a sloped cabin.
+// Reflections are two-tone even when running without programmable shading.
+function saltShell(m,base,roof,color,glass=false){
+  const ring=([x,y,l,d,r])=>{
+    const a=x-l*.5,b=x+l*.5,z=d*.5;
+    return [m.pos(a+r,y,-z),m.pos(b-r,y,-z),m.pos(b,y,-z+r),m.pos(b,y,z-r),
+      m.pos(b-r,y,z),m.pos(a+r,y,z),m.pos(a,y,z-r),m.pos(a,y,-z+r)];
+  };
+  const a=ring(base),b=ring(roof);
+  let old=b[7],p=a[7];
+  const top=m.pos(roof[0],roof[1],0);
+  for(let i=0;i<8;i++){
+    const shade=.83+.23*Math.sin((i-3)*Math.PI*.25+Math.atan2(m.sin,m.cos)+.6);
+    if(glass){
+      const mid=(l,h)=>[l[0]*.4+h[0]*.6,l[1]*.4+h[1]*.6,l[2]*.4+h[2]*.6];
+      const q=mid(p,old),r=mid(a[i],b[i]);
+      m.quad(p,a[i],r,q,0x162938,shade);m.quad(q,r,b[i],old,color,shade);
+    }else m.quad(p,a[i],b[i],old,color,shade);
+    m.tri(top,old,b[i],color,1.1);p=a[i];old=b[i];
+  }
+}
+
+function saltWheel(m,x,y,z,r,phase,sign,spare=false){
+  const sides=14,st=2*Math.PI/sides;
+  const pt=(a,rad,depth)=>spare?
+    m.pos(x-depth,y+Math.sin(a)*rad,z+Math.cos(a)*rad):
+    m.pos(x+Math.cos(a)*rad,y+Math.sin(a)*rad,z+sign*depth);
+  const center=pt(0,0,.041);
+  let A=pt(phase,r,-.32),B=pt(phase,r,-.038),C=pt(phase,r*.88,.012),D=pt(phase,r*.53,.021),E=pt(phase,r*.34,.008);
+  for(let i=1;i<=sides;i++){
+    const a=phase+st*i,u=pt(a,r,-.32),v=pt(a,r,-.038),w=pt(a,r*.88,.012),q=pt(a,r*.53,.021),p=pt(a,r*.34,.008);
+    const k=.82+.28*Math.sin(a);
+    m.quad(A,u,v,B,i%2?0x24292e:0x151c20,k);
+    m.quad(B,v,w,C,0x373d3f,k);m.quad(C,w,q,D,0x1c2125,k);
+    m.quad(D,q,p,E,0x8b989b,k);
+    m.tri(E,p,center,i%2?0x404c52:0x15202a);
+    A=u;B=v;C=w;D=q;E=p;
+  }
+}
+
 function saltRide(m,c,detail,t,map){
   const carrier=c.type==='carrier',aid=c.type==='medic',bug=!carrier&&!aid;
-  const paint=c.team?0xf4844f:0x42e0d0,body=aid?0xe6e8d9:carrier?0x566468:0xdca745;
-  const black=0x18232d,rim=0x849398,glass=0x284352;
+  const paint=c.team?0xf4844f:0x42e0d0,body=aid?0xe6e8d9:carrier?0x566468:0xe5a239;
+  const black=0x18232d,rim=0x849398,glass=0x497085;
   const w=carrier?5.46:aid?4.95:3.98,d=carrier?2.61:aid?2.34:2.03;
   const z=d*.5,h=c.h;
   const dx=Math.cos(c.yaw),dz=Math.sin(c.yaw);
   const rise=(x,z)=>(map.height(c.x+x,c.z+z)-map.height(c.x-x,c.z-z))*.25;
   m.setOrigin(c.x,c.y,c.z,c.yaw,rise(2*dx,2*dz),rise(-2*dz,2*dx));
   if(c.type==='vector'){saltVector(m,c,detail,t);return;}
-  m.box(0,.12,0,w*1.05,.16,d+.43,0x303533);
-  m.box(0,.62,0,w,.45,d*.91,black,true);
-  m.box(0,1.03,0,w-.16,.64,d,body,true);
-  m.box(-.22,1.53,0,w*.59,.61,d*.846,glass,true);
-  m.box(-.26,h-.1,0,w*.65,.2,d*.94,body,true);
-  if(!bug){
-    m.box(-.61,1.79,0,w*.713,h-1.36,d*.92,body);
-    m.box(1.32,1.71,0,1.04,.77,d*.885,glass);
-    m.box(1.29,2.11,0,1.16,.15,d*.92,body);
-    m.box(-w*.49,1.65,0,.1,1.52,d*.8,0x394850);
-  }
-  for(const sign of [-1,1]){
-    const edge=sign*z;
-    m.box(0,1.14,edge,w*.95,.18,.08,paint);
-    if(!bug)m.box(-.57,1.98,edge*.926,w*.55,.61,.06,glass);
-    if(!detail)continue;
-    m.box(-w*.5,1,edge*.74,.09,.2,.4,c.speed<0?0xffebb7:0xff4332);
-    m.box(w*.5,1.13,edge*.65,.1,.17,.55,0xfff2bd);
-    m.box(0,.77,edge,w-.17,.15,.17,black);
-    m.box(w*.45,1.39,edge*.55,.77,.055,.24,black);
-    m.box(-w*.36,1.49,edge*.8,.15,bug?.55:1.6,.17,black);
-    if(bug){
-      m.beam([1.29,1.17,edge*.86],[.75,1.82,edge*.87],.088,black);
-      m.beam([-1.7,1.14,edge*.85],[-1.19,1.83,edge*.87],.094,black);
-      m.box(-.55,1.48,edge*.84,.11,.61,.14,black);
-    }else{
-      for(let k=-2;k<=2;k++)m.box(-.6+k*.52,1.98,edge*.95,.13,.69,.085,body);
-      m.box(-w*.49,1.55,edge*.37,.15,1.18,.72,body);
-      m.box(-w*.51,1.87,edge*.37,.1,.35,.53,glass);
-    }
-    const wheels=carrier?[-1.8,0,1.8]:[-w*.34,w*.34];
-    for(const wx of wheels){
-      const rad=bug?.48:.57,off=edge+sign*.17;
-      for(let k=0;k<10;k++){
-        const a=k*Math.PI*.2+(c.odometer||0)/rad,b=a+Math.PI*.2;
-        const p=(ang,z,r)=>m.pos(wx+Math.cos(ang)*r,rad+Math.sin(ang)*r,z);
-        m.quad(p(a,off,rad),p(b,off,rad),p(b,edge*.7,rad),p(a,edge*.7,rad),k%2?0x1c2224:0x11171b);
-        m.quad(p(a,off,rad),p(b,off,rad),p(b,off,.26),p(a,off,.26),0x1e2326);
-        m.tri(p(a,off,.26),p(b,off,.26),m.pos(wx,rad,off),k%2?rim:0x58686c);
-      }
-      m.box(wx,rad*2+.08,edge,1.26,.13,.46,body,true);
-    }
-  }
+  // An octagonal contact patch follows the grade without hiding the tyres.
+  const x=w*.51,v=z+.18;
+  m.quad(m.pos(-x,.026,-v*.73),m.pos(x,.026,-v*.73),m.pos(x,.026,v*.73),m.pos(-x,.026,v*.73),0x363b39);
+  for(const s of [-1,1])m.quad(m.pos(-x,.026,-v*.73*s),m.pos(x,.026,-v*.73*s),m.pos(x-.32,.026,-v*s),m.pos(.32-x,.026,-v*s),0x434848);
+  m.box(0,.557,0,w-.18,.33,d*.91,black,true);
   if(!detail){
-    for(const s of [-1,1])for(const i of [-1,1])m.box(i*w*.31,.52,z*s,1.02,1.02,.44,black);
+    m.box(0,1,0,w-.16,.64,d,body);
+    m.box(-.22,1.53,0,w*.59,.61,d*.846,glass);
+    m.box(-.26,h-.1,0,w*.65,.2,d*.94,body);
+    if(!bug)m.box(-.66,1.77,0,w*.687,h-1.42,d*.91,body);
+    for(const s of [-1,1]){
+      m.box(0,1.14,z*s,w*.94,.117,.08,paint);
+      for(const i of [-1,1])m.box(i*w*.31,.52,z*s,1.02,1.02,.44,black);
+    }
     return;
   }
-  m.box(-w*.5,.68,0,.19,.22,d+.12,black);
-  m.box(w*.5,.74,0,.14,.18,d,black);
-  m.box(-w*.52,.92,0,.08,.17,.64,paint);
-  m.box(-w*.36,h+.37,z*.71,.037,.93,.037,black);
-  m.box(-w*.36,h+.8,z*.71,.062,.14,.062,paint);
+  saltShell(m,[0,.65,w-.38,d-.18,.23],[0,.94,w,d,.17],black);
+  saltShell(m,[0,.91,w,d,.17],[-.05,1.26,w-.19,d-.11,.21],body);
   if(bug){
-    for(let i=-2;i<=2;i++)m.box(.74,h+.075,i*.29,.12,.14,.25,0xfff4cb);
-    m.box(-1.74,1.29,0,.46,.46,.89,0x394448);
-    m.box(-1.78,1.55,0,.45,.08,.83,paint);
-  }else if(aid){
-    m.box(-.68,h+.02,0,1.34,.05,.41,0x1fb89e);
-    m.box(-.68,h+.025,0,.41,.06,1.44,0x1fb89e);
-    for(const sz of [-1,1])m.box(.78,h+.1,sz*.56,.26,.16,.63,Math.sin(t*11)*sz>0?0x8cfff7:0x297aaa);
+    saltShell(m,[-.19,1.23,2.78,1.819,.136],[-.235,1.79,1.898,1.685,.09],glass,true);
+    saltShell(m,[-.239,1.758,2.076,1.803,.09],[-.278,1.867,1.93,1.756,.095],body);
+    m.box(-.235,1.875,0,1.726,.048,1.49,0x36444c);
+    for(const i of [-1,1])m.box(-.237,1.91,i*.638,1.78,.071,.071,rim);
+    for(let i=-2;i<=2;i++)m.box(i*.355-.263,1.923,0,.072,.072,1.412,black);
+    m.box(.621,1.93,0,.217,.182,1.5,black);
+    for(let i=-3;i<=3;i++)m.box(.736,1.934,i*.196,.033,.115,.152,0xfff4cb);
+    m.box(-1.56,1.395,0,.56,.25,1.42,0x374851);
+    m.box(-1.628,1.525,0,.536,.04,1.32,black);
+    for(const i of [-1,1])m.box(-1.649,1.536,i*.466,.56,.049,.078,0xf4b04e);
+    saltWheel(m,-2.188,1.154,.025,.43,0,1,true);
+    m.box(-2.226,1.163,.025,.057,.097,.099,rim);
   }else{
-    m.cone(-.54,h,0,.72,.65,.16,0x34484e,10);
-    m.box(.68,h+.12,0,.42,.27,1.21,black);
-    m.box(.68,h+.28,0,.33,.1,1.14,paint);
+    const f=w*.5;
+    saltShell(m,[-.739,1.226,w*.693,d-.104,.132],[-.739,h-.147,w*.693-.044,d-.235,.15],body);
+    saltShell(m,[-.739,h-.156,w*.693,d-.157,.099],[-.739,h,w*.693-.226,d-.294,.115],0xb1bab6);
+    saltShell(m,[f-1.105,1.224,1.75,d*.886,.156],[f-1.278,2.17,1.27,d*.795,.121],glass,true);
+    m.box(f-1.289,2.202,0,1.387,.14,d*.849,body);
+    m.box(-f+.022,1.773,0,.133,1.438,d*.819,black);
+    for(const s of [-1,1]){
+      m.box(-f-.06,1.739,s*z*.396,.081,1.334,d*.373,body);
+      m.box(-f-.109,1.983,s*z*.394,.04,.47,d*.261,0x263b46);
+      m.box(-f-.147,1.53,s*.143,.063,.226,.053,black);
+      for(const i of [-1,1])m.box(-f-.111,1.69+i*.522,s*z*.726,.064,.135,.063,rim);
+    }
+    if(aid){
+      m.box(-.68,h+.02,0,1.34,.05,.41,0x1fb89e);
+      m.box(-.68,h+.025,0,.41,.06,1.44,0x1fb89e);
+      for(const sz of [-1,1])m.box(.78,h+.1,sz*.56,.26,.16,.63,Math.sin(t*11)*sz>0?0x8cfff7:0x297aaa);
+    }else{
+      m.cone(-.54,h,0,.72,.65,.16,0x34484e,10);
+      m.box(.68,h+.12,0,.42,.27,1.21,black);
+      m.box(.68,h+.28,0,.33,.1,1.14,paint);
+    }
   }
-}
-
-function saltTrooper(m,a,fine){
-  const color=a.team?0xee6532:0x3dd8e2,vest=a.team?0x69433b:0x314454;
-  const dy=a.crouch?-.42:0,bob=.045*Math.sin(a.step*2)*Math.min(1,a.move*.24);
-  m.setOrigin(a.x,a.y+a.jump,a.z,a.yaw);
-  if(fine)m.box(0,.026,0,.71,.047,.66,0x404643);
-  m.box(0,1.13+dy+bob,0,.41,.69,.56,vest);
-  m.box(0,1.68+dy+bob,0,.35,.42,.36,0x262f37);
-  m.box(0,1.78+dy+bob,0,.415,.125,.395,color);
   for(const s of [-1,1]){
-    const stride=Math.min(1,a.move*.15)*Math.sin(a.step)*s;
-    m.box(.16*stride,.42+dy*.47+.06*Math.max(0,-stride),.15*s,.25,.85+dy,.225,0x303d41);
-    m.box(.18,1.36+dy+bob,s*.293,.53,.22,.17,color);
-    if(!fine)continue;
-    m.box(.3*stride,.13+Math.max(0,-stride)*.17,s*.16,.35,.22,.217,0x151d24);
-    m.box(.19*stride+.11,.48+dy*.55,s*.152,.12,.24,.17,0x566062);
-    m.box(.22,1+dy,s*.166,.2,.2,.24,0x1e2a32);
-    m.box(.32,1.24+dy+bob,s*.25,.36,.2,.22,vest);
+    const edge=s*z;
+    m.box(0,1.104,edge*.984,w-.51,.105,.047,paint);
+    m.box(-w*.51,.888,edge*.735,.094,.232,.444,black);
+    m.box(-w*.526,.922,edge*.73,.07,.072,.36,c.speed<0?0xffebb7:0xff4133);
+    m.box(-w*.527,.832,edge*.792,.07,.042,.192,0xffaa34);
+    m.box(w*.485,1.061,edge*.681,.11,.169,.469,black);
+    m.box(w*.501,1.084,edge*.675,.086,.084,.365,0xfff2ce);
+    m.box(0,.669,edge,w*.416,.092,.224,rim);
+    m.box(w*.379,1.287,edge*.486,.546,.061,.253,black);
+    const front=bug?.818:w*.5-1.107;
+    m.beam([front,1.345,edge*.73],[front,1.424,edge*1.104],.045,black);
+    m.box(front,1.469,edge*1.096,.129,.185,.229,black);
+    m.box(front-.067,1.47,edge*1.096,.018,.124,.172,0x90aeb6);
+    if(bug){
+      m.beam([1.221,1.236,edge*.807],[.679,1.814,edge*.769],.07,black);
+      m.beam([-1.672,1.207,edge*.836],[-1.153,1.817,edge*.772],.079,black);
+      m.beam([-1.936,1.216,edge*.765],[-1.146,1.826,-edge*.752],.052,rim);
+      m.beam([-.779,1.244,edge*.89],[.494,1.759,edge*.855],.053,black);
+      m.box(-.527,1.502,edge*.884,.098,.564,.121,black);
+      m.box(-.271,1.213,edge*.948,.211,.038,.054,black);
+    }else{
+      for(let j=-2;j<=2;j++){
+        const side=edge*.947;
+        m.box(-.728+j*.579,1.963,side,.478,.53,.072,black);
+        m.box(-.728+j*.579,1.977,side*1.038,.372,.429,.028,glass);
+      }
+      if(aid){
+        m.box(-1.381,1.789,edge*.999,1.226,1.053,.052,body);
+        m.box(-1.381,1.789,edge*1.031,.82,.24,.045,0x159888);
+        m.box(-1.381,1.789,edge*1.035,.24,.82,.045,0x159888);
+      }
+    }
+    const radius=bug?.463:.538;
+    for(const wx of carrier?[-1.8,0,1.8]:[-w*.336,w*.336]){
+      saltWheel(m,wx,radius,edge+s*.151,radius,-(c.odometer||0)/radius,s);
+      m.box(wx,radius*2+.086,edge,1.156,.137,.439,black,true);
+      m.box(wx,radius*2+.162,edge,1.111,.066,.438,body);
+    }
   }
-  if(!fine)return;
-  m.box(.19,1.68+dy+bob,0,.08,.119,.354,0x8aa9ac);
-  m.box(-.28,1.24+dy+bob,0,.23,.52,.44,0x252f33);
-  m.box(-.4,1.3+dy+bob,0,.033,.092,.33,color);
-  m.box(.46,1.42+dy+bob,.099,.86,.14,.139,0x182430);
+  m.box(-w*.507,.594,0,.225,.192,d+.083,black);
+  m.box(w*.506,.663,0,.184,.167,d,black);
+  m.box(w*.506,.982,0,.076,.309,.846,black);
+  for(const i of [-1,0,1])m.box(w*.519,1+i*.073,0,.042,.025,.761,rim);
+  m.box(-w*.532,.731,-.567,.047,.116,.262,0xffddb4);
+  m.box(-w*.31,h+.343,z*.71,.023,.796,.023,black);
+  m.box(-w*.31,h+.739,z*.71,.047,.082,.047,paint);
 }
 
-export function saltMoving(game,cam,software=false,m=new SaltStream()){
+export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,sight=null){
   m.count=0;m.setOrigin(0,0,0);
   const t=game.time,dist=b=>Math.hypot(b.x-cam.x,b.z-cam.z);
   const co=Math.cos(cam.yaw),si=Math.sin(cam.yaw);
@@ -537,7 +679,7 @@ export function saltMoving(game,cam,software=false,m=new SaltStream()){
     const x=b.x-cam.x,z=b.z-cam.z,d=co*x+si*z;
     return d>=-r&&Math.abs(z*co-x*si)<Math.max(0,d)*slope+r*(1+slope);
   };
-  for(const b of game.map.blocks){
+  for(const b of (game.map.rotors??=game.map.blocks.filter(b=>b.type==='turbine'))){
     if(b.type!=='turbine'||b.parts||!visible(b,36)||dist(b)>940)continue;
     m.setOrigin(b.x+2.76,b.y+b.h,b.z);
     for(let i=0;i<3;i++){
@@ -566,13 +708,27 @@ export function saltMoving(game,cam,software=false,m=new SaltStream()){
       }
     }
   }
+  const hit={x:0,y:0,z:0,w:.88,h:1.24,d:.88};
   for(const a of game.actors){
-    if(!a.alive||a.car||!visible(a,3)||a===game.player&&!cam.overview||dist(a)>340||dist(a)<.61)continue;
-    saltTrooper(m,a,dist(a)<(software?58:105));
+    if(!a.alive||a.car||a===game.player&&!cam.overview||cast?.has(a.id))continue;
+    hit.x=a.x;hit.z=a.z;hit.y=a.y+a.jump+1;
+    if(sight?sight.check(hit)<0:!visible(a,3))continue;
+    const d=dist(a);
+    if(d>340||d<.61)continue;
+    if(d<(software?45:78)){
+      saltOperator(m,a,d<(software?18:45));
+    }else{
+      const dy=a.crouch?-.41:0;
+      m.setOrigin(a.x,a.y+a.jump,a.z,a.yaw);
+      m.box(0,1.13+dy,0,.44,.698,.57,a.team?0x774e41:0x354c5c);
+      m.box(0,1.66+dy,0,.357,.375,.377,0x202b32);
+      m.box(.021,1.368+dy,0,.267,.132,.72,a.team?0xff7641:0x42dce2);
+      for(const s of [-1,1])m.box(.139*Math.sin(a.step)*s*Math.min(1,a.move*.19),.422+dy*.5,s*.145,.235,.855+dy,.225,0x263139);
+    }
   }
   for(const c of game.cars){
     if(c.hp<=0||!visible(c)||dist(c)>495||!cam.overview&&dist(c)<=c.r+.22)continue;
-    saltRide(m,c,dist(c)<(software?48:108),t,game.map);
+    saltRide(m,c,dist(c)<(software?27:74),t,game.map);
     if(c.hp<c.max*.34&&dist(c)<135){
       for(let j=0;j<4;j++){
         const k=(t*.96+j*.25)%1;

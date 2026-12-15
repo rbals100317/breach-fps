@@ -1,3 +1,4 @@
+import {SaltMotion,SaltCadence} from './front-motion.js';
 import {WEAPONS,PRIMARY,SIDEARMS,clamp} from './core.js';
 import {Saltwind} from './saltwind.js';
 import {FrontMatch,FRONT} from './front-match.js';
@@ -27,7 +28,7 @@ export function openFront(){
   };
   const view={
     overview:true,board:false,map:false,fly:0,orbit:0,tilt:0,feed:[],
-    fov:settings.fov,dim:settings.dim,ads:false,scale:1,fps:0,stats:classic.stats==='on',
+    fov:settings.fov,dim:settings.dim,ads:false,scale:1,fps:0,stats:saved.stats??(classic.stats==='on'),
     motion:reduce.matches?0:num(classic.movement,100,0,120)/100
   };
   const map=new Saltwind(),hud=saltHUD(map,screen,chart),audio=frontAudio(settings),adaptive=adaptiveResolution();
@@ -55,13 +56,14 @@ export function openFront(){
   let ride=Object.hasOwn(FRONT.rides,saved.ride)||saved.ride==='foot'?saved.ride:'scout';
   let game=new FrontMatch(map,{spawn,ride});
   let state='intro',fire=false,tap=false,aim=false,drag=false;
-  let now=0,acc=0,lastDraw=0,sample=0,frames=0,dropLock=false,lastLook=0;
+  const motion=new SaltMotion(),cadence=new SaltCadence();
+  let now=0,acc=0,lastDraw=0,dropLock=false,lastLook=0;
   const playing=()=>state==='play';
   const locked=()=>document.pointerLockElement===screen;
   function save(){
     try{localStorage.setItem('breach-front-1',JSON.stringify({spawn,ride,weapon:primary.value,
       side:side.value,difficulty:difficulty.value,volume:settings.volume,
-      sensitivity:settings.sensitivity,quality:settings.quality}));}catch{}
+      sensitivity:settings.sensitivity,quality:settings.quality,stats:view.stats}));}catch{}
   }
   function select(){
     for(const b of el('frontSites').querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.site)===spawn));
@@ -89,10 +91,12 @@ export function openFront(){
     const version=++warmGeneration;
     const items=[[primary.value,0],[primary.value,1],[side.value,0],[side.value,1]];
     const schedule=fn=>window.requestIdleCallback?window.requestIdleCallback(fn,{timeout:500}):setTimeout(fn,75);
+    let rig=0;
     function one(){
       if(version!==warmGeneration||state!=='intro'||document.hidden)return;
-      graphics.prime(...items.shift());
-      if(items.length)schedule(one);
+      if(items.length)graphics.prime(...items.shift());
+      else graphics.primeActor(rig++);
+      if(items.length||graphics.gpu&&rig<6)schedule(one);
     }
     schedule(one);
   }
@@ -167,7 +171,7 @@ export function openFront(){
   }
   function resume(){
     state='play';intro.hidden=true;modal.hidden=true;view.overview=false;
-    document.activeElement?.blur();now=performance.now();acc=0;sample=now;frames=0;
+    document.activeElement?.blur();now=performance.now();acc=0;cadence.reset();motion.reset(game);
     audio.start(primary.value);capture();cursor();
   }
   function start(){
@@ -208,6 +212,7 @@ export function openFront(){
       return;
     }
     if(code==='Tab'){lastDraw=0;view.board=true;fire=aim=tap=false;return;}
+    if(code==='KeyI'){view.stats=!view.stats;save();return;}
     if(code==='KeyM'&&p.alive){strategy(!view.map);return;}
     if(!p.alive||view.map){
       if(/^Digit[0-7]$/.test(code))pick(+code.slice(-1)-1);
@@ -302,8 +307,11 @@ export function openFront(){
   }
   function draw(dt){
     const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);
-    const cam=saltCamera(game,view,dt);
-    if(!view.board&&!view.map&&game.player.alive)graphics.render(game,cam,view,w,h);
+    const render=playing()&&!view.board&&!view.map&&game.player.alive;
+    const scene=render?motion.sample(game,acc/FRONT.step,FRONT.step):game;
+    const cam=saltCamera(scene,view,dt);
+    view.poses=scene.actors;
+    if(!view.board&&!view.map&&game.player.alive)graphics.render(scene,cam,view,w,h);
     hud.paint(game,cam,view,graphics,w,h);
   }
   function frame(stamp){
@@ -311,13 +319,15 @@ export function openFront(){
     if(playing()){
       // Decouple timing from the renderer and bound catch-up after a stall.
       acc+=Math.min(dt,.24);
-      while(acc>=FRONT.step&&playing()){nextStep();acc-=FRONT.step;}
+      while(acc>=FRONT.step&&playing()){
+        if(acc<2*FRONT.step)motion.capture(game);
+        nextStep();acc-=FRONT.step;
+      }
       if(settings.quality==='auto')view.scale=adaptive.sample(dt,!view.map&&!view.board&&game.player.alive);
       else view.scale=1;
-      if(stamp-sample>=900){view.fps=Math.round(1000*frames/(stamp-sample));frames=0;sample=stamp;}
-      frames++;
       // Unchanging 2D overlays do not need the full display refresh rate.
       if(!playing()||!view.board&&!view.map&&game.player.alive||stamp-lastDraw>58){
+        cadence.draw(stamp);view.fps=cadence.fps;view.p95=cadence.p95;
         draw(dt);lastDraw=stamp;
       }
     }else if(state==='intro'&&(!lastDraw||view.motion&&stamp-lastDraw>(graphics.gpu?65:180))){
@@ -330,14 +340,14 @@ export function openFront(){
   // Read-only status for the same diagnostics surface as classic modes.
   window.breachDiagnostics=()=>({
     ready:true,mode:'frontline',state,renderer:graphics.gpu?'webgl2':'software',
-    fps:view.fps,renderScale:view.scale,frames:graphics.frames,seconds:game.time,
+    fps:view.fps,p95:view.p95,metrics:{...graphics.metrics},renderScale:view.scale,frames:graphics.frames,seconds:game.time,
     actors:game.actors.length,bots:game.actors.filter(a=>a.bot).length,
     fleet:game.cars.length,ride:game.player.car?.type||'foot',points:Math.round(game.player.points),
     tickets:game.tickets.slice(),control:game.control.slice(),effects:game.fx.length,
     command:game.command,spawnId:game.spawnId,map:view.map,scoreboard:view.board,
     damaged:map.modified.size,grenades:game.player.grenades,charges:game.player.charges,boxes:game.boxes.length,mines:game.mines.length,stats:{...game.stats}
   });
-  document.title='BREACH 6.6 — FRONTLINE 64';
+  document.title='BREACH 6.7 — FRONTLINE 64';
   el('game').classList.add('hidden');el('loading').classList.add('hidden');
   root.hidden=false;
   now=performance.now();draw(.03);lastDraw=now;

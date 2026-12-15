@@ -99,12 +99,14 @@ export function saltFireCloud(canvas,project){
     p.putImageData(im,0,0);
     sheets.set(kind,tile);return tile;
   }
-  return function fire(g,game,cam,view,w,h,f,age){
+  return function fire(g,game,cam,view,w,h,f,age,sparks=g,load=1){
     if(age>=4.8)return;
     const at=project(cam,w,h,f,2.05),map=game.map;
     if(!at||at.d>435||at.x< -h||at.x>w+h||at.y< -h||at.y>h*2||
        !map.clear(cam.x,cam.y,cam.z,f.x,f.y+2.3,f.z))return;
-    const sm=at.d>116||view.scale<.9;
+    const sm=at.d>116||view.scale<.9||load>3;
+    const budget=load>8?.5:load>5?.76:1;
+    const amount=(full,small)=>Math.ceil((sm?small:full)*budget);
     const stamp=(kind,x,y,z,r,rotation,alpha)=>{
       if(alpha<=.015||r<=0)return;
       const q=project(cam,w,h,{x:f.x+x,y:f.y+y,z:f.z+z});
@@ -118,7 +120,7 @@ export function saltFireCloud(canvas,project){
     const expire=Math.min(1,(f.life-age)*.97);
     if(f.type==='fall'){
       const speed=f.full?1:.76;
-      for(let i=0;i<(sm?9:20);i++){
+      for(let i=0;i<amount(20,10);i++){
         const a=saltPlume[i],t=age-a.offset*.29;
         if(t<0)continue;
         const d=(1-Math.exp(-t*3))*(2+a.speed*.27)*speed;
@@ -128,7 +130,7 @@ export function saltFireCloud(canvas,project){
       }
       g.restore();return;
     }
-    for(let i=0;i<(sm?7:15);i++){
+    for(let i=0;i<amount(15,8);i++){
       const a=saltPlume[i],t=age-.08-a.offset*.34;
       if(t<0)continue;
       const d=(1-Math.exp(-t*3))*(1.11+2.5*a.offset);
@@ -138,7 +140,7 @@ export function saltFireCloud(canvas,project){
         (.8+Math.min(3.1,2*t)+1.52*a.offset),i*4+t*.64*a.sin,k*(.99-t*.155));
     }
     if(age<1.09){
-      for(let i=0;i<(sm?8:17);i++){
+      for(let i=0;i<amount(17,9);i++){
         const a=saltPlume[i],t=age-.18*a.offset;
         if(t<0)continue;
         const d=(1-Math.exp(-7*t))*(1.2+a.speed*.34);
@@ -147,7 +149,7 @@ export function saltFireCloud(canvas,project){
     }
     if(age<1.94)for(let pass=0;pass<2;pass++){
       if(pass)g.globalCompositeOperation='lighter';
-      const n=sm?7:15;
+      const n=amount(15,9);
       for(let j=0;j<n;j++){
         const a=saltPlume[(j*9)%32],t=age-(pass?.1:.19)*a.offset;
         const span=pass?.58+a.offset*.29:.79+a.offset*.55;
@@ -159,24 +161,26 @@ export function saltFireCloud(canvas,project){
         stamp(pass?0:1,x,y,z,r,j*7+a.cos*t*2.36,(pass?.87:1)*Math.min(1,(1-k)*1.8));
       }
       if(!pass)continue;
-      for(let i=0;i<(sm?5:10);i++){
+      for(let i=0;i<amount(10,6);i++){
         const a=saltPlume[i],r=(1.13+.44*Math.sin(i*3+age*9))*(1-age/1.94);
         stamp(1,a.cos*1.6,.69+r,a.sin*1.36,r*1.6,age*2+i,.77);
       }
     }
     if(age<1.33){
-      g.globalCompositeOperation='lighter';
-      g.lineCap='round';
+      sparks.save();
+      sparks.globalCompositeOperation='lighter';
+      sparks.lineCap='round';
       for(let j=0;j<(sm?12:32);j++){
         const a=saltPlume[j],t=age-a.offset*.081;
         if(t<=0)continue;
         const point=time=>project(cam,w,h,{x:f.x+a.cos*time*(6+a.speed),z:f.z+a.sin*time*(6+a.speed),y:f.y+.8+(a.rise+2)*time-8.9*time*time});
         const p=point(t),q=point(t-.074);
         if(!p||!q||p.d<1)continue;
-        g.globalAlpha=Math.max(0,Math.min(1,1.26-t));
-        g.strokeStyle=j%2?'#ffbc47':'#ff8135';g.lineWidth=Math.max(1,Math.min(4,.079*p.f));
-        g.beginPath();g.moveTo(p.x,p.y);g.lineTo(q.x,q.y);g.stroke();
+        sparks.globalAlpha=Math.max(0,Math.min(1,1.26-t));
+        sparks.strokeStyle=j%2?'#ffbc47':'#ff8135';sparks.lineWidth=Math.max(1,Math.min(4,.079*p.f));
+        sparks.beginPath();sparks.moveTo(p.x,p.y);sparks.lineTo(q.x,q.y);sparks.stroke();
       }
+      sparks.restore();
     }
     g.restore();
   };

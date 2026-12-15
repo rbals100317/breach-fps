@@ -1,0 +1,69 @@
+// Render-only samples. Never feed a smoothed transform into collision,
+// visibility, squad orders or damage. Mouse look stays current on every frame.
+export class SaltMotion {
+  reset(game){
+    this.game=game;
+    this.frame=Object.create(game);
+    this.frame.cars=game.cars.map(c=>Object.create(c));
+    this.frame.actors=game.actors.map(a=>Object.create(a));
+    this.frame.player=this.frame.actors[game.player.id];
+    this.entries=[];
+    const pair=(item,pose,isCar)=>this.entries.push({item,pose,isCar});
+    for(const c of game.cars)pair(c,this.frame.cars[c.id],true);
+    for(const a of game.actors)pair(a,this.frame.actors[a.id],false);
+    this.tick=-2;
+  }
+  capture(game){
+    if(this.game!==game)this.reset(game);
+    for(const r of this.entries){
+      const s=r.item;
+      r.x=s.x;r.y=s.y;r.z=s.z;r.yaw=s.yaw;
+      r.step=r.isCar?s.odometer:s.step;
+      r.jump=s.jump;r.car=s.car;r.alive=r.isCar?s.hp>0:s.alive;
+    }
+    this.tick=game.tick;
+  }
+  sample(game,alpha,step){
+    if(this.game!==game||this.tick+1!==game.tick||game.finished)return game;
+    const prev=1-Math.max(0,Math.min(1,alpha));
+    const f=this.frame;
+    for(const r of this.entries){
+      const a=r.item,p=r.pose,dx=r.x-a.x,dy=r.y-a.y,dz=r.z-a.z;
+      const blend=r.alive&&(r.isCar?a.hp>0:a.alive&&r.car===a.car)&&dx*dx+dy*dy+dz*dz<9?prev:0;
+      p.x=blend?a.x+blend*dx:a.x;p.y=blend?a.y+blend*dy:a.y;p.z=blend?a.z+blend*dz:a.z;
+      const turn=r.yaw-a.yaw;
+      p.yaw=blend&&a!==game.player?a.yaw+blend*Math.atan2(Math.sin(turn),Math.cos(turn)):a.yaw;
+      if(r.isCar)p.odometer=blend?a.odometer+(r.step-a.odometer)*blend:a.odometer;
+      else{
+        p.car=a.car?f.cars[a.car.id]:null;
+        p.jump=blend?a.jump+(r.jump-a.jump)*blend:a.jump;
+        p.step=blend?a.step+(r.step-a.step)*blend:a.step;
+      }
+    }
+    f.animationTime=game.time-step*prev;
+    return f;
+  }
+}
+
+// A short, fixed sample window measures displayed intervals rather than
+// counting requestAnimationFrame callbacks when a tactical overlay is open.
+export class SaltCadence {
+  constructor(){this.values=new Float32Array(300);this.reset();}
+  reset(){
+    this.last=this.span=this.count=this.fps=this.p95=0;
+  }
+  draw(stamp){
+    const dt=stamp-this.last;
+    if(this.last&&dt>0){
+      this.span+=dt;
+      this.values[this.count++]=dt;
+      if(this.span>=900||this.count===this.values.length){
+        this.fps=Math.round(1000*this.count/this.span);
+        this.values.subarray(0,this.count).sort();
+        this.p95=Math.round(10*this.values[Math.ceil(.95*this.count)-1])*.1;
+        this.span=this.count=0;
+      }
+    }
+    this.last=stamp;
+  }
+}

@@ -75,13 +75,17 @@ export function saltHUD(map,canvas,chart){
     rect(x-width/2,y-15,width,30,panel);text(content,x,y,size,color,'center',700,width-12);
   }
   // Bake the hillshade and fine contour lines only once.
-  const relief=Array.from({length:50},(_,i)=>'rgb('+(24+i)+','+(46+i)+','+(54+i)+')');
+  const relief=saltCanvas(400,300),raster=relief.getContext('2d');
+  const image=raster.createImageData(400,300),pixels=image.data;
+  let at=0;
   for(let z=0;z<1200;z+=4)for(let x=0;x<1600;x+=4){
     const y=map.height(x-800,z-600);
     const slope=map.height(x-795,z-595)-y;
     const shade=Math.max(0,Math.min(49,9+y*.31+slope*4+(y%6<.43?9:0)))|0;
-    rect(x,z,4,4,relief[shade]);
+    pixels[at++]=24+shade;pixels[at++]=46+shade;pixels[at++]=54+shade;pixels[at++]=255;
   }
+  raster.putImageData(image,0,0);
+  g.imageSmoothingEnabled=false;g.drawImage(relief,0,0,1600,1200);g.imageSmoothingEnabled=true;
   for(const t of map.trees)ring(t.x+800,t.z+600,t.h*.43,'#153f3b9e');
   rect(750,0,100,1200,'#195a70');
   for(const z of SALT.bridges)rect(747,600+z-(z?13:40),106,z?26:80,'#7d9399');
@@ -219,7 +223,7 @@ export function saltHUD(map,canvas,chart){
     }
     for(const a of game.actors){
       if(!a.alive||a===p||p.car&&a.car===p.car||a.car&&a.car.driver!==a||game.distance(a,p)>145)continue;
-      const pt=saltProject(cam,w,h,a,a.car?a.car.h+.68:2.23+a.jump);
+      const pt=saltProject(cam,w,h,view.poses?.[a.id]||a,a.car?a.car.h+.68:2.23+a.jump);
       if(!pt||pt.x<6||pt.x>w-6||pt.y<60||pt.y>h-12)continue;
       if(a.team&&(game.distance(a,p)>88||!game.visible(p,a)))continue;
       const color=a.team?orange:a.squad?cyan:'#afff85';
@@ -300,8 +304,8 @@ export function saltHUD(map,canvas,chart){
     if(p.atDepot)warnings.push('보급 구역');
     if(game.time-p.healed<.42)warnings.push('치료 중 +');
     if(p.shield>game.time)warnings.push('출격 보호');
-    if(warnings.length)plate(w*.5,h*.66,warnings.join('    /    '),cyan,12);
-    if(game.alertUntil>game.time)plate(w*.5,h*.732,game.alert,gold,13);
+    if(warnings.length)plate(w*.5,p.car?Math.max(151,h*.278):h*.66,warnings.join('    /    '),cyan,12);
+    if(game.alertUntil>game.time)plate(w*.5,p.car?Math.max(184,h*.341):h*.732,game.alert,gold,13);
     if(Math.abs(p.x)>774||Math.abs(p.z)>574)plate(w*.5,h*.365,'작전 구역 경계   ·   안쪽으로 이동하세요',orange);
   }
   function status(game,small,view){
@@ -363,7 +367,6 @@ export function saltHUD(map,canvas,chart){
     if(!small){
       rect(23,21,180,50,panel);text('TIDE    /    A 분대',35,37,13,cyan,'left');
       text('32 vs 32    ·    '+p.kills+' 처치   '+p.captures+' 점령',35,56,12,white,'left');
-      if(view.stats)text(view.fps+' FPS',32,91,13,gold,'left');
       rect(w-202,17,185,28,panel);text('TAB   점수판     /     ESC   메뉴',w-26,31,12,white,'right');
     }
     let n=0;
@@ -444,11 +447,31 @@ export function saltHUD(map,canvas,chart){
   }
   // World geometry handles occlusion. The glow is only composited for
   // bursts visible from the camera and is attenuated for reduced motion.
-  function bloom(game,cam,view){
+  // Scale only the transparent cloud layer. Edges, sparks, flying panels,
+  // character models, terrain and UI stay at their own native resolution.
+  const haze=saltCanvas(1,1),veil=haze.getContext('2d'),bursts=[];
+  function bloom(game,cam,view,graphics){
+    bursts.length=0;
     for(const f of game.fx){
       if(f.type!=='wreck'&&f.type!=='ion'&&f.type!=='burst'&&f.type!=='fall')continue;
+      const x=f.x-cam.x,z=f.z-cam.z;
+      if(x*x+z*z>450*450||x*Math.cos(cam.yaw)+z*Math.sin(cam.yaw)<-20)continue;
+      bursts.push(f);
+    }
+    if(!bursts.length)return;
+    const budget=graphics.gpu?(view.scale<.85?170000:360000):82000;
+    const scale=Math.min(1,Math.sqrt(budget/(w*h)));
+    const sw=Math.ceil(w*scale),sh=Math.ceil(h*scale);
+    if(haze.width!==sw||haze.height!==sh){haze.width=sw;haze.height=sh;}
+    veil.setTransform(sw/w,0,0,sh/h,0,0);
+    veil.clearRect(0,0,w,h);
+    for(const f of bursts){
       const age=game.time-f.start;
-      if(f.type!=='ion')fire(g,game,cam,view,w,h,f,age);
+      if(f.type!=='ion')fire(veil,game,cam,view,w,h,f,age,g,bursts.length);
+    }
+    g.drawImage(haze,0,0,w,h);
+    for(const f of bursts){
+      const age=game.time-f.start;
       if(f.type==='fall')continue;
       if(age>.68)continue;
       const a=saltProject(cam,w,h,f,1.8);
@@ -471,10 +494,16 @@ export function saltHUD(map,canvas,chart){
     if(view.board){scores(game);return;}
     if(view.map||!game.player.alive){strategy(game,!game.player.alive);return;}
     const small=w<900||h<555;
-    bloom(game,cam,view);graphics.overlay(g,game,view,w,h);
+    bloom(game,cam,view,graphics);graphics.overlay(g,game,view,w,h);
     pointers(game,cam,view);crosshair(game,view);
     top(game,Math.min(1,w/480,small?.74:1));
     guide(game,cam,small);status(game,small,view);
+    if(view.stats&&graphics.metrics){
+      const m=graphics.metrics,x=small?10:23,y=small?15:76;
+      rect(x,y,180,43,panel);
+      text(view.fps+' FPS   ·   P95 '+(view.p95||0).toFixed(1)+' ms',x+10,y+13,12,gold,'left',700,161);
+      text((graphics.gpu?'WebGL 2':'CPU')+'   '+m.width+' × '+m.height,x+10,y+30,11,muted,'left');
+    }
   }
   return {preview,paint,select:(x,y)=>locate(x,y,activeMap),
     startAt:(x,y)=>locate(x,y,{x:0,y:0,width:chart.width,height:chart.height})};
