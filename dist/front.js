@@ -31,7 +31,7 @@ export function openFront(){
     forceCPU:query.get('render')==='cpu'
   };
   const view={
-    overview:true,board:false,map:false,fly:0,orbit:0,tilt:0,feed:[],
+    overview:true,left:settings.left,board:false,map:false,fly:0,orbit:0,tilt:0,feed:[],
     fov:settings.fov,dim:settings.dim,ads:false,scale:1,fps:0,stats:saved.stats??(classic.stats==='on'),
     motion:reduce.matches?0:num(classic.movement,100,0,120)/100
   };
@@ -72,7 +72,7 @@ export function openFront(){
   const desk=saltDesk(el,()=>({
     site:game.zones[spawn],ride,vehicle:FRONT.rides[ride],level:difficulty.value,
     gear:[primary.value,side.value,'pack','pulse','orb','arc'],
-    labels:[WEAPONS[primary.value].name,WEAPONS[side.value].name,'의료 가방','펄스','충격 수류탄','아크 브레이커'],
+    labels:[WEAPONS[primary.value].name,WEAPONS[side.value].name,'의료 가방','펄스','충격 수류탄','아크 런처'],
     summary:el('frontPerk').textContent
   }),(...args)=>graphics.portrait(...args),(...args)=>graphics.finish(...args));
   function select(){
@@ -104,7 +104,7 @@ export function openFront(){
   let warmGeneration=0;
   function warm(){
     const version=++warmGeneration;
-    const items=[[primary.value,0],[primary.value,1],[side.value,0],[side.value,1]];
+    const items=[[primary.value,0],[primary.value,1],[side.value,0],[side.value,1],['arc',0]];
     const schedule=fn=>window.requestIdleCallback?window.requestIdleCallback(fn,{timeout:500}):setTimeout(fn,75);
     let rig=0;
     function one(){
@@ -140,6 +140,7 @@ export function openFront(){
 
   function resetInput(){
     keys.clear();fire=tap=aim=drag=view.board=view.ads=false;
+    if(game?.player)game.player.queued=false;
   }
   function cameraReset(){
     view.orbit=view.tilt=0;view.last=null;
@@ -184,7 +185,7 @@ export function openFront(){
         row.append(v);list.append(row);
       }
       notes.className='fr-rank';
-      notes.textContent='아군 '+rank+'위 / 32명　·　'+Math.floor(sec/60)+'분 '+sec%60+'초　·　아군 거점 '+game.control[0]+'곳　·　전체 붕괴 '+game.stats.collapsed+'건';
+      notes.textContent='아군 '+rank+'위 / 32명　·　'+Math.floor(sec/60)+'분 '+sec%60+'초　·　아군 거점 '+game.control[0]+'곳　·　전체 붕괴 '+game.stats.collapsed+'건　·　구조 '+p.rescues+'회　·　격전지 '+game.surge.wins.join(' 대 ');
       b.replaceChildren(score,list,notes);
     }
   }
@@ -244,7 +245,8 @@ export function openFront(){
     if(code==='KeyI'){view.stats=!view.stats;desk.values(settings,view);save();return;}
     if(code==='KeyM'&&p.alive){strategy(!view.map);return;}
     if(!p.alive||view.map){
-      if(/^Digit[0-7]$/.test(code))pick(+code.slice(-1)-1);
+      if(!p.alive&&code==='Digit8')game.toggleSquadSpawn();
+      else if(/^Digit[0-7]$/.test(code))pick(+code.slice(-1)-1);
       return;
     }
     if(code==='KeyV'){if(locked())release();else capture();return;}
@@ -252,7 +254,10 @@ export function openFront(){
     else if(code==='KeyG')game.toss();
     else if(code==='KeyF')game.use(p,'pack');
     else if(code==='KeyQ')game.use(p,'pulse');
-    else if(code==='KeyX')game.arc(p,p.yaw+view.orbit,p.car?view.tilt:p.pitch);
+    else if(code==='KeyX'){
+      if(p.car)game.arc(p,p.yaw+view.orbit,view.tilt);
+      else if(game.toggleLauncher())fire=tap=aim=view.ads=false;
+    }
     else if(code==='KeyR')game.fill(p);
     else if(code==='Digit1')game.change(game.loadout);
     else if(code==='Digit2')game.change(game.sidearm);
@@ -303,7 +308,7 @@ export function openFront(){
   function nextStep(){
     const p=game.player,alive=p.alive,car=p.car;
     const k=code=>keys.has(code)?1:0;
-    view.ads=aim&&!p.car&&!p.reload&&alive&&!view.map;
+    view.ads=aim&&!p.car&&!p.launcher&&!p.reload&&alive&&!view.map;
     const v=FRONT.step*(view.ads?1.08:2.17);
     if(!view.map&&alive){
       const rx=k('ArrowRight')-k('ArrowLeft'),ry=k('ArrowDown')-k('ArrowUp');
@@ -317,7 +322,7 @@ export function openFront(){
       forward:k('KeyW')-k('KeyS'),right:k('KeyD')-k('KeyA'),
       fast:k('ShiftLeft')||k('ShiftRight'),jump:k('Space'),
       crouch:k('KeyC')||k('ControlLeft')||k('ControlRight'),
-      ads:view.ads,fire:fire||tap,tap,orbit:view.orbit,tilt:view.tilt
+      aid:k('KeyH'),ads:view.ads,fire:fire||tap,tap,orbit:view.orbit,tilt:view.tilt
     });
     tap=false;
     if(p.alive!==alive||p.car!==car){
@@ -326,6 +331,13 @@ export function openFront(){
     }
     for(const e of game.events){
       const {kind,who,other,value}=e;
+      if(kind==='surge')feed('격전지 개방   /   '+who.code+' '+who.name,-1);
+      if(kind==='secured'){
+        feed(who.code+' 격전지 확보   /   '+FRONT.team[value],value);
+        game.note(FRONT.team[value]+' 돌파   ·   '+FRONT.team[1-value]+' 전력 −18',2.8);
+      }
+      if(kind==='expired')feed(who.code+' 격전지 종료',-1);
+      if(kind==='rescue'&&(who===p||other===p||other.squad===0&&other.team===0))feed(who.name+'   +   '+other.name+' 구조',who.team);
       if(kind==='zone'&&value!==-1)feed(who.code+'   '+who.name+' 점령',value);
       if(kind==='down'&&(who===p||other===p||game.distance(other,p)<90))feed(who.name+'    ›    '+other.name,who.team);
       if(kind==='fall'&&game.distance(other,p)<95)feed(value===2?'구조물 붕괴':'구조물 일부 파손',-1);
@@ -382,15 +394,17 @@ export function openFront(){
     actors:game.actors.length,bots:game.actors.filter(a=>a.bot).length,
     fleet:game.cars.length,ride:game.player.car?.type||'foot',points:Math.round(game.player.points),
     tickets:game.tickets.slice(),control:game.control.slice(),effects:game.fx.length,
-    command:game.command,spawnId:game.spawnId,map:view.map,scoreboard:view.board,
+    launcher:game.player.launcher,bolts:game.bolts.length,surge:game.surge.id,surgeWins:game.surge.wins.slice(),rescues:game.player.rescues,
+    squadSpawn:game.squadSpawn,command:game.command,spawnId:game.spawnId,map:view.map,scoreboard:view.board,
     damaged:map.modified.size,grenades:game.player.grenades,charges:game.player.charges,boxes:game.boxes.length,mines:game.mines.length,stats:{...game.stats}
   });
-  document.title='BREACH 7.0.1 — FRONTLINE 64';
+  document.title='BREACH 7.1 — FRONTLINE 64';
   el('game').classList.add('hidden');el('loading').classList.add('hidden');
   root.hidden=false;
   // A shared showroom link never changes the saved outfit or starts a match.
   const panel=['map','vehicles','gear','crew','settings'].indexOf(query.get('tab'));
   if(panel>0)desk.choose(panel);
+  if(panel===2&&query.get('item')==='arc')desk.inspect(5);
   now=performance.now();draw(.03);lastDraw=now;
   requestAnimationFrame(frame);warm();
 }

@@ -1,4 +1,5 @@
-import {saltOrbCase,saltArcCore} from './front-relics.js';
+import {saltLauncher,saltArcPose} from './front-launcher.js';
+import {saltOrbCase} from './front-relics.js';
 import {CREW_CARDS} from './regalia.js';
 import {saltBake,saltDisplayMesh} from './front-studio.js';
 import {saltCases,saltRelay} from './front-outfit.js';
@@ -379,6 +380,7 @@ export function saltView(map,canvas,back,settings){
   }
   const people=new Map();
   function portrait(code,reverse=false,worn=false,turn=0,tilt=0,draft=false){
+    if(worn&&code==='arc'){prime('arc',0,true);return arcShot.out;}
     if(worn&&Object.hasOwn(WEAPONS,code)){
       prime(code,0,true);
       return shots.get(code+'0').out;
@@ -410,7 +412,7 @@ export function saltView(map,canvas,back,settings){
       if(code==='pack')saltCases(prop,false,0x5cc8a2,true,0);
       else if(code==='pulse')saltRelay(prop,0x69e5dd,true);
       else if(code==='orb')saltOrbCase(prop,true);
-      else if(code==='arc')saltArcCore(prop);
+      else if(code==='arc')saltLauncher(prop);
       else if(Object.hasOwn(FRONT.rides,code)){
         const c={...FRONT.rides[code],x:0,z:0,y:0,yaw:0,type:code,team:0,odometer:0,speed:0,arcAt:0,studio:true};
         saltRide(prop,c,true,0,{height:()=>0});
@@ -423,7 +425,25 @@ export function saltView(map,canvas,back,settings){
     if(gallery.size>=2)gallery.delete(gallery.keys().next().value);
     gallery.set(key,art);return art;
   }
+  let arcRig=null,arcShot=null;
   function prime(slot,zoom=0,poseCard=false){
+    if(slot==='arc'){
+      if(!arcRig){
+        const prop=new SaltMesh();saltLauncher(prop,true);
+        arcRig={g:saltDisplayMesh(THREE,prop.pack())};
+        const mat=arcRig.g.material;
+        mat.side=THREE.DoubleSide;mat.metalness=.26;mat.roughness=.46;
+        saltArcPose(arcRig.g,null,0,0);
+      }
+      if((!gpu||poseCard)&&!arcShot){
+        // A rig used in a previous match may still be parented to the
+        // mirrored hand scene. The gallery always uses the neutral pose.
+        const still={g:arcRig.g.clone()};
+        saltArcPose(still.g,null,0,0);
+        arcShot=saltSnapshot(THREE,still,1280,720,{});
+      }
+      return;
+    }
     if(!WEAPONS[slot]||zoom&&WEAPONS[slot].scope)return;
     const key=slot+zoom;
     if(shots.has(key))return;
@@ -462,7 +482,11 @@ export function saltView(map,canvas,back,settings){
     metrics.actors=cast?.size||0;metrics.width=rw;metrics.height=rh;
     const dynamic=saltMoving(game,cam,!gpu,stream,cast,batches.sight),p=game.player,time=game.time;
     let model=null;snapshot=null;
-    if(!cam.overview&&!p.car&&p.alive&&!(view.ads&&WEAPONS[p.slot].scope)){
+    if(!cam.overview&&!p.car&&p.alive&&p.launcher){
+      prime('arc');
+      if(gpu){model=arcRig;saltArcPose(model.g,p,time,view.motion);}
+      else snapshot=arcShot;
+    }else if(!cam.overview&&!p.car&&p.alive&&!(view.ads&&WEAPONS[p.slot].scope)){
       const zoom=view.ads&&!p.reload?1:0;
       if(!gpu){
         prime(p.slot,zoom);
@@ -498,7 +522,10 @@ export function saltView(map,canvas,back,settings){
   function overlay(ctx,game,view,w,h){
     if(!snapshot)return;
     const p=game.player,k=Math.min(1,p.move/6)*view.motion,t=game.time;
-    const dx=Math.sin(p.step)*k*4,dy=Math.sin(p.step*2)*k*2+Math.max(0,1-(t-p.fire)*7)*-8;
+    const raise=p.launcher?Math.max(0,1-(t-p.raised)/.33)**2:0;
+    const kick=p.launcher&&t>=p.blast?Math.max(0,1-(t-p.blast)/.34)**3*view.motion:0;
+    const dx=Math.sin(p.step)*k*4+h*(raise*.13+kick*.038);
+    const dy=Math.sin(p.step*2)*k*2+(p.launcher?h*(raise*.52-kick*.042):Math.max(0,1-(t-p.fire)*7)*-8);
     const reload=p.reload?Math.sin(Math.PI*(p.reload-t)/WEAPONS[p.slot].reload):0;
     ctx.save();
     if(settings.left){ctx.translate(w,0);ctx.scale(-1,1);}

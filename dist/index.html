@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="32대32 대형 점령전 솔트윈드와 기존 전장 5개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 7.0.1 — FRONTLINE 64</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=ad56ae5128f6"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="32대32 대형 점령전 솔트윈드와 기존 전장 5개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 7.1 — FRONTLINE 64</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=ad56ae5128f6"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
@@ -21,7 +21,7 @@
    <path fill="#101e28" d="m303 154 8-25 26-7 19-23h46l17 17 35 7 8 31zm57-49-11 13h25v-13zm20 0v13h28l-12-13z" fill-rule="evenodd"/>
    <path fill="#ffc870" d="m423 125 20 3v4l-20-3zm-88-27h28v3h-28z"/>
   </svg>
-  <div><small>NEW　 /　 FRONTLINE 64</small><strong>32 <i>VS</i> 32 <b>대형 점령전</b></strong><span>솔트윈드　·　차량 4종과 건물 붕괴</span></div><em>↗</em>
+  <div><small>NEW　 /　 FRONTLINE 64</small><strong>32 <i>VS</i> 32 <b>대형 점령전</b></strong><span>솔트윈드　·　격전지와 분대 합류</span></div><em>↗</em>
  </a>
  <section class="menu-content">
   <div class="eyebrow"><i></i> SINGLE PLAYER &nbsp; / &nbsp; CPU MATCH</div>
@@ -86,10 +86,10 @@
   <div class="fr-stage" id="frStage">
    <section role="tabpanel" id="frDeploy" aria-labelledby="frNav0" class="fr-pane">
     <div class="fr-brief">
-     <div class="fr-kicker"><i></i>FRONTLINE &nbsp; / &nbsp; 32 vs 32</div>
+     <div class="fr-kicker"><i></i>FRONTLINE 7.1 &nbsp; / &nbsp; 32 vs 32</div>
      <h1>SALTWIND</h1>
      <h2>솔트윈드 <span>대형 점령전</span><span>1.6 × 1.2 km</span></h2>
-     <p class="fr-copy">거점 7곳 중 더 많은 곳을 확보해 상대의 전력을 줄이세요. 아군 봇 31명과 함께 상대 봇 32명에 맞섭니다.</p>
+     <p class="fr-copy">아군 봇 31명과 함께 7개 거점을 두고 상대 봇 32명과 겨룹니다. 금색 격전지를 12초간 지키면 적 전력이 18 줄어듭니다.</p>
    <div class="fr-field"><b>출격 거점</b>
     <div id="frontSites">
      <button type="button" data-site="0" aria-pressed="false"><em>A</em>풍력 단지</button>
@@ -147,7 +147,7 @@
      <button type="button" id="frInspect2" aria-pressed="false">의료 가방</button>
      <button type="button" id="frInspect3" aria-pressed="false">펄스</button>
      <button type="button" id="frInspect4" aria-pressed="false">충격 수류탄</button>
-     <button type="button" id="frInspect5" aria-pressed="false">아크</button>
+     <button type="button" id="frInspect5" aria-pressed="false">아크 런처</button>
     </div>
     <div id="frFinishes">
      <div class="fr-options">
@@ -269,18 +269,22 @@
      <div><b>사격 · 조준</b><span>좌클릭 · 우클릭</span></div>
      <div><b>교체 · 재장전</b><span>1 / 2 · R</span></div>
      <div><b>앉기</b><span>C</span></div>
-     <div><b>아크 브레이커</b><span>X</span></div>
+     <div><b>아크 런처</b><span>X 장착 · 좌클릭 발사</span></div>
+     <div><b>아군 구조</b><span>H 길게</span></div>
      <div><b>시점 고정 · 해제</b><span>V</span></div>
      <div><b>점수판</b><span>Tab</span></div>
      <div><b>지도 · 분대 지시</b><span>M · 거점 선택</span></div>
+     <div><b>재출격</b><span>0 본부 · 1~7 거점 · 8 분대</span></div>
      <div><b>차량 시점</b><span>마우스 회전</span></div>
      <div><b>메뉴 · 성능 표시</b><span>Esc / P · I</span></div>
     </div>
     <div id="frRules" role="tabpanel" aria-labelledby="frSub1" hidden>
     <p>거점 안에 아군만 남으면 점령을 시작합니다. 전력 520으로 출발해 대원 한 명이 탈락하면 1씩 줄고, 거점 수가 밀리면 추가로 줄어듭니다. 먼저 0이 되면 패배하며, 12분이 지나면 남은 전력으로 승부를 가립니다.</p>
-    <p>아크 브레이커는 상대 차량과 건물에 사용할 수 있습니다. 도보에서는 3회 충전되며 벡터 전차에서는 자동 충전됩니다. 전차는 좌클릭으로도 작동합니다.</p>
+    <p>금색으로 표시된 격전지를 점령하고 아군만 12초간 지키면 적 전력이 18 줄고 현장의 아군은 120점을 받습니다. 교전이 시작되거나 아군이 모두 떠나면 시간이 초기화됩니다.</p>
+    <p>도보에서 X로 아크 런처를 들고 좌클릭하면 화면 중앙으로 에너지탄이 날아갑니다. 빗나가도 충전 1회를 소모합니다. X 또는 1·2로 돌아갈 수 있습니다. 벡터 전차의 아크는 자동 충전되며 X 또는 좌클릭으로 작동합니다.</p>
+    <p>쓰러진 아군 옆에서 H를 1.3초간 누르면 체력 55로 복귀합니다. 구조한 대원에게 90점, 팀에 전력 1이 돌아옵니다. 출격당 한 번만 구조받을 수 있습니다.</p>
     <p>충격 수류탄과 아크, 차량 충돌로 건물 일부를 부수거나 무너뜨릴 수 있습니다. 정면 충돌 시 65 km/h부터 파손되고 108 km/h부터 한 번에 붕괴합니다. 다리와 암석은 유지됩니다.</p>
-    <p>의료 가방은 10m 안의 아군을 치료합니다. 펄스는 상대의 이동을 4초간 늦춥니다. 아군 보급소에서 장비와 차량 내구도를 회복하세요. 탈락 후 6초 동안 숫자 키로 안전한 출격지를 고를 수 있습니다.</p>
+    <p>의료 가방은 10m 안의 아군을 치료합니다. 펄스는 상대의 이동을 4초간 늦춥니다. 아군 보급소에서 장비와 차량 내구도를 회복하세요. 탈락 후 6초 동안 숫자 키로 출격지를 고르세요. 8을 누르면 교전에서 벗어난 도보 분대원 옆에 합류합니다. 합류할 수 없으면 선택한 거점이나 본부로 복귀합니다.</p>
     </div>
     <div id="frMenuSettings" role="tabpanel" aria-labelledby="frSub2" hidden></div>
    </div>
@@ -692,16 +696,17 @@
   "./flair.js": "./flair.js?v=559d1dd6b318",
   "./foley.js": "./foley.js?v=344b2bf2f90f",
   "./footfalls.js": "./footfalls.js?v=25bd43af37d4",
-  "./front-art.js": "./front-art.js?v=6dd51646db8e",
-  "./front-audio.js": "./front-audio.js?v=be610cf59535",
+  "./front-art.js": "./front-art.js?v=c42dbafc3d9e",
+  "./front-audio.js": "./front-audio.js?v=3fc1d743c5ea",
   "./front-bursts.js": "./front-bursts.js?v=3619f7d5085c",
-  "./front-cast.js": "./front-cast.js?v=72777c6d1233",
+  "./front-cast.js": "./front-cast.js?v=d3100c47092a",
   "./front-coast.js": "./front-coast.js?v=f13f4c58abad",
-  "./front-desk.js": "./front-desk.js?v=73aa2ae36908",
+  "./front-desk.js": "./front-desk.js?v=844ab7cb9c8d",
   "./front-grove.js": "./front-grove.js?v=286d203274a7",
   "./front-harbour.js": "./front-harbour.js?v=7d39892f5bff",
-  "./front-hud.js": "./front-hud.js?v=17977006a5fd",
-  "./front-match.js": "./front-match.js?v=ae067ff2fa09",
+  "./front-hud.js": "./front-hud.js?v=1ac611e5386c",
+  "./front-launcher.js": "./front-launcher.js?v=6e7666313027",
+  "./front-match.js": "./front-match.js?v=e0c5d23c0c01",
   "./front-motion.js": "./front-motion.js?v=17375545932c",
   "./front-outfit.js": "./front-outfit.js?v=b17064d22f79",
   "./front-pixels.js": "./front-pixels.js?v=c10333b2d6d8",
@@ -713,10 +718,11 @@
   "./front-structures.js": "./front-structures.js?v=fb9f3eba3a27",
   "./front-studio.js": "./front-studio.js?v=578bc0281632",
   "./front-surface.js": "./front-surface.js?v=949d09a65860",
+  "./front-surge.js": "./front-surge.js?v=0bffd2b7bde9",
   "./front-tour.js": "./front-tour.js?v=ba17569659b9",
-  "./front-view.js": "./front-view.js?v=273c96abeb69",
+  "./front-view.js": "./front-view.js?v=68317fcb65c3",
   "./front-vista.js": "./front-vista.js?v=6c0ab9aa0752",
-  "./front.js": "./front.js?v=f409f497c14b",
+  "./front.js": "./front.js?v=0c934b69647f",
   "./game.js": "./game.js?v=8a0e02aff5b4",
   "./gloves.js": "./gloves.js?v=fdc2cd477abb",
   "./halo.js": "./halo.js?v=f9fac46786e9",

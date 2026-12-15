@@ -1,3 +1,4 @@
+import {SURGE,surgePatient,surgeRally} from './front-surge.js';
 import {saltFireCloud} from './front-bursts.js';
 import {SALT} from './saltwind.js';
 import {SALT_CRASH} from './front-structures.js';
@@ -17,7 +18,7 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
   let activeMap=null,radarBounds=null;
   const textCache=new Map();
   // Bound the label cache. Scores and timers update in the separate top strip.
-  const labels=new Set([...Object.values(WEAPONS).map(a=>a.name),'아크 브레이커','보조무기','100 HP','구급차','장갑 수송차','벡터 전차','펄스 지뢰',
+  const labels=new Set([...Object.values(WEAPONS).map(a=>a.name),'아크 브레이커','아크 런처','보조무기','100 HP','구급차','장갑 수송차','벡터 전차','펄스 지뢰',
     '1 / 5 명','2 / 5 명','3 / 5 명','4 / 5 명','5 / 5 명','1 / 3 명','2 / 3 명','3 / 3 명','/ 120','/ 90',
     'X   구조물','X   구조물 손상','E  하차      Shift  가속      Space  제동','좌클릭  아크     E  하차     Shift  가속','준비', 'TIDE','EMBER','보급','Q 펄스','F 의료','G 충격','X 아크','주무기','보조무기',
     '출격 보호','보급 구역','1 / 2 명','2 / 2 명','R','100 HP','185 HP','정찰 버기',
@@ -171,6 +172,9 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
         g.restore();
       }
       for(const a of game.actors){
+        if(!a.alive&&!a.team&&!a.revived&&a.respawn>game.time&&inside(a)){
+          ring(X(a),Z(a),5,ink);text('+',X(a),Z(a),12,'#a7ff98');
+        }
         if(!inside(a)||a.car||a===p||!a.alive||a.team&&(game.distance(a,p)>85||!game.visible(p,a)))continue;
         ring(X(a),Z(a),a.team?2.1:a.squad===0?3.1:1.9,a.team?orange:a.squad===0?'#b4ff87':cyan);
       }
@@ -178,6 +182,10 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     for(const z of game.zones){
       if(!inside(z))continue;
       const selected=brief?z.id===site:!p.alive?z.id===game.spawnId:z.id===game.command;
+      if(!brief&&game.surge.id===z.id){
+        ring(X(z),Z(z),r+7,gold,2);
+        if(!small)text('격전지',X(z),Z(z)-r-16,12,gold);
+      }
       mark(X(z),Z(z),r,z,selected);
       if(!small){
         const label=brief?z.name:(z.id+1)+'  '+z.name;
@@ -257,6 +265,13 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       used.push(at);
     }
     for(const a of game.actors){
+      if(!a.alive&&!a.team&&!a.revived&&!p.car&&game.distance(a,p)<30&&a.respawn>game.time){
+        const pt=saltProject(cam,w,h,a,1.39);
+        if(pt&&pt.y>95&&pt.y<h-85&&pt.x>22&&pt.x<w-22){
+          ring(pt.x,pt.y,11,panel);text('+',pt.x,pt.y,17,'#aaff98');
+          ring(pt.x,pt.y,11,'#aaff98',2,-Math.PI/2,Math.PI*2*(a.respawn-game.time)/FRONT.respawn-Math.PI/2);
+        }
+      }
       if(!a.alive||a===p||p.car&&a.car===p.car||a.car&&a.car.driver!==a||game.distance(a,p)>145)continue;
       const pt=saltProject(cam,w,h,view.poses?.[a.id]||a,a.car?a.car.h+.68:2.23+a.jump-(a.crouch?.4:0));
       if(!pt||pt.x<6||pt.x>w-6||pt.y<60||pt.y>h-12)continue;
@@ -282,7 +297,7 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       else {rect(pt.x-9,pt.y-9,18,18,panel);text('+',pt.x,pt.y,17,color);}
       if(depot&&d<22)text('보급',pt.x,pt.y-18,11,white);
     }
-    if(!p.car||p.car.type==='vector'){
+    if(p.car?.type==='vector'){
       const target=game.arcTarget(p,p.yaw+view.orbit,p.car?view.tilt:p.pitch);
       if(target){
         const pt=saltProject(cam,w,h,target,target.h*.57);
@@ -315,7 +330,7 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     }
     if(zone&&(zone.owner!==0||zone.busy||zone.bar>-.999)){
       const label=zone.count[0]&&zone.count[1]?'교전 중':zone.owner===1?'중립화 중':'점령 중';
-      const y=h*.24;
+      const y=Math.min(h*.5-62,Math.max(h*.24,h<555||w<900?134:172));
       rect(w*.5-112,y-20,224,44,panel);
       text(zone.code+'   '+zone.name+'   /   '+label,w*.5,y-3,14);
       rect(w*.5-94,y+13,188,4,'#657582');
@@ -328,7 +343,20 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     const bearing=Math.atan2(turnAt.z-p.z,turnAt.x-p.x)-cam.yaw;
     const turn=Math.atan2(Math.sin(bearing),Math.cos(bearing));
     const x=w/2,y=small?91:119;
-    if(!small){
+    const s=game.surge;
+    if(s.id>=0){
+      const sector=game.zones[s.id],active=s.side>=0;
+      const hue=active?team(s.side):gold;
+      const message=active?FRONT.team[s.side]+'  '+Math.floor(s.progress)+' / '+SURGE.hold+'초':sector.busy?'교전 중':'점령 후 12초 방어';
+      const width=small?214:296,left=x-width/2;
+      rect(left,y-14,width,30,'#071826e6');rect(left,y-14,3,30,gold);
+      if(!small)heading(left+18,y,7,turn-Math.PI/2,gold);
+      text((game.command>=0?z.code+' 집결  ·  ':'')+sector.code+' 격전지',left+(small?9:33),y,small?11:13,gold,'left',700,small?69:103);
+      text(message,left+width-48,y,small?10:12,hue,'right',700,small?83:109);
+      text(timer(s.until-game.time),left+width-8,y,small?10:12,white,'right');
+      rect(left,y+14,width,2,'#425667');
+      if(active)rect(left,y+14,width*s.progress/SURGE.hold,2,hue);
+    }else if(!small){
       rect(x-113,y-14,226,28,'#081825c9');
       heading(x-94,y,7,turn-Math.PI/2,gold);
       text((game.command!==-1?'집결  ':'')+z.code+'   '+z.name+'     '+Math.round(game.distance(z,p))+' m',x+7,y,13,white,'center',700,186);
@@ -371,6 +399,14 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       text('km/h',-wide+85,-51,12,breachSpeed>=SALT_CRASH.chip?gold:muted,'left');
       if(wide>200&&breachSpeed>=SALT_CRASH.chip)text(breachSpeed>=SALT_CRASH.collapse?'붕괴':'파손',-69,-53,12,gold,'left');
       text(c.speed<0?'R':c.speed>0?'D':'N',-16,-55,20,gold,'right');
+    }else if(p.launcher){
+      const delay=Math.max(p.arcAt,p.raised+SURGE.draw)-game.time;
+      const state=!p.charges?'보급 필요':delay>0?delay.toFixed(1)+' s':'준비';
+      text('아크 런처',-wide+17,-92,15,cyan,'left');
+      text(p.charges,-wide+17,-55,36,p.charges?white:orange,'left');
+      text('/ '+FRONT.arc.charges,-wide+49,-52,19,muted,'left');
+      text(state,-15,-55,13,p.charges?cyan:gold,'right');
+      for(let i=0;i<3;i++)rect(-63+i*17,-94,13,5,i<p.charges?cyan:'#48606d');
     }else{
       const ammo=p.kit[p.slot];
       text(WEAPONS[p.slot].name,-wide+17,-92,14,muted,'left');
@@ -394,7 +430,7 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       for(let i=0;i<slots.length;i++){
         const [key,name,amount,wait]=slots[i],x=-wide+i*(cell+gap);
         const ink=wait>0||!amount?muted:i%2?cyan:gold;
-        rect(x,-168,cell,51,panel);
+        rect(x,-168,cell,51,p.launcher&&i===3?'#166073e8':panel);
         text(key+' '+name,x+cell*.5,-154,11,muted);
         text(wait>0?Math.ceil(wait)+'s':amount,x+cell*.5,-132,16,ink);
         rect(x,-119,cell,2,ink);
@@ -411,7 +447,8 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       const nearest=c?null:game.nearby(p);
       if(nearest)line1='E  '+nearest.name+' 탑승';
       if(c?.type==='vector')line1='좌클릭  아크     E  하차     Shift  가속';
-      if(nearest||game.time<7)plate(w/2,h-(small?34:45),line1,nearest?cyan:white,small?11:13);
+      if(p.launcher)line1='좌클릭   발사      X   장비 넣기';
+      if(nearest||game.time<7||p.launcher)plate(w/2,h-(small?34:45),line1,nearest||p.launcher?cyan:white,small?11:13);
     }
     if(!small){
       rect(23,21,180,50,panel);text('TIDE    /    A 분대',35,37,13,cyan,'left');
@@ -429,7 +466,28 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
   }
   function crosshair(game,view){
     const p=game.player,x=w/2,y=h/2;
-    if(!p.car&&view.ads&&WEAPONS[p.slot].scope){
+    const down=p.patient||surgePatient(game,p);
+    if(down&&!p.reload){
+      const label=p.patient?'구조 중   '+Math.ceil(p.aid/SURGE.aid*100)+'%':'H 길게   ·   '+down.name+' 구조';
+      plate(x,y+64,label,'#bcff9c',13);
+      if(p.aid>0){
+        rect(x-56,y+79,112,4,ink);rect(x-56,y+79,112*p.aid/SURGE.aid,4,'#bcff9c');
+      }
+    }
+    if(p.launcher){
+      const wait=Math.max(p.arcAt,p.raised+SURGE.draw)-game.time;
+      const color=p.charges?(wait>0?muted:cyan):orange;
+      const k=Math.max(0,1-(game.time-p.blast)/.32)*view.motion;
+      const r=15+7*k;
+      ring(x,y,2.8,ink);ring(x,y,1.6,white);
+      for(let i=0;i<3;i++){
+        const a=-Math.PI/2+i*2*Math.PI/3+.12,b=a+2*Math.PI/3-.24;
+        ring(x,y,r,ink,3.7,a,b);
+        ring(x,y,r,i<p.charges?color:'#70828a',1.9,a,b);
+      }
+      if(wait>0&&p.charges)ring(x,y,r+5,cyan,1.7,-Math.PI/2,-Math.PI/2+Math.PI*2*(1-Math.min(1,wait/FRONT.arc.recovery)));
+      if(k>.1){ring(x,y,r+12*(1-k),'rgba(133,247,255,'+k*.48+')',2.2);}
+    }else if(!p.car&&view.ads&&WEAPONS[p.slot].scope){
       const r=Math.min(w,h)*.434;g.beginPath();g.rect(0,0,w,h);g.arc(x,y,r,0,Math.PI*2,true);
       g.fillStyle='#050b11f7';g.fill('evenodd');line(x-r,y,x+r,y,'#172a32',1.4);line(x,y-r,x,y+r,'#172a32',1.4);ring(x,y,2,orange);
     }else if(!p.car){
@@ -464,10 +522,21 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     if(width<80)return;
     rect(box.x-2,box.y-2,width+4,box.height+4,'#617683');
     layout(game,box,'map');
-    const title=death?'재출격까지 '+Math.ceil(game.player.respawn-game.time)+'초   /   '+game.spawnPoint().name:'전술 지도   /   A 분대';
+    const link=death?surgeRally(game):null;
+    const option=game.squadSpawn&&link;
+    const title=death?'재출격까지 '+Math.ceil(game.player.respawn-game.time)+'초   /   '+
+      (option?link.mate.name+' 합류':game.spawnPoint().name):'전술 지도   /   A 분대';
+    if(link){
+      const x=box.x+box.width*(.5+link.x/1600),y=box.y+box.height*(.5+link.z/1200);
+      ring(x,y,13,option?gold:'#a5ff99',2);ring(x,y,8,ink);text('8',x,y,12,option?gold:'#a5ff99');
+    }
     text(title,w/2,box.y-44,21,white);
-    text(death?'안전한 아군 거점 선택  1 – 7    ·    0  본부':'거점 클릭 또는 1 – 7로 분대 집결   ·   다시 선택하면 해제',w/2,box.y-17,13,cyan,'center',700,w*.94);
-    text('◆ 아군 거점      + 의료 가방      ○ 펄스      ▪ 차량',w/2,box.y+box.height+24,13,muted,'center',700,w*.96);
+    text(death?'1 – 7  아군 거점    ·    0  본부    ·    8  분대 합류'+(game.squadSpawn?' 선택됨':'')+(link?'  /  '+link.mate.name:'  /  안전한 대원 대기'):'거점 클릭 또는 1 – 7로 분대 집결   ·   다시 선택하면 해제',w/2,box.y-17,13,cyan,'center',700,w*.94);
+    text('◆ 아군 거점      + 보급·구조      ○ 펄스      ▪ 차량'+(game.surge.id>=0?'      ○ '+game.zones[game.surge.id].code+' 격전지':''),w/2,box.y+box.height+24,13,muted,'center',700,w*.96);
+    if(death&&!game.player.revived){
+      const helper=game.actors.find(a=>a.patient===game.player);
+      plate(w*.5,box.y+box.height+58,helper?helper.name+' 구조 중   '+Math.ceil(helper.aid/SURGE.aid*100)+'%':'아군 구조 대기 중','#a5ff99',13);
+    }
     if(!death)plate(w*.5,box.y+box.height+58,'M   /   Esc    전장 복귀',gold,14);
   }
   function scores(game){
@@ -478,17 +547,17 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     for(const teamID of [0,1]){
       const x=teamID?14:-514;
       text(FRONT.team[teamID]+'     '+Math.ceil(game.tickets[teamID]),x,-212,24,team(teamID),'left');
-      text('거점  '+game.control[teamID]+'     대원  32',x+494,-212,14,muted,'right');
+      text('거점  '+game.control[teamID]+'     격전지  '+game.surge.wins[teamID]+'     대원  32',x+494,-212,14,muted,'right');
       const list=game.actors.filter(a=>a.team===teamID).sort((a,b)=>b.points-a.points||a.id-b.id);
       for(let i=0;i<2;i++){
         const X=x+i*254;
-        for(const [label,dx] of [['대원',12],['처치',90],['탈락',130],['점령',170],['점수',218]])
+        for(const [label,dx] of [['대원',12],['처치',76],['탈락',110],['점령',144],['구조',178],['점수',220]])
           text(label,X+dx,-179,12,muted,dx===12?'left':'center');
         for(let j=0;j<16;j++){
           const a=list[i*16+j],y=j*25-151;
           rect(X,y-11,246,23,a.bot?'#173040b3':'#20645f');
           text((a.alive?'':'× ')+a.name,X+12,y,13,a.alive?team(teamID):muted,'left');
-          [a.kills,a.deaths,a.captures,Math.round(a.points)].forEach((v,k)=>text(v,X+[90,130,170,218][k],y,13));
+          [a.kills,a.deaths,a.captures,a.rescues,Math.round(a.points)].forEach((v,k)=>text(v,X+[76,110,144,178,220][k],y,13));
         }
       }
     }
@@ -515,6 +584,33 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     grad.addColorStop(1,'#ff621000');
     p.fillStyle=grad;p.fillRect(0,0,192,192);
     return c;
+  }
+  function arcGlow(game,cam,view){
+    const age=game.time-game.player.blast;
+    if(age>.18&&!game.bolts.length)return;
+    g.save();g.globalCompositeOperation='lighter';
+    const gain=view.motion?(view.dim?.58:.87):.25;
+    if(game.player.launcher&&age<.18){
+      const k=(1-age/.18)**2,r=h*(.067+.054*k);
+      const x=w/2+(view.left?-1:1)*h*.08,y=h*.607;
+      g.globalAlpha=gain*k;
+      g.drawImage(radiance(true),x-r,y-r,2*r,2*r);
+    }
+    for(const q of game.bolts){
+      const pt=saltProject(cam,w,h,q);
+      if(!pt||pt.d>185||pt.x<0||pt.x>w||pt.y<0||pt.y>h||!map.clear(cam.x,cam.y,cam.z,q.x,q.y,q.z))continue;
+      const r=Math.min(h*.095,Math.max(7,pt.f*.86));
+      g.globalAlpha=gain;
+      g.drawImage(radiance(true),pt.x-r,pt.y-r,2*r,2*r);
+      if(q.owner===game.player&&age<.23&&game.player.launcher){
+        const f=Math.min(1,age/.23);
+        const x=w/2+(view.left?-1:1)*h*.08,y=h*.607;
+        g.globalAlpha=gain*(1-f);
+        line(x+(pt.x-x)*f,y+(pt.y-y)*f,pt.x,pt.y,'#4de5ff',3.4);
+        line(x+(pt.x-x)*f,y+(pt.y-y)*f,pt.x,pt.y,'#e1fffe',1.3);
+      }
+    }
+    g.restore();
   }
   function bloom(game,cam,view,graphics){
     bursts.length=0;
@@ -565,7 +661,7 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     if(view.board){scores(game);return;}
     if(view.map||!game.player.alive){strategy(game,!game.player.alive);return;}
     const small=w<900||h<555;
-    bloom(game,cam,view,graphics);graphics.overlay(g,game,view,w,h);
+    bloom(game,cam,view,graphics);graphics.overlay(g,game,view,w,h);arcGlow(game,cam,view);
     pointers(game,cam,view);crosshair(game,view);
     top(game,Math.min(1,w/480,small?.74:1));
     guide(game,cam,small);status(game,small,view);

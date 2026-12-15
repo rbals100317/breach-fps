@@ -739,18 +739,26 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
   const swatch=v=>v===0?0x3ee6e2:v===1?0xff7341:0xffdd95;
   for(const z of game.zones){
     if(!visible(z,40))continue;
+    const active=game.surge?.id===z.id;
     const tone=swatch(z.owner),y=game.map.height(z.x,z.z+7);
     m.setOrigin(z.x,y,z.z+7);m.cone(0,0,0,.19,.13,14,0xd5cfb7);
     for(let i=0;i<8;i++){
       const p=(k,o)=>m.pos(k*.64,10.7+o+.23*Math.cos(k*.6-t*4),Math.sin(k*.67-t*4)*k*.06);
       m.quad(p(i,0),p(i+1,0),p(i+1,3),p(i,3),i<1?0xf8efe0:tone,.91+.09*Math.cos(i-t*3));
     }
+    if(active&&dist(z)<470){
+      // The gold pennant marks the sector in the world, even off the map.
+      for(let i=0;i<6;i++){
+        const p=(k,o)=>m.pos(k*.66,9.04+o+.15*Math.cos(k*.74-t*4),Math.sin(k*.67-t*4)*k*.072);
+        m.quad(p(i,0),p(i+1,0),p(i+1,1.05),p(i,1.05),i===1?0xfff8c9:0xffb62d);
+      }
+    }
     if(dist(z)<130){
       for(let i=0;i<22;i++){
         const a=i*Math.PI/11,h=.35+.95*(.5+.5*Math.sin(4*t-i));
         const x=z.x+34*Math.cos(a),v=z.z+34*Math.sin(a);
         m.setOrigin(x,game.map.height(x,v),v);
-        m.box(0,h*.5,0,.12,h,.12,tone);
+        m.box(0,h*.5,0,.12,h,.12,active&&i%2?0xffc24d:tone);
       }
     }
   }
@@ -761,7 +769,7 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
     if(sight?sight.check(hit)<0:!visible(a,3))continue;
     const d=dist(a);
     if(d>340||d<.61)continue;
-    if(d<(software?45:78)){
+    if(d<(software?45:78)||a.launcher&&d<115){
       saltOperator(m,a,d<(software?18:45));
     }else saltFar(m,a);
   }
@@ -789,6 +797,16 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
   }
   m.setOrigin(0,0,0);
   for(const orb of game.orbs)saltOrb(m,orb,t);
+  for(const q of game.bolts){
+    const length=Math.min(q.travel-.45,4.6),back=Math.min(q.travel-.3,Math.max(0,game.time-t)*94);
+    const point=d=>[q.x-q.dx*d,q.y-q.dy*d,q.z-q.dz*d];
+    const end=point(back);
+    m.setOrigin(0,0,0);
+    m.beam(point(length+back*.45),end,.074,0x47c6fc);
+    m.beam(point(back+.83),end,.121,0xcefffd);
+    m.setOrigin(...end);m.cone(0,-.12,0,.11,.17,.12,0x77e8ff,8);
+    m.cone(0,0,0,.17,.07,.13,0xd2ffff,8);
+  }
   m.setOrigin(0,0,0);
   for(const f of game.fx){
     const k=(t-f.start)/f.life;

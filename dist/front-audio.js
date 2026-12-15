@@ -65,12 +65,20 @@ export function frontAudio(settings){
       }else if(kind==='arc'&&d<98){
         const level=.105/(1+.06*d);
         tone(1180,94,.35,level,0,'triangle');tone(210,610,.19,level*.7);
+      }else if(kind==='surge'||kind==='secured'){
+        const high=kind==='surge'?612:value===0?856:314;
+        tone(358,high,.22,.054,0,'triangle');tone(high,high,.18,.034,.16);
+      }else if(kind==='rescue'&&(who===p||other===p)){
+        tone(472,665,.2,.05);tone(665,950,.24,.04,.12);
       }else if(kind==='zone'&&value>=0){
         tone(value?424:568,value?216:854,.3,.045);
       }else if(who===p){
         if(kind==='pack'||kind==='spawn'){tone(530,670,.16,.045);tone(740,965,.21,.042,.095);}
         if(kind==='mine'||kind==='pulse')tone(970,305,.28,.07);
         if(kind==='down'){tone(430,790,.14,.08);tone(790,890,.16,.06,.07);}
+        if(kind==='equip'){
+          tone(132,83,.11,.087,0,'triangle');tone(237,p.launcher?681:95,.15,.05,.086,'triangle');
+        }
         if(kind==='reload'||kind==='exit'||kind==='board')tone(205,76,.13,.1,0,'triangle');
         if(kind==='end'){tone(392,392,.4,.12);tone(value===0?588:294,value===0?784:196,.8,.12,.19);}
       }

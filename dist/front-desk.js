@@ -60,9 +60,9 @@ export function saltDesk(el,read,draw,finish){
     const {ride,vehicle,gear,labels,summary}=read(),fleet=active===1;
     const name=crew?profile.label+'  /  '+profile.name:fleet?vehicle?.name||'도보':labels[slot];
     const code=crew?crewCode():fleet?ride:gear[slot];
-    const selectable=active===2&&slot<2,showWrist=selectable&&worn;
+    const selectable=active===2&&slot<2,showWrist=(selectable||code==='arc')&&worn;
     el('frFinishes').hidden=!selectable;
-    wear.hidden=!selectable&&!crew;
+    wear.hidden=!selectable&&!crew&&code!=='arc';
     el('frExtra').hidden=selectable;
     el('frAngle').hidden=showWrist;
     wear.textContent=crew?(zoom?'전신 보기':'상반신 보기'):showWrist?'모형 보기':'착용 보기';
@@ -76,7 +76,7 @@ export function saltDesk(el,read,draw,finish){
     }
     el('frCaption').textContent=name;
     el('frPart').textContent=crew?(member<3?'TIDE   /   아군':'EMBER   /   적군'):fleet?'TIDE   /   '+(vehicle?'GARAGE':'OPERATOR'):'TIDE   /   EQUIPMENT';
-    el('frSpec').textContent=crew?profile.gear:fleet?summary:['주무기','보조무기','주변 아군 치료','이동 둔화','충격파','차량 대응'][slot];
+    el('frSpec').textContent=crew?profile.gear:fleet?summary:['주무기','보조무기','주변 아군 치료','이동 둔화','충격파','X 장착 · 좌클릭 발사'][slot];
     el('frAngle').textContent=reverse?'처음 각도 보기':'반대편 보기';
     canvas.setAttribute('aria-label',name+(showWrist?' 착용 모습':reverse?' 반대편':' 미리보기'));
     for(let i=0;i<icons.length;i++)icons[i].setAttribute('aria-pressed',String(slot===i));

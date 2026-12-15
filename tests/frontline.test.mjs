@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {SALT,Saltwind} from '../dist/saltwind.js';
+import {SURGE,surgeRally,surgeFly,surgeTick,surgePatient,surgeAid} from '../dist/front-surge.js';
 import {FRONT,FrontMatch} from '../dist/front-match.js';
-import {SaltStream,saltMoving,saltGround,saltTiles} from '../dist/front-art.js';
+import {saltLauncher,saltArcPose} from '../dist/front-launcher.js';
+import {SaltMesh,SaltStream,saltMoving,saltGround,saltTiles} from '../dist/front-art.js';
 import {saltCamera,saltProject} from '../dist/front-view.js';
 import {saltFall} from '../dist/front-ruins.js';
 import {SaltRaster} from '../dist/front-software.js';
@@ -116,6 +118,25 @@ test('respawn is timed and losing a chosen flag falls back to HQ',()=>{
   assert.ok(m.distance(p,SALT.bases[0])<=24);
   m.hurt(p,110,b);assert.equal(p.health,100);
 });
+test('squad redeploy follows a safe member, checks again at spawn and falls back to the chosen flag',()=>{
+  for(const blocked of [false,true]){
+    const m=world(),p=m.player,b=m.actors[1],enemy=m.actors.find(a=>a.team&&!a.car);
+    m.time=7;p.shield=0;
+    assert.equal(m.toggleSquadSpawn(),false);m.hurt(p,110,enemy);
+    assert.ok(m.pickSpawn(2));assert.ok(m.toggleSquadSpawn());
+    for(let j=2;j<=3;j++)m.actors[j].hurt=m.time;
+    spawnAt(b,-20,0);b.fire=m.time-1;
+    assert.equal(surgeRally(m),null);b.fire=-10;
+    const spot=surgeRally(m);assert.equal(spot.mate,b);
+    assert.deepEqual(surgeRally(m),spot);assert.equal(m.squadSpawn,true);
+    if(blocked){spawnAt(enemy,-15,0);assert.equal(surgeRally(m),null);}
+    m.redeploy(p);
+    assert.ok(p.alive);assert.equal(m.squadSpawn,false);
+    if(blocked)assert.ok(m.distance(p,m.zones[2])<24);
+    else{assert.ok(m.distance(b,p)<3);assert.equal(p.car,null);}
+    assert.ok(!map.blocked(p.x,p.z,.44));
+  }
+});
 test('medical pack respects both teams, charge count, cover and expiration',()=>{
   const m=world(),p=spawnAt(m.player,-14,0);
   const mate=spawnAt(m.actors.find(a=>a.team===0&&a.bot&&!a.car),-17,1);
@@ -159,22 +180,74 @@ test('pulse affects a single unshielded opponent, expires, and also slows a vehi
   m.support(.1);assert.equal(c.slowed,12);assert.equal(m.stats.pulses,2);
   assert.ok(c.speed<5);assert.equal(m.mines.length,0);
 });
-test('arc respects team, cover and protection and damages the blocking section instead of a vehicle behind it',()=>{
+function finishFlight(m){
+  for(let i=0;i<65&&m.bolts.length;i++)surgeFly(m,FRONT.step);
+  assert.equal(m.bolts.length,0);
+}
+test('on-foot arc is held, spends energy on misses and hits only the current unobstructed position',()=>{
   const m=world(),p=spawnAt(m.player,-23,0);
   spawnAt(m.actors.find(a=>a.team&&!a.car),-17,0);
   assert.equal(m.arc(),false);assert.equal(p.charges,3);
   const c=m.cars.find(c=>c.team&&c.type==='vector'&&c.driver);
   spawnAt(c,11,0);m.syncCrew(c);
-  assert.equal(m.arc(),false);
+  assert.ok(m.toggleLauncher());assert.equal(m.arc(),false);
   m.time=4;
-  assert.equal(m.arcTarget(),c);assert.ok(m.arc());assert.equal(p.charges,2);
+  const initial=c.hp;
+  assert.equal(m.arcTarget(),null);assert.ok(m.arc());assert.equal(p.charges,2);
   assert.equal(m.arc(),false);assert.equal(p.charges,2);
-  m.time=8;spawnAt(c,-33,0);m.syncCrew(c);assert.equal(m.arc(),false);
-  spawnAt(p,2,18);spawnAt(c,39,18);m.syncCrew(c);
+  assert.equal(c.hp,initial);assert.equal(m.bolts.length,1);
+  finishFlight(m);assert.equal(c.hp,initial-235);
+  m.time=8;assert.ok(m.arc());spawnAt(c,-33,0);m.syncCrew(c);finishFlight(m);
+  assert.equal(c.hp,initial-235);assert.equal(p.contacts,1);
+  m.time=12;spawnAt(p,2,18);spawnAt(c,39,18);m.syncCrew(c);
   const hp=c.hp;
-  assert.equal(m.arcTarget(),null);assert.ok(m.arc());assert.equal(p.charges,1);
-  assert.equal(c.hp,hp);assert.equal(m.stats.sections,1);
+  assert.equal(m.arcTarget(),null);assert.ok(m.arc());assert.equal(p.charges,0);
+  finishFlight(m);assert.equal(c.hp,hp);assert.equal(m.stats.sections,1);
   assert.ok(m.fx.some(f=>f.type==='fall'));
+  m.time=16;assert.equal(m.arc(),false);
+});
+test('on-foot energy stops at protected or friendly vehicles and one tap during draw fires once',()=>{
+  const m=world(),p=spawnAt(m.player,-23,0),c=m.cars.find(c=>c.team&&c.driver);
+  spawnAt(c,11,0);m.syncCrew(c);c.driver.shield=9;
+  const initial=c.hp,ammo=p.kit[p.slot].mag;
+  p.reload=9;assert.ok(m.toggleLauncher());assert.equal(p.reload,0);
+  m.human(p,FRONT.step,{tap:true,fire:true});assert.equal(m.bolts.length,0);
+  m.time=.3;m.human(p,FRONT.step,{});assert.equal(m.bolts.length,1);
+  finishFlight(m);assert.equal(c.hp,initial);assert.equal(p.contacts,0);
+  m.time=10;m.human(p,FRONT.step,{fire:true});assert.equal(m.bolts.length,0);
+  const ally=m.cars.find(c=>!c.team&&!c.driver);
+  spawnAt(ally,-6,0);assert.ok(m.arc());finishFlight(m);
+  assert.equal(ally.hp,ally.max);assert.equal(c.hp,initial);assert.equal(p.contacts,0);
+  assert.equal(p.kit[p.slot].mag,ammo);m.change(p.slot);assert.equal(p.launcher,false);
+  m.toggleLauncher();m.board(p,ally);assert.equal(p.launcher,false);
+});
+test('CPU energy telegraphs, commits to a direction and cannot follow a departing vehicle',()=>{
+  const m=world(),a=spawnAt(m.actors[3],-23,0);
+  const c=m.cars.find(c=>c.team&&c.driver&&c.type==='vector');
+  m.time=5;spawnAt(c,11,0);m.syncCrew(c);
+  const health=c.hp;assert.ok(m.arc(a));
+  assert.equal(a.launcher,true);assert.equal(m.bolts.length,0);
+  spawnAt(c,-43,0);m.syncCrew(c);m.time=5.43;m.bot(a,FRONT.step);
+  assert.equal(m.bolts.length,1);assert.equal(a.charges,2);
+  finishFlight(m);assert.equal(c.hp,health);
+  m.time=5.82;m.bot(a,FRONT.step);assert.equal(a.launcher,false);
+});
+test('Arc gallery and held models stay in budget, colored, finite and animated without new geometry',()=>{
+  let size=0;
+  for(const held of [false,true]){
+    const shell=new SaltMesh();saltLauncher(shell,held);
+    const {xyz,rgb}=shell.pack();
+    assert.ok(xyz.every(Number.isFinite));assert.equal(rgb.length*3,xyz.length);
+    assert.ok(xyz.length>size&&xyz.length/9<14000);size=xyz.length;
+    assert.ok(new Set(rgb).size>80);
+  }
+  const vec=()=>({set(x,y,z){this.x=x;this.y=y;this.z=z;}});
+  const rig={rotation:vec(),position:vec()},p=world().player;
+  p.raised=0;p.blast=2;
+  saltArcPose(rig,p,0,1);const raised=rig.position.y;
+  saltArcPose(rig,p,1,1);const idle=rig.position.z;assert.ok(rig.position.y>raised);
+  saltArcPose(rig,p,2,1);assert.ok(rig.position.z>idle);
+  saltArcPose(rig,p,2,0);assert.equal(rig.position.z,idle);
 });
 test('vector recharge, wreck, occupant exit, effect expiry and fleet return',()=>{
   const m=world({ride:'vector'}),p=m.player,c=m.cars.find(c=>c.team&&c.type==='vector'&&c.driver);
@@ -185,6 +258,53 @@ test('vector recharge, wreck, occupant exit, effect expiry and fleet return',()=
   assert.equal(c.hp,0);assert.equal(c.riders.length,0);assert.ok(former.every(a=>a.car===null&&a.health===55));
   assert.ok(m.fx.some(f=>f.type==='wreck'));assert.ok(m.fx.some(f=>f.type==='ion'));
   m.tick=29*30-1;m.step();assert.equal(c.hp,c.max);assert.ok(!m.fx.some(f=>f.type==='wreck'));check(m);
+});
+test('hot sector rotates, respects commands and requires twelve uninterrupted seconds',()=>{
+  const m=world(),s=m.surge,z=m.zones[3],p=m.player;
+  m.time=SURGE.first-.1;surgeTick(m,.1,SALT.radius);assert.equal(s.id,-1);
+  m.time=SURGE.first;surgeTick(m,.1,SALT.radius);assert.equal(s.id,3);
+  assert.equal(m.focus,z);m.order(5);assert.equal(m.focus.id,5);assert.equal(m.assign(m.actors[1]),5);
+  assert.equal(m.assign(m.actors[8]),3);assert.equal(m.assign(m.actors[40]),3);
+  Object.assign(z,{owner:0,busy:false,count:[1,0]});spawnAt(p,z.x,z.z);
+  surgeTick(m,10,SALT.radius);assert.equal(s.progress,10);
+  z.busy=true;surgeTick(m,.1,SALT.radius);assert.equal(s.progress,0);
+  z.busy=false;surgeTick(m,11.9,SALT.radius);assert.equal(m.tickets[1],520);
+  surgeTick(m,.1,SALT.radius);assert.equal(m.tickets[1],502);assert.equal(p.points,120);
+  assert.equal(s.id,-1);assert.deepEqual(s.wins,[1,0]);
+  m.time=s.until;surgeTick(m,.1,SALT.radius);assert.ok(s.id>=0&&s.id!==3);
+  m.time=s.until;surgeTick(m,.1,SALT.radius);assert.equal(s.id,-1);
+  assert.equal(m.tickets[1],502);
+});
+test('rescue is interruptible, refunds one ticket, keeps inventory and cannot be chained',()=>{
+  const m=world(),p=spawnAt(m.player,-23,0),b=spawnAt(m.actors[1],-21,0);
+  const enemy=m.actors[32];m.time=5;b.charges=1;
+  m.hurt(b,100,enemy);assert.equal(m.tickets[0],519);assert.equal(surgePatient(m,p),b);
+  assert.equal(surgePatient(m,enemy),null);m.human(p,.6,{aid:true});
+  m.human(p,.1,{});assert.equal(p.aid,0);assert.equal(p.patient,null);
+  for(let i=0;i<38;i++)m.human(p,FRONT.step,{aid:true});
+  assert.equal(b.alive,false);m.human(p,FRONT.step,{aid:true});
+  assert.equal(b.alive,true);assert.equal(b.health,55);assert.equal(b.charges,1);
+  assert.equal(p.rescues,1);assert.equal(p.points,90);assert.equal(m.tickets[0],520);
+  m.hurt(b,120,enemy);assert.equal(b.alive,true);
+  m.time=7;m.hurt(b,120,enemy);assert.equal(surgePatient(m,p),null);
+  m.spawn(b,m.zones[0]);assert.equal(b.revived,false);
+});
+test('rescue requires a clear path and an unexpired respawn clock',()=>{
+  const m=world(),p=spawnAt(m.player,-23,0),b=spawnAt(m.actors[1],-21,0);
+  m.time=3;m.hurt(b,100,m.actors[32]);
+  m.map=Object.create(map);m.map.clear=()=>false;
+  assert.equal(surgePatient(m,p),null);m.map=map;
+  surgeAid(m,p,true,.5,FRONT.tickets);assert.equal(p.patient,b);
+  m.time=b.respawn;assert.equal(surgeAid(m,p,true,1,FRONT.tickets),false);assert.equal(p.patient,null);
+});
+test('Frontline CPU profiles accelerate default combat without acquiring protected or hidden actors',()=>{
+  const m=world(),p=spawnAt(m.player,-23,0),a=spawnAt(m.actors.find(a=>a.team&&!a.car),-3,0);
+  assert.ok(m.ai.interval+m.ai.jitter/2<.2);assert.ok(m.ai.accuracy>=.4);
+  p.shield=6;m.scan(a);assert.notEqual(a.target,p);
+  m.time=8;m.scan(a);assert.equal(a.target,p);assert.ok(a.reactAt>m.time);
+  m.map=Object.create(map);m.map.clear=()=>false;m.scan(a);assert.equal(a.target,null);
+  assert.ok(world({difficulty:'easy'}).ai.accuracy<m.ai.accuracy);
+  assert.ok(world({difficulty:'hard'}).ai.accuracy>m.ai.accuracy);
 });
 test('effects memory cap protects bursts during busy frames',()=>{
   const m=world();m.effect('wreck',m.cars[0],4.8);
@@ -218,7 +338,7 @@ test('a delayed impact opens a passable central bay and a second hit removes sur
   assert.ok(map.blocked(b.x-5,b.z));
   assert.ok(m.fx.some(f=>f.type==='fall'&&!f.full));
   assert.ok(m.fx.some(f=>f.type==='burst'));
-  p.yaw+=.2;assert.ok(m.arc());assert.deepEqual(b.parts,[]);
+  p.yaw+=.2;m.toggleLauncher();step(m,9);assert.ok(m.arc());finishFlight(m);assert.deepEqual(b.parts,[]);
   assert.equal(map.blocked(b.x-5,b.z),false);
   assert.equal(m.stats.sections,1);assert.equal(m.stats.collapsed,1);
   assert.ok(m.fx.some(f=>f.type==='fall'&&f.full));

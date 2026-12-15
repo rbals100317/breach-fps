@@ -24,7 +24,7 @@ export class SaltCast {
     const range=low?19:quality==='ultra'?48:33;
     list.length=0;
     for(const a of game.actors){
-      if(!a.alive||a.car||a===game.player)continue;
+      if(!a.alive||a.car||a.launcher||a===game.player)continue;
       box.x=a.x;box.y=a.y+a.jump+1;box.z=a.z;
       const r2=(a.x-cam.x)**2+(box.y-cam.y)**2+(a.z-cam.z)**2;
       if(r2<.45||r2>range*range||sight.check(box)<0)continue;
@@ -170,6 +170,17 @@ export function saltOperator(m,a,fine){
   const packY=y+(variant===0?1.135:1.227),rear=-.299+lean*.65;
   m.box(rear+.083,packY,0,.188,variant===0?.292:.392,.356,pack);
   m.box(rear-.017,packY+.098,0,.025,.053,.262,band);
+  if(a.launcher){
+    // A low-cost silhouette in the moving stream, including the charge tell.
+    const bar=(x,l,r,c)=>m.beam([x,1.48+y,.192],[x+l,1.48+y,.192],r,c);
+    bar(-.23,1.18,.115,0x354852);
+    bar(-.19,.135,.133,gear);bar(.47,.258,.13,0xdf8638);
+    bar(.62,.047,.133,0xf0e3c8);bar(.768,.058,.124,0x71faff);
+    bar(.863,.129,.139,gear);
+    m.box(.293,1.329+y,.13,.092,.16,.092,gear);
+    m.box(.968,1.48+y,.192,.065,.146,.146,0x8affff);
+    return;
+  }
   m.box(.485,1.374+y,.095,.785,.099,.082,gear);
   if(!fine)return;
   m.box(rear-.023,packY-.035,0,.035,.158,.211,vest);

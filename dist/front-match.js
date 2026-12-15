@@ -1,3 +1,4 @@
+import {SURGE,SURGE_AI,surgeStart,surgeTick,surgeLaunch,surgeFly,surgeAid,surgeRally} from './front-surge.js';
 import {SALT_CRASH} from './front-structures.js';
 import {SALT,saltRandom} from './saltwind.js';
 import {WEAPONS} from './core.js';
@@ -18,19 +19,20 @@ export class FrontMatch {
   constructor(map,{seed=563,spawn=1,ride='scout',weapon='ar',side='pistol',difficulty='normal',auto=false}={}){
     this.map=map;map.restore();this.random=saltRandom(seed);
     this.time=0;this.tick=0;this.auto=auto;this.winner=null;this.tickets=[FRONT.tickets,FRONT.tickets];
-    this.skill=difficulty==='hard'?1.38:difficulty==='easy'?.66:1;
+    this.ai=SURGE_AI[difficulty]||SURGE_AI.normal;
+    this.squadSpawn=false;this.surge=surgeStart();this.bolts=[];
     this.zones=SALT.zones.map(p=>{
       const owner=p.id===3?-1:p.id<3?0:1;
       return {...p,y:map.height(p.x,p.z),owner,bar:owner<0?0:owner?1:-1,count:[0,0],busy:false};
     });
     this.fx=[];this.orbs=[];this.events=[];this.mines=[];this.boxes=[];this.depots=[];
     this.control=[3,3];this.command=-1;this.orderUntil=0;this.alert='';this.alertUntil=0;
-    this.stats={caps:0,downs:0,rides:0,arrivals:0,devices:0,pulses:0,arcs:0,wrecks:0,throws:0,sections:0,collapsed:0,crashes:0,packs:0,healing:0};
+    this.stats={rescues:0,caps:0,downs:0,rides:0,arrivals:0,devices:0,pulses:0,arcs:0,wrecks:0,throws:0,sections:0,collapsed:0,crashes:0,packs:0,healing:0};
     this.ride=ride;this.spawnId=spawn;this.loadout=weapon;this.sidearm=side;
     this.actors=Array.from({length:64},(_,id)=>{
       const team=id>>5,squad=(id>>2)%8,bot=id!==0||auto;
       return {id,bot,team,squad,name:bot?FRONT.squads[squad]+'-'+(id%4+1):'YOU',
-        kills:0,deaths:0,vehicles:0,contacts:0,captures:0,healing:0,points:0,car:null,target:null,alive:false,
+        kills:0,deaths:0,rescues:0,vehicles:0,contacts:0,captures:0,healing:0,points:0,car:null,target:null,alive:false,
         slot:bot?'ar':weapon,goal:-1,orderAt:0,focusUntil:0,role:id%4,respawn:0};
     });
     this.player=this.actors[0];this.cars=[];
@@ -95,6 +97,7 @@ export class FrontMatch {
   get finished(){return this.winner!==null;}
   get focus(){
     if(this.command>=0&&this.orderUntil>this.time)return this.zones[this.command];
+    if(this.surge.id>=0)return this.zones[this.surge.id];
     const p=this.player;
     let best=Infinity,target=this.zones[3];
     for(const z of this.zones){
@@ -139,17 +142,35 @@ export class FrontMatch {
     if(this.player.alive||this.finished)return false;
     const zone=this.zones[id];
     if(id!==-1&&(!zone||zone.owner!==0||zone.busy))return false;
-    this.spawnId=id;return true;
+    this.squadSpawn=false;this.spawnId=id;return true;
+  }
+  toggleSquadSpawn(){
+    if(this.player.alive||this.finished||this.player.bot)return false;
+    this.squadSpawn=!this.squadSpawn;
+    return true;
+  }
+  redeploy(a){
+    if(a.bot){this.spawn(a,this.safeSite(a,this.zones[this.assign(a)]));return;}
+    const chosen=this.squadSpawn,spot=chosen?surgeRally(this):null;
+    this.squadSpawn=false;
+    if(spot){
+      this.spawn(a,this.spawnPoint(),false,spot);
+      this.note(spot.mate.name+' 근처에서 분대 합류',1.7);
+    }else{
+      this.spawn(a,this.spawnPoint());
+      if(chosen)this.note('분대 합류 불가   ·   '+this.spawnPoint().name+' 출격',1.9);
+    }
   }
   spawnPoint(){
     const sel=this.zones[this.spawnId];
     return sel&&sel.owner===0&&!sel.busy?sel:SALT.bases[0];
   }
-  spawn(a,site,first=false){
-    const pt=this.point(site,1.1,4,first?16:23);
-    const yaw=a.team?Math.PI:0;
+  spawn(a,site,first=false,rally=null){
+    const pt=rally?{x:rally.x,y:rally.y,z:rally.z}:this.point(site,1.1,4,first?16:23);
+    const yaw=rally?rally.mate.yaw:a.team?Math.PI:0;
     Object.assign(a,pt,{yaw,pitch:0,alive:true,health:100,car:null,home:site.id??-1,shield:this.time+(first?2:3.2),
-      respawn:0,cool:0,reload:0,move:0,step:0,vy:0,jump:0,crouch:false,hit:-100,hurt:-100,fire:-100,
+      launcher:false,raised:-10,blast:-10,queued:false,revived:false,patient:null,aid:0,
+      reactAt:0,threat:null,respawn:0,cool:0,reload:0,move:0,step:0,vy:0,jump:0,crouch:false,hit:-100,hurt:-100,fire:-100,
       slowed:0,target:null,goal:-1,orderAt:0,way:null,navAt:0,stall:0,pack:2,pulse:2,grenades:2,throwAt:0,charges:FRONT.arc.charges,arcAt:this.time+(a.bot?4:0),dropAt:0,
       medicAt:0,refill:0,atDepot:false,healed:-100,inCarUntil:0,slot:a.bot?'ar':this.loadout,kit:{}});
     for(const w of [a.slot,this.sidearm])a.kit[w]={mag:WEAPONS[w].mag,stock:WEAPONS[w].reserve};
@@ -162,7 +183,7 @@ export class FrontMatch {
           (this.distance(c,SALT.bases[a.team])<55||this.zones.some(z=>z.owner===a.team&&!z.busy&&this.distance(c,z)<48)));
         if(pool.length)this.board(a,pool[Math.floor(this.random()*pool.length)]);
       }
-      if(!a.bot&&this.ride!=='foot'){
+      if(!a.bot&&!rally&&this.ride!=='foot'){
         const c=this.cars.find(v=>!v.team&&v.type===this.ride&&v.hp>0&&!v.driver&&this.distance(site,v)<51);
         if(c)this.board(a,c);
       }
@@ -190,6 +211,7 @@ export class FrontMatch {
   board(a,c){
     if(!c||a.car||!a.alive||c.hp<=0||a.team!==c.team||c.riders.length>=c.seats)return false;
     if(!c.driver)c.driver=a;
+    a.launcher=a.queued=a.crouch=false;a.patient=null;a.aid=0;
     c.riders.push(a);a.car=c;a.jump=a.vy=a.reload=0;a.yaw=c.yaw;a.pitch=0;
     a.inCarUntil=this.time+3;a.way=null;a.navAt=0;a.stall=0;
     this.syncCrew(c);this.emit('board',a,c);this.stats.rides++;
@@ -234,13 +256,21 @@ export class FrontMatch {
       if(a.bot)a.yaw=c.yaw;
     }
   }
+  toggleLauncher(){
+    const p=this.player;
+    if(this.finished||!p.alive||p.car||p.bot)return false;
+    p.launcher=!p.launcher;p.queued=false;p.reload=0;p.cool=this.time+.23;
+    p.raised=this.time;p.patient=null;p.aid=0;
+    this.emit('equip',p);
+    return true;
+  }
   change(key){
     const a=this.player;
-    if(!a.alive||a.car||!a.kit[key]||a.slot===key||this.finished)return;
-    a.slot=key;a.reload=0;a.cool=this.time+.23;
+    if(!a.alive||a.car||!a.kit[key]||(!a.launcher&&a.slot===key)||this.finished)return;
+    a.launcher=a.queued=false;a.slot=key;a.reload=0;a.cool=this.time+.23;
   }
   fill(a){
-    if(!a.alive||a.car||a.reload||this.finished)return;
+    if(!a.alive||a.car||a.launcher||a.reload||this.finished)return;
     const k=a.kit[a.slot],w=WEAPONS[a.slot];
     if(k.mag<w.mag&&k.stock){a.reload=this.time+w.reload;this.emit('reload',a);}
   }
@@ -397,10 +427,9 @@ export class FrontMatch {
       this.hurt(target,Math.round(78*(1-d/7)),a);
     }
   }
-  // The arc is a game-only ability. Picking and triggering share the
-  // same visibility check. A failed selection costs no energy.
+  // Only the Vector interface and simulated crew use selection.
   arcTarget(a=this.player,yaw=a.yaw,pitch=a.pitch){
-    if(!a.alive||this.finished||a.car&&a.car.type!=='vector')return null;
+    if(!a.alive||this.finished||!a.car&&!a.bot||a.car&&a.car.type!=='vector')return null;
     const mounted=!!a.car,range=a.bot?(mounted?99:80):FRONT.arc.reach;
     const co=Math.cos(yaw),si=Math.sin(yaw),eye=a.y+a.jump+(mounted?2.85:a.crouch?1.12:1.65);
     let best=null,score=Infinity;
@@ -423,17 +452,28 @@ export class FrontMatch {
     if(!a.alive||this.finished)return false;
     const c=a.car;
     const fail=msg=>{if(!a.bot)this.note(msg,1.25);return false;};
-    if(c&&c.type!=='vector')return fail('도보 또는 벡터 전차에서 사용 가능');
+    if(c&&c.type!=='vector')return fail('E로 하차 후 X로 아크 런처 장착');
     if(!c&&!a.charges)return fail('아군 보급소에서 아크를 충전하세요');
     if((c||a).arcAt>this.time)return fail('아크 충전 중');
+    if(!c){
+      if(!a.bot)return surgeLaunch(this,a,yaw,pitch,FRONT.arc);
+      // Signal a CPU cast before it leaves. Sample a direction only once,
+      // then resolve against the very same moving world as a local cast.
+      if(a.reload||a.launcher)return false;
+      const mark=this.arcTarget(a);
+      if(!mark)return false;
+      a.launcher=true;a.raised=this.time;a.move=0;
+      a.yaw=Math.atan2(mark.z-a.z,mark.x-a.x);
+      a.pitch=Math.atan2(mark.y+mark.h*.56-a.y-(a.crouch?1.12:1.65),this.distance(mark,a));
+      return true;
+    }
     const target=this.arcTarget(a,yaw,pitch);
     const impact=(target||a.bot)?null:this.map.surface(a,yaw,pitch,FRONT.arc.reach);
     if(!target&&(!impact?.block||impact.block.type==='rock'))return fail('화면 중앙에 차량이나 건물이 없습니다');
-    if(!c)a.charges--;
-    (c||a).arcAt=this.time+(a.bot?8+this.random()*4:c?FRONT.arc.cycle:FRONT.arc.recovery);
+    c.arcAt=this.time+(a.bot?8+this.random()*4:FRONT.arc.cycle);
     a.shield=0;a.hit=this.time;a.contacts++;
     this.stats.arcs++;
-    const from={x:a.x,y:a.y+a.jump+(c?2.8:a.crouch?.95:1.43),z:a.z,team:a.team};
+    const from={x:a.x,y:a.y+a.jump+2.8,z:a.z,team:a.team};
     if(!target){
       this.effect('arc',from,.33,{u:impact.x,h:impact.y,v:impact.z});
       this.effect('ion',impact,.87);
@@ -443,7 +483,7 @@ export class FrontMatch {
     this.effect('arc',from,.33,{u:target.x,h:target.y+1.2,v:target.z});
     this.effect('ion',target,.87);
     this.emit('arc',a,target);
-    this.drain(target,a.bot?c?152:99:c?295:235,a);
+    this.drain(target,a.bot?152:295,a);
     if(!a.bot&&target.hp>0)this.note('아크 적중   /   '+target.name+'   '+Math.ceil(target.hp)+' HP',1.35);
     return true;
   }
@@ -467,13 +507,15 @@ export class FrontMatch {
   hurt(target,damage,source){
     if(!target?.alive||target.team===source.team||target.shield>this.time||this.finished)return;
     if(target.car){this.drain(target.car,damage*(target.car.type==='vector'?.32:.72),source);return;}
-    target.hurt=this.time;target.bearing=Math.atan2(source.z-target.z,source.x-target.x);
+    target.threat=source;target.hurt=this.time;target.bearing=Math.atan2(source.z-target.z,source.x-target.x);
     target.health=Math.max(0,target.health-damage);
     if(target.health>0)return;
-    target.alive=false;target.respawn=this.time+FRONT.respawn;target.deaths++;source.kills++;source.points+=100;
+    target.alive=target.launcher=target.queued=false;
+    target.reload=target.aid=0;target.patient=null;target.respawn=this.time+FRONT.respawn;target.deaths++;source.kills++;source.points+=100;
     this.stats.downs++;this.tickets[target.team]=Math.max(0,this.tickets[target.team]-1);
     this.emit('down',source,target);
     if(target===this.player){
+      this.squadSpawn=false;
       const best=this.safeSite(target,this.focus);
       this.spawnId=best.id??-1;
     }
@@ -483,10 +525,10 @@ export class FrontMatch {
       b.x,b.y+b.jump+(b.car?b.car.h*.54:b.crouch?.81:1.27),b.z);
   }
   shoot(a,ads=false){
-    if(!a.alive||a.car||a.reload||a.cool>this.time||this.finished)return;
+    if(!a.alive||a.car||a.launcher||a.reload||a.cool>this.time||this.finished)return;
     const k=a.kit[a.slot],w=WEAPONS[a.slot];
     if(!k.mag){this.fill(a);return;}
-    k.mag--;a.fire=this.time;a.cool=this.time+(a.bot?.22+this.random()*.17:w.rate);a.shield=0;
+    k.mag--;a.fire=this.time;a.cool=this.time+(a.bot?this.ai.interval+this.random()*this.ai.jitter:w.rate);a.shield=0;
     const eye=a.y+(a.crouch?1.12:1.65)+a.jump;
     let b=null,hit=false,range=340;
     const ca=Math.cos(a.yaw),sa=Math.sin(a.yaw);
@@ -494,7 +536,7 @@ export class FrontMatch {
       b=a.target;
       if(b?.alive&&this.visible(a,b)){
         range=this.distance(a,b);
-        const acc=(b.car?.48:.22)*this.skill*(b.bot?1:.66)*Math.max(.28,1-range/164);
+        const acc=(b.car?this.ai.driver:this.ai.accuracy)*(b.bot?1:this.ai.player)*Math.max(.28,1-range/190);
         hit=this.random()<acc;
       }
     }else{
@@ -515,7 +557,7 @@ export class FrontMatch {
     this.emit('shot',a);
     if(hit&&b?.alive&&b.shield<=this.time){
       if(!a.bot)a.hit=this.time;
-      this.hurt(b,a.bot?15*this.skill:w.damage,a);
+      this.hurt(b,a.bot?this.ai.power:w.damage,a);
       this.effect('hit',{x:b.x,y:b.y+1,z:b.z,team:b.team},.21);
     }
     if(!k.mag)this.fill(a);
@@ -532,6 +574,7 @@ export class FrontMatch {
   }
   assign(a){
     if(a.team===0&&a.squad===0&&this.command!==-1&&this.orderUntil>this.time)return this.command;
+    if(this.surge.id>=0&&(a.squad===2||a.squad===3))return this.surge.id;
     const lane=[-1,-1,0,0,1,1,-1,1][a.squad];
     let score=-Infinity,id=3;
     for(const z of this.zones){
@@ -591,18 +634,26 @@ export class FrontMatch {
     const m=(a.crouch?3.6:run?10.8:input.ads?4.2:6.5)*(a.slowed>this.time?.38:1)*dt/Math.max(1,Math.hypot(x,z));
     const c=Math.cos(a.yaw),s=Math.sin(a.yaw);
     a.move=this.map.move(a,(x*c-z*s)*m,(x*s+z*c)*m)/dt;a.step+=a.move*dt*1.75;
-    if(input.fire&&(input.tap||WEAPONS[a.slot].auto))this.shoot(a,input.ads);
+    if(surgeAid(this,a,input.aid&&!input.fire&&!input.fast&&!input.jump,dt,FRONT.tickets)){a.queued=false;return;}
+    if(a.launcher){
+      if(input.tap)a.queued=true;
+      if(a.queued&&this.time+1e-6>=a.raised+SURGE.draw){a.queued=false;this.arc(a);}
+    }else if(input.fire&&(input.tap||WEAPONS[a.slot].auto))this.shoot(a,input.ads);
   }
   scan(a){
+    const prior=a.target,vision=this.ai.vision**2;
     a.target=null;
-    let d=120*120;
+    let d=vision;
     for(let i=a.team?0:32,stop=i+32;i<stop;i++){
       const b=this.actors[i];
       if(!b.alive||b.shield>this.time||b.car&&b.car.driver!==b)continue;
       const dx=a.x-b.x,dz=a.z-b.z,r=dx*dx+dz*dz;
-      if(r>=d||!this.visible(a,b))continue;
-      d=r;a.target=b;
+      if(r>vision)continue;
+      const rank=r*(b===a.threat&&this.time-a.hurt<1.8?.54:b===prior?.78:1);
+      if(rank>=d||!this.visible(a,b))continue;
+      d=rank;a.target=b;
     }
+    if(a.target&&prior!==a.target)a.reactAt=this.time+this.ai.react+(a.id%4)*.018;
   }
   bot(a,dt){
     if(a.car&&a.car.driver!==a)return;
@@ -612,9 +663,25 @@ export class FrontMatch {
       if(a.goal!==last){a.way=null;a.navAt=0;}
     }
     const aim=this.zones[a.goal],near=this.distance(a,aim);
-    if(!a.car&&(a.id+this.tick)%8===0)this.scan(a);
+    if(a.launcher){
+      const age=this.time-a.raised;
+      if(age<.4)return;
+      if(a.blast<a.raised){
+        surgeLaunch(this,a,a.yaw,a.pitch,FRONT.arc);
+        a.arcAt=this.time+8+this.random()*4;
+      }
+      if(age<.72)return;
+      a.launcher=false;
+    }
+    if(!a.car&&(a.id+this.tick)%this.ai.scan===0)this.scan(a);
+    if(!a.car&&a.role===1&&(a.patient||(this.tick+a.id)%9===0)){
+      const safe=!a.target?.alive||this.distance(a,a.target)>55;
+      if(surgeAid(this,a,safe&&this.time-a.hurt>1.1,dt,FRONT.tickets)){
+        a.crouch=true;a.move=0;return;
+      }
+    }
     if((a.car?.type==='vector'||(!a.car&&a.role===3))&&
-       (a.id+this.tick)%23===0&&(a.car||a).arcAt<=this.time)this.arc(a);
+       (a.id+this.tick)%23===0&&(a.car||a).arcAt<=this.time&&this.arc(a)&&!a.car)return;
     if(a.car){
       const c=a.car;
       if(c.type==='vector'&&near<22&&c.hp>=55&&aim.owner!==a.team){this.steer(a,dt,0,0,false,true);return;}
@@ -646,12 +713,14 @@ export class FrontMatch {
         if(c&&this.board(a,c))return;
       }
     }
-    const fighting=a.target?.alive&&this.distance(a,a.target)<125;
+    const fighting=a.target?.alive&&a.target.shield<=this.time&&
+      (!a.target.car||a.target.car.driver===a.target)&&this.distance(a,a.target)<this.ai.vision+2;
+    a.crouch=!!fighting&&near<19&&(a.health<60||a.role===1);
     if(fighting){
       const b=a.target,r=this.distance(a,b);
       a.yaw=Math.atan2(b.z-a.z,b.x-a.x);
       a.pitch=Math.atan2(b.y-a.y-.4,r);
-      if(a.cool<=this.time){
+      if(a.cool<=this.time&&a.reactAt<=this.time){
         if(!a.kit.ar.stock&&!a.kit.ar.mag)a.kit.ar.stock=60;
         this.shoot(a);
       }
@@ -667,8 +736,8 @@ export class FrontMatch {
     const angle=Math.atan2(a.way.z-a.z,a.way.x-a.x);
     if(!fighting)a.yaw=angle;
     const close=near<18&&this.distance(a,a.way)<1.8;
-    const speed=(close?0:fighting?4.7:8.5+.24*(a.id%7))*(a.slowed>this.time?.4:1);
-    const stride=speed*dt,wiggle=fighting?.42*Math.sin(a.id+this.time*2):.078*((a.id%5)-2);
+    const speed=(close?0:fighting?a.crouch?3.3:5.5:8.5+.24*(a.id%7))*(a.slowed>this.time?.4:1);
+    const stride=speed*dt,wiggle=fighting?(near<30?.98:.46)*Math.sin(a.id+this.time*2.6):.078*((a.id%5)-2);
     const moved=this.map.move(a,Math.cos(angle+wiggle)*stride,Math.sin(angle+wiggle)*stride);
     a.stall=moved<.02&&speed>0?a.stall+dt:0;
     if(a.stall>.55){
@@ -774,8 +843,7 @@ export class FrontMatch {
       const a=this.actors[(n+this.tick)%64];
       if(!a.alive){
         if(this.time>=a.respawn){
-          const site=a.bot?this.safeSite(a,this.zones[this.assign(a)]):this.spawnPoint();
-          this.spawn(a,site);
+          this.redeploy(a);
         }
         continue;
       }
@@ -787,6 +855,7 @@ export class FrontMatch {
       else this.human(a,dt,input);
     }
     this.separate();
+    if(this.bolts.length)surgeFly(this,dt);
     for(let i=this.orbs.length-1;i>=0;i--){
       const orb=this.orbs[i];
       if(this.time-orb.start>=orb.duration){
@@ -794,7 +863,7 @@ export class FrontMatch {
       }
     }
     this.map.advanceRoutes();
-    if(this.tick%3===0){this.support(dt*3);this.capture(dt*3);}
+    if(this.tick%3===0){this.support(dt*3);this.capture(dt*3);surgeTick(this,dt*3,SALT.radius);}
     let live=0;
     for(const f of this.fx)if(this.time-f.start<f.life)this.fx[live++]=f;
     this.fx.length=live;
