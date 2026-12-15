@@ -1,3 +1,4 @@
+import {FRONT_ROSTER} from './front-roster.js';
 import {CAST_COLORS} from './regalia.js';
 // Reuse the classic articulated cast within a bounded close-up budget. A
 // human in the middle distance becomes part of the shared dynamic stream.
@@ -7,7 +8,7 @@ export class SaltCast {
     this.floor=(x,z)=>map.height(x,z);
     this.chosen=[];this.list=[];this.slots=new Map();this.active=new Set();
     this.box={x:0,y:0,z:0,w:.88,h:1.24,d:.88};
-    this.order=new Float64Array(64);
+    this.order=new Float64Array(FRONT_ROSTER.total);
   }
   prime(i){
     if(this.primed?.has(i))return;
@@ -135,6 +136,11 @@ export function saltOperator(m,a,fine){
       castShell(m,lean-.065,1.336+y,.196,.306,.197,.56,.021,pack);
       for(const s of [-1,1])m.beam([lean-.255,1.39+y,0],[lean-.204,1.438+y,s*.166],.016,band);
     }
+    castShell(m,lean,1.407+y,.158,.211,.079,.82,.024,pack);
+    m.box(head+.12,1.52+y,0,.072,.092,.138,vest);
+    m.box(head+.164,1.526+y,0,.026,.023,.092,trim);
+    m.beam([lean-.177,1.36+y,-.136],[lean-.236,1.762+y,-.177],.011,gear);
+    m.box(lean-.236,1.766+y,-.177,.019,.052,.019,band);
     m.box(lean+.201,1.295+y,0,.084,.19,.309,pack);
     m.box(lean+.247,1.33+y,0,.023,.044,.177,band);
     m.box(.021,.962+y,0,.355,.071,.488,gear);
@@ -155,6 +161,11 @@ export function saltOperator(m,a,fine){
     saltSegment(m,elbow,1.116+y,s*.305,s===1?.31:.541,1.314+y,s*.084,.116,.076,cloth);
     m.box(lean+.042,1.344+y,s*.339,.177,.077,.059,band);
     if(!fine)continue;
+    m.beam([lean+.078,1.39+y,s*.175],[lean+.234,1.193+y,s*.126],.034,accent);
+    m.box(lean+.225,1.281+y,s*.157,.049,.05,.055,trim);
+    m.box(lean+.038,1.288+y,s*.329,.104,.027,.051,vest);
+    m.box(head+.079,1.667+y,s*.139,.064,.044,.033,accent);
+    m.beam([head+.115,1.533+y,s*.051],[head+.036,1.595+y,s*.146],.014,trim);
     m.box(knee+.088,.489+dy*.46,.157*s,.086,.162,.144,gear);
     m.box(knee+.133,.495+dy*.46,.157*s,.018,.103,.119,0x52616b);
     m.box(foot+.048,.026+up,.166*s,.295,.046,.17,0x111b22);
@@ -194,12 +205,22 @@ export function saltOperator(m,a,fine){
   m.box(.462,1.302+y,.095,.091,.139,.076,gear);
 }
 
-// Four small coloured regions remain legible after the last LOD switch.
+// The lowest tier still has a separate swing for each knee. The far silhouette
+// keeps the shoulder strip and backpack instead of turning into a single box.
 export function saltFar(m,a){
   const c=CAST_COLORS[a.team],dy=a.crouch?-.405:0;
+  const swing=Math.sin(a.step)*Math.min(1,a.move*.19),lean=.036-.25*dy,cloth=c.suit[a.id%3];
   m.setOrigin(a.x,a.y+a.jump,a.z,a.yaw);
-  m.box(0,1.132+dy,0,.437,.693,.539,c.pack);
-  m.box(.029,1.612+dy,0,.345,.369,.362,c.suit[a.id%3]);
-  m.box(.018,1.339+dy,0,.481,.122,.67,c.band);
-  for(const s of [-1,1])m.box(.147*Math.sin(a.step)*s*Math.min(1,a.move*.19),.422+dy*.5,s*.145,.235,.855+dy,.218,c.pants);
+  saltSegment(m,0,.819+dy,0,lean,1.42+dy,0,.227,.332,c.vest);
+  m.cone(lean,1.403+dy,0,.125,.181,.304,cloth,5,false);
+  m.cone(lean,1.664+dy,0,.19,.104,.123,c.pack,5);
+  m.box(lean-.23,1.146+dy,0,.173,.353,.35,c.pack);
+  m.box(lean,1.339+dy,0,.357,.084,.668,c.band);
+  for(const s of [-1,1]){
+    const knee=.073+.144*s*swing-.47*dy;
+    const lift=.124*Math.max(0,-s*Math.cos(a.step))*Math.min(1,a.move*.19);
+    saltSegment(m,0,.898+dy,.117*s,knee,.48+dy*.46,.143*s,.158,.128,c.pants);
+    saltSegment(m,knee,.515+dy*.46,.143*s,.3*swing*s-.046+.28*dy,.033+lift,.158*s,.13,.099,c.pants);
+    saltSegment(m,lean,1.376+dy,s*.234,.219,1.128+dy,s*.27,.143,.102,cloth);
+  }
 }

@@ -135,7 +135,7 @@ test('new loadouts stay exclusive, retain spent inventory and apply in a vehicle
   assert.equal(g.changeLoadout('flint','flint','c4'),false);assert.equal(p.slot,'briar');
   assert.ok(g.changeLoadout('lark','flint','c4'));assert.deepEqual(p.kit.lark,{mag:24,stock:3});
   g.change('flint');assert.ok(g.changeLoadout('morrow','pistol','dynamite'));assert.equal(p.slot,'pistol');
-  g.hurt(Object.assign(p,{shield:0}),100,g.actors[32]);assert.equal(p.alive,false);
+  g.hurt(Object.assign(p,{shield:0}),100,g.actors[FRONT.teamSize]);assert.equal(p.alive,false);
   assert.ok(g.changeLoadout('bastion','flint','c4'));g.redeploy(p);
   assert.ok(p.alive);assert.equal(p.slot,'bastion');assert.equal(p.kit.bastion.mag,96);
   const driver=match({ride:'carrier'});assert.ok(driver.changeLoadout('morrow','flint','dynamite'));

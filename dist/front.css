@@ -348,3 +348,29 @@
  #front .fr-fields button{font-size:12px;gap:8px}#front #frMapType{padding-left:7px}
  #front .fr-options select{font-size:12px}#frLocker .fr-kicker{letter-spacing:.4px}
 }
+
+#front .fr-fields{width:min(415px,100%);gap:5px}
+#front .fr-fields button{gap:6px;padding-inline:5px;font-size:13px;letter-spacing:-.2px}
+#front #frRole{margin:12px 0 0}
+#front #frRole button{min-height:35px;gap:14px}
+#front #frRole[hidden]{display:none}
+#front #frRole button[aria-pressed=true]{color:#adfff7;border-color:var(--aqua);background:#3dffde15;box-shadow:inset 0 -2px var(--aqua)}
+#front #frRole button[aria-pressed=true] span{color:var(--aqua)}
+#front[data-field=mirage] .fr-copy{line-height:1.6;margin-top:10px}
+#front[data-field=mirage] .fr-field{margin-top:13px}
+#front[data-field=mirage] #frontFleet{grid-template-columns:repeat(2,minmax(0,1fr))}
+#front[data-field=mirage] #frontFleet button{gap:8px;padding:5px 8px;box-sizing:border-box;font-size:13px}
+#front[data-field=mirage] #frontFleet svg{width:50px;flex-shrink:1}
+#front[data-field=mirage] #frontFleet small{display:none}
+@media(max-height:785px){
+  #front[data-field=mirage] .fr-fields{margin:7px 0 10px}
+  #front[data-field=mirage] #frMapTitle{font-size:clamp(40px,4.65vw,70px)}
+  #front[data-field=mirage] .fr-copy{font-size:13px}
+  #front[data-field=mirage] .fr-mission{padding-top:6px}
+}
+@media(max-width:1070px){
+  #front .fr-fields button{font-size:12px}
+  #front .fr-fields:not(#frRole) span{display:none}
+  #front[data-field=mirage] #frontFleet button{font-size:12px;gap:4px}
+  #front[data-field=mirage] #frontFleet svg{width:34px}
+}

@@ -327,6 +327,7 @@ export function coastSky(make,mood='day',pixelsOnly=false,trench=false){
   const far=ctx.createLinearGradient(0,0,0,h*.807);
   const ramp=dusk?['#17234b','#303d69','#695f8d','#d7877b','#ffb76d','#ffdba2']:
     rain?['#263c50','#455d71','#758e9e','#a7bac1','#c5d6d9','#e1ebed']:
+    trench==='dust'?['#204566','#316180','#7396a5','#cfbb9c','#eec38c','#f5d595']:
     trench?['#203549','#354e5d','#677d82','#9ea7a0','#dbcaac','#ffcd8f']:
     ['#1e4369','#255a84','#5088ac','#89b4c9','#d1dfe0','#f8c890'];
   [.0,.2,.51,.72,.871,1].forEach((at,i)=>far.addColorStop(at,ramp[i]));

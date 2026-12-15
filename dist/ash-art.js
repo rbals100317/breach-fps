@@ -135,6 +135,22 @@ export function ashAtlas(make){
       ctx.fillStyle='#d2b990';ctx.fillRect(x-1,y-2,2,.92);
     }
   }
+  const signs=['TERMINUS','NORTH LINE','INFIRMARY','NO MAN’S LAND','BELL TOWER','ORCHARD','MILL'];
+  for(let j=0;j<signs.length;j++){
+    ctx.save();ctx.translate(j%4*512,512+256*Math.floor(j/4));
+    ctx.fillStyle='#332c26';ctx.fillRect(0,0,512,256);
+    ctx.fillStyle=j===2?'#7d4231':j===3?'#826243':'#495249';ctx.fillRect(7,7,498,242);
+    ctx.lineWidth=5;ctx.strokeStyle='#e4d6ae';ctx.strokeRect(19,19,474,218);
+    ctx.fillStyle='#e7d6a9';ctx.font='bold 144px Georgia';ctx.fillText('ABCDEFG'[j],43,180);
+    ctx.fillRect(175,48,4,161);ctx.font='bold 27px Georgia';ctx.fillText('SECTOR   /   1917',209,92,246);
+    ctx.font='bold 36px Georgia';ctx.fillText(signs[j],208,152,252);
+    ctx.fillRect(213,180,192,7);ctx.fillRect(418,180,28,7);
+    for(let i=0;i<550;i++){
+      ctx.fillStyle=i%2?'#d8b98936':'#2e241955';
+      ctx.fillRect(rng()*510,rng()*255,1+19*rng(),1+rng()*2.6);
+    }
+    ctx.restore();
+  }
   return sheet;
 }
 function ashPlank(m,index){
@@ -251,6 +267,13 @@ function ashHouse(m,b,fine,broken=false){
     const p=(k,r)=>m.pos(-w*.5-.9,top*.77+k*dy-r*dz,k*dz+r*dy);
     m.beam([-w*.5-.9,top*.77,0],[-w*.5-.9,top*.77+dy*11,dz*11],.18,beam);
     m.quad(p(3,0),p(11,0),p(11,1.9),p(3,1.36),0xd6c6a6);
+    if(fine){
+      for(let j=0;j<7;j++){
+        const k=3.18+j*1.21;
+        m.quad(p(k,0),p(k+.082,0),p(k+.082,1.26+.053*k),p(k,1.26+.053*k),0x66422e);
+      }
+      m.quad(p(3,1.32),p(11,1.86),p(11,1.979),p(3,1.431),0x704f36);
+    }
   }
   if(!fine&&!tower)return;
   for(let k=0;k<4;k++){
@@ -271,6 +294,26 @@ function ashHouse(m,b,fine,broken=false){
         m.box(u,v,D+.18,.09,tower?3:1.76,.08,beam);
         m.box(u,v,D+.18,1.3,.1,.09,beam);
         m.box(u,v-(tower?1.5:.91),D+.15,1.57,.18,.32,0xc3a180);
+      }
+    }
+    if(style==='chapel'&&!broken){
+      const cy=top*.49,r=1.975;
+      m.box(0,cy-r-1.854,D+.117,3.46,3.61,.36,0x493d39);
+      m.box(0,cy-r-1.74,D+.33,2.91,3.248,.14,0x6c5340);
+      m.box(0,cy-r-1.74,D+.43,.138,3.213,.08,0x463732);
+      const v=(a,d,o)=>m.pos(Math.cos(a)*r*d,cy+Math.sin(a)*r*d,D+o);
+      for(let j=0;j<20;j++){
+        const a=j*.314159,b=a+.314159;
+        m.quad(v(a,1.13,.14),v(b,1.13,.14),v(b,.934,.28),v(a,.934,.28),j%2?0xc5ab87:0xae916a);
+        m.tri(v(a,.934,.28),v(b,.934,.28),v(0,0,.28),0xddd0aa);
+      }
+      if(fine){
+        for(let i=0;i<12;i++){
+          const a=i*Math.PI/6;
+          m.quad(v(a,.71,.316),v(a+.074,.71,.316),v(a+.074,.864,.316),v(a,.864,.316),0x392e26);
+        }
+        m.beam([0,cy,D+.367],[.46,cy+1.35,D+.367],.081,0x2d2c27);
+        m.beam([0,cy,D+.341],[-.76,cy+.217,D+.341],.101,0x2d2c27);
       }
     }
     if(style==='medic'&&k%2===0){
@@ -300,8 +343,92 @@ function ashTree(m,map,q,fine){
     }
   }
 }
-function ashProps(map,t,Mesh){
+
+// Near-only trench furnishings share the board atlas. The same excavation
+// samples that remove planks also remove the fittings on that section.
+function ashFittings(map,runs,m){
+  for(const {x,z,turn,serial} of runs){
+    const dx=Math.cos(turn),dz=Math.sin(turn);
+    const height=(u,v)=>map.height(x+dx*u-dz*v,z+dz*u+dx*v);
+    const cut=(u,v)=>Math.abs(map.earth.sample(x+dx*u-dz*v,z+dz*u+dx*v))>.085;
+    const floor=height(0,0),grade=(height(2,0)-height(-2,0))*.25;
+    if(Math.abs(grade)>.3)continue;
+    m.setOrigin(x,floor+.025,z,turn,grade);
+    const area=map.rules.zones.reduce((best,q)=>Math.hypot(x-q.x,z-q.z)<Math.hypot(x-best.x,z-best.z)?q:best);
+    for(const s of [-1,1]){
+      const high=height(0,4*s)-floor;
+      if(high<1.7||height(-1.65,4*s)-floor<1||height(1.65,4*s)-floor<1)continue;
+      if([-1.75,0,1.75].some(u=>cut(u,2*s)||cut(u,3*s)||cut(u,4*s)))continue;
+      const v=(u,k,depth=0)=>[u,high*k+.035,(1.97+1.94*k-depth)*s];
+      const p=(...args)=>m.pos(...v(...args));
+      const r=(serial+(s<0?5:0))%10;
+      const wood=0x79604a,steel=0x494641,brass=0xb48852,rope=0x3e3326;
+      // Suspended telephone cable and an insulated return.
+      for(let j=0;j<2;j++){
+        const u=j*2-1.88;
+        m.beam(v(u,.81,.259),v(u+1,.739,.19),.022,rope);
+        m.beam(v(u+1,.739,.19),v(u+2,.81,.259),.022,rope);
+        m.beam(v(u-.098,.795,.25),v(u+.104,.795,.25),.045,brass);
+      }
+      if(r===3){
+        for(const i of [-1,1]){
+          const u=-.648+i*.435;
+          m.beam(v(u,.007,.33),v(u,1.078,.289),.082,wood);
+          for(const h of [.19,.84])m.beam(v(u,h,.37),v(u,h+.035,.37),.098,steel);
+        }
+        for(let j=0;j<9;j++){
+          const k=.099+j*.113;
+          m.beam(v(-1.118,k,.357),v(-.187,k,.357),.058,0xb39970);
+        }
+      }else if(r===8||r===1){
+        // A wire-framed amber hurricane lamp hangs clear of the boards.
+        const u=.807,k=.578;
+        const [X,Y,Z]=v(u,k,.47);
+        m.beam(v(u,.793,.17),[X,Y+.44,Z],.038,steel);
+        m.beam([X,Y+.44,Z],[X,Y+.13,Z],.019,rope);
+        m.cone(X,Y-.187,Z,.164,.145,.34,0xffc466,6);
+        m.cone(X,Y-.266,Z,.195,.177,.089,steel,6);
+        m.cone(X,Y+.13,Z,.21,.111,.133,0x695345,6);
+        for(const i of [-1,1])m.beam([X+i*.101,Y-.203,Z-s*.113],[X+i*.11,Y+.168,Z-s*.108],.014,steel);
+        m.box(X,Y-.027,Z-s*.155,.067,.218,.026,0xffefaf);
+      }else if(r===4||r===0){
+        // Use the closest real zone code. The UV orientation reverses with
+        // the wall so lettering always reads left to right from the floor.
+        const id=area.id,col=id%4,row=Math.floor(id/4),u=-.906;
+        m.quad(p(u-.791,.386,.22),p(u+.791,.386,.22),p(u+.791,.655,.22),p(u-.791,.655,.22),0x352b26);
+        (m.prints??=[]).push({first:m.xyz.length/3,u:(col*512+4)/2048,v:(516+row*256)/2048,R:(col*512+508)/2048,B:(764+row*256)/2048});
+        m.quad(p(u+.752*s,.394,.242),p(u-.752*s,.394,.242),p(u-.752*s,.639,.242),p(u+.752*s,.639,.242),0xfff4da);
+      }else if(r===5){
+        // Torn three-panel canvas, including a sagging central fold.
+        for(let i=0;i<3;i++){
+          const a=.25+i*.474,b=a+.474;
+          m.quad(p(a,i===1?.289:.371,.265),p(b,i===2?.341:.32,.286),
+            p(b,.711,.194),p(a,.711,.223),[0x736a49,0x5f593d,0x897854][i]);
+        }
+        m.beam(v(.207,.717,.241),v(1.711,.717,.241),.045,wood);
+      }
+      if(r%3===1)for(let i=0;i<5;i++){
+        const u=-1.71+i*.72;
+        const y=height(u,4.68*s)-floor;
+        m.tri(m.pos(u-.168,y-.39,4.68*s),m.pos(u+.11,y-.21,4.6*s),
+          m.pos(u+.31,y+.48+.34*Math.cos(i*2.1),4.65*s),i%2?0xad874d:0x8e7f4e);
+      }
+    }
+    if(serial%4===2&&!cut(0,0)){
+      // Thin mirrored pools in the irregular gaps beside the walkway.
+      for(const s of [-1,1]){
+        const a=m.pos(-1.526,.069,s*1.273),b=m.pos(-.694,.078,s*1.635);
+        const c=m.pos(.848,.078,s*1.421),d=m.pos(.276,.069,s*1.27);
+        m.quad(a,b,c,d,0x526366);
+        m.quad(m.pos(-.986,.08,s*1.35),m.pos(-.783,.084,s*1.415),m.pos(.38,.086,s*1.36),m.pos(-.393,.083,s*1.352),0x869490);
+      }
+    }
+  }
+}
+
+function ashProps(map,t,Mesh,runs){
   const m=new Mesh(),rnd=saltRandom(6581+t.index*814);
+  ashFittings(map,runs,m);
   for(let i=0;i<208;i++){
     const x=t.x-49+98*rnd(),z=t.z-49+98*rnd();
     if(map.roadDistance(x,z)<.44||map.cutDistance(x,z)<4.56)continue;
@@ -336,7 +463,7 @@ export function ashTiles(map,Mesh){
     };
     t.coarse=t.make(false);
     if(runs[i].length)t.boards=fine=>ashTimbers(map,runs[i],Mesh,fine);
-    t.understory=()=>ashProps(map,t,Mesh);
+    t.understory=()=>ashProps(map,t,Mesh,runs[i]);
   }
   // Black telegraph poles, bowed lines and two observation balloons are
   // part of the skyline. Their silhouettes are built once, independent of LOD.

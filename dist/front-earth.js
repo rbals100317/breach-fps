@@ -50,7 +50,7 @@ export class FrontEarth{
           if(!samples){samples=new Float32Array(121);this.cells.set(index,samples);}
           const k=v*11+u,old=samples[k];
           // Keep the elevated steel decks and their approaches passable.
-          const floor=!map.trench&&Math.abs(X)<=51?-.89:-4.8;
+          const floor=!map.trench&&!map.desert&&Math.abs(X)<=51?-.89:-4.8;
           samples[k]=Math.max(floor,Math.min(.84,h<0?old+h*(old<0?.66:1):old<0?old:Math.max(old,h)));
         }
         if(samples)this.tiles[(i/10|0)+(j/10|0)*16]=this.stamp;
@@ -65,7 +65,7 @@ export class FrontEarth{
 // Far batches share the exact border of any neighbouring fine tile. Inside
 // each quadrant a fan replaces the thousands of triangles of nearby ground.
 export function frontRidge(map,t,Mesh){
-  if(!map.trench&&Math.abs(t.x)<100)return t.land;
+  if(!map.trench&&!map.desert&&Math.abs(t.x)<100)return t.land;
   const m=new Mesh(),at=(x,z)=>[x,map.height(x,z),z];
   for(let z=t.z-50;z<=t.z;z+=50)for(let x=t.x-50;x<=t.x;x+=50){
     const rim=[],center=at(x+25,z+25);
@@ -122,7 +122,7 @@ export function frontGroundEdit(map,t,Mesh){
     const idx=(i+800)/10+(j+600)*16,changed=earth.cells.has(idx);
     const s=changed?1:map.fineCells?.[idx]?2:10;
     for(let z=j;z<j+10;z+=s)for(let x=i;x<i+10;x+=s){
-      const split=!map.trench&&s===10&&[-283,-257,257,283].find(q=>q>z&&q<z+s);
+      const split=!map.trench&&!map.desert&&s===10&&[-283,-257,257,283].find(q=>q>z&&q<z+s);
       if(split){cell(x,z,x+s,split,false);cell(x,split,x+s,z+s,false);}
       else cell(x,z,x+s,z+s,changed);
     }

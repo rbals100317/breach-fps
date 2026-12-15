@@ -84,7 +84,7 @@ export function saltCoachwork(m,c,w,d){
       const start=-f+.328;
       side(start,.76,1.296,1.335,.985,dark);
       side(start,.76,1.385,1.415,.986,team);
-      for(let i=0;i<5;i++){
+      if(aid)for(let i=0;i<5;i++){
         const x=-.726+i*.579-1.158;
         if(!aid||i>2){
           side(x-.242,x+.242,1.59,1.663,1.015,edge);
@@ -133,42 +133,6 @@ export function saltCoachwork(m,c,w,d){
   }
 }
 
-export function saltCrawler(m,c){
-  const t=c.team?0xeb8155:0x5ab9b3;
-  for(const s of [-1,1]){
-    for(let i=-3;i<=3;i++){
-      const x=i*.767;
-      const point=(a,r,z)=>m.pos(x+Math.cos(a)*r,.676+Math.sin(a)*r,s*z);
-      const o=point(0,0,1.807);
-      let l=point(0,.378,1.773),k=point(0,.222,1.788);
-      for(let j=1;j<=10;j++){
-        const a=j*Math.PI/5,r=point(a,.378,1.773),q=point(a,.222,1.788);
-        m.quad(l,r,q,k,0x56615e,.92+.27*Math.sin(a));
-        m.tri(k,q,o,j%2?0x1b262c:0x243942);
-        k=q;l=r;
-      }
-      m.box(x,1.227,s*1.879,.643,.241,.051,i%2?0x435658:0x485c59);
-      m.box(x-.201,1.227,s*1.913,.045,.133,.021,0x9ea7a2);
-    }
-    m.beam([-2.351,1.751,s*.95],[-.758,1.767,s*1.322],.061,0x738985);
-    for(let i=0;i<3;i++){
-      m.box(-2.1+.345*i,1.814,s*1.327,.302,.281,.528,0x334644);
-      m.box(-2.1+.345*i,1.966,s*1.327,.312,.04,.537,0x81918b);
-      m.box(-2.1+.345*i,1.985,s*1.327,.061,.046,.544,0x263330);
-    }
-    m.box(-.455,2.947,s*.59,.516,.163,.3,0x506667);
-    m.box(-.455,3.019,s*.59,.387,.058,.233,0x202e35);
-    m.box(-.202,2.953,s*.59,.041,.092,.175,t);
-    m.box(-2.984,.807,s*1.31,.077,.223,.416,0x526c68);
-    m.box(-3.026,.806,s*1.31,.028,.058,.319,0xfb8639);
-    for(let i=0;i<4;i++)m.box(-2.977,.593+i*.104,s*.568,.056,.035,.607,0x596259);
-  }
-  m.cone(-.6,2.806,0,.614,.564,.111,0x435856,12);
-  m.cone(-.6,2.916,0,.486,.461,.051,0x223034,12);
-  m.box(-.612,3.005,0,.118,.068,.433,0x94a9a1);
-}
-
-// One soft kit, or a stack of sealed cases at a resupply point.
 export function saltCases(m,depot,team,near,t){
   const scale=depot?1.62:.716;
   const box=(x,y,z,w,h,d,col)=>m.box(x*scale,y*scale,z*scale,w*scale,h*scale,d*scale,col);
@@ -256,18 +220,11 @@ export function saltLivery(m,c,w,d){
         m.quad(p(.085,1.591,.014),p(.751,1.59,.014),p(.746,1.562,.019),p(.089,1.561,.019),metal);
         for(let j=0;j<3;j++)m.beam([x+.161+j*.095,1.24,side*1.976],[x+.257+j*.095,1.455,side*1.962],.024,i===2?tag:ink);
       }
-      m.box(-1.569,2.359,side*.46,.422,.41,.758,ink,true);
-      m.box(-1.785,2.38,side*.46,.04,.281,.626,body);
-      m.box(-1.814,2.384,side*.46,.035,.057,.561,tag);
-      m.beam([-1.288,2.52,side*.844],[-1.372,3.476,side*.914],.025,ink);
-      m.box(-1.372,3.501,side*.914,.088,.127,.083,tag);
       for(let j=0;j<5;j++)stripe(-3.036,.62+j*.148,1.35,.099,1.534,.083,j===3?tag:lime);
       for(const x of [-2.61,-.334,2.101]){
         m.box(x,1.7,1.36*side,.316,.111,.31,ink,true);
         m.box(x,1.754,1.36*side,.234,.077,.194,metal);
       }
-      // Repeating return tread remains legible from the chase camera.
-      for(let j=0;j<9;j++)m.box(-2.915,.152+.104*j,side*1.43,.081,.048,.602,0x455059);
       continue;
     }
     if(bug){
@@ -308,10 +265,5 @@ export function saltLivery(m,c,w,d){
       }
     }
     for(let j=0;j<3;j++)stripe(-f-.173,.092+.123*j,.766,.09,.92,.068,j===0?tag:metal);
-    // Broad, sloped edge highlights on the rear side window.
-    if(!bug&&!aid)for(let j=0;j<5;j++){
-      const x=-.728+j*.579;
-      m.quad(m.pos(x-.182,2.132,z),m.pos(x+.027,2.132,z),m.pos(x+.177,2.047,z),m.pos(x-.185,2.092,z),0x92b0b9);
-    }
   }
 }

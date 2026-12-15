@@ -1,10 +1,12 @@
+import {mirageSurface,mirageTiles} from './mirage-art.js';
+import {fleetTracks,fleetCrown,fleetTube,fleetWheel,fleetFlanks,fleetScreen,fleetBattery,fleetAtlas} from './front-fleet.js';
 import {frontGadget} from './front-kit.js';
 import {ashTiles,ashGround,ashSurface} from './ash-art.js';
 import {saltRelief,saltCanopies,saltOffshore,saltAprons,saltLightPrint,saltLampposts} from './front-vista.js';
-import {saltQuays,saltQuayFace,saltBeacon} from './front-harbour.js';
+import {saltQuays,saltQuayFace,saltBeacon,saltTraffic} from './front-harbour.js';
 import {saltYards,saltAsphalt,saltSea,saltWeather} from './front-surface.js';
 import {saltGrove,saltVerge} from './front-grove.js';
-import {saltTyre,saltCrawler,saltCoachwork,saltCases,saltRelay,saltLivery} from './front-outfit.js';
+import {saltTyre,saltCoachwork,saltCases,saltRelay,saltLivery} from './front-outfit.js';
 import {saltOperator,saltFar} from './front-cast.js';
 import {coastLanes,coastRock,coastField,coastSky,coastFace,coastHall,COAST_W,COAST_H} from './front-coast.js';
 import {saltRemains,saltFall,saltOrb} from './front-ruins.js';
@@ -18,6 +20,7 @@ export function saltCanvas(w,h){
 }
 
 export function saltSurface(map,scale=2){
+  if(map.desert)return mirageSurface(map,saltCanvas,scale);
   if(map.trench)return ashSurface(map,saltCanvas,scale);
   const c=saltCanvas(1600*scale,1200*scale),g=c.getContext('2d',{willReadFrequently:true});
   const rnd=saltRandom(407);
@@ -216,7 +219,7 @@ export function saltGround(map,tiles=null) {
   const m=new SaltMesh();
   if(tiles)for(const t of tiles)t.land=new SaltMesh();
   const sample=(x,z,sea)=>[x,sea?.12:map.height(x,z),z];
-  const rows=Array.from({length:121},(_,i)=>i*10-600).concat([-283,-257,257,283]).sort((a,b)=>a-b);
+  const rows=Array.from({length:121},(_,i)=>i*10-600).concat(map.desert?[]:[-283,-257,257,283]).sort((a,b)=>a-b);
   for(let i=1;i<rows.length;i++)for(let x=-800;x<800;x+=10){
     const z=rows[i-1],v=rows[i],wet=map.wet(x+5,(z+v)/2);
     const a=sample(x,z,wet),b=sample(x+10,z,wet),c=sample(x,v,wet),d=sample(x+10,v,wet);
@@ -501,6 +504,7 @@ function saltBridge(m,map,far=false){
 }
 
 export function saltTiles(map){
+  if(map.desert)return mirageTiles(map,SaltMesh);
   if(map.trench)return ashTiles(map,SaltMesh);
   const tiles=Array.from({length:192},(_,i)=>({x:(i%16)*100-750,z:Math.floor(i/16)*100-550,blocks:[],trees:[]}));
   for(const obj of [...map.blocks,...map.trees]){
@@ -543,8 +547,8 @@ export function saltTiles(map){
 
 // Procedural fenders, lights, split windows and wheel hubs distinguish each
 // vehicle in third person. The medical livery uses a mint-coloured plus.
-function saltVector(m,c,detail,t){
-  const green=c.team?0xaf573a:0x375856,trim=c.team?0xff784d:0x60c8c8;
+function saltVector(m,c,detail,t,close){
+  const green=c.model==='atlas'?0xb09968:c.team?0xaf573a:0x375856,trim=c.team?0xff784d:0x60c8c8;
   if(!c.studio)m.box(0,.038,0,5.94,.026,3.471,0x353938);
   if(detail){
     saltShell(m,[0,.51,5.433,2.581,.48],[-.134,1.201,5.924,2.827,.26],0x243b42);
@@ -552,32 +556,27 @@ function saltVector(m,c,detail,t){
     for(let i=0;i<7;i++)m.box(-2.436+i*.122,1.704,0,.068,.082,1.452,0x243236);
   }else m.box(0,1.05,0,5.6,1.2,2.69,green,true);
   for(const s of [-1,1]){
-    m.box(0,.79,s*1.35,5.78,1.33,.67,0x202931,true);
+    if(!detail)m.box(0,.698,s*1.35,5.65,1.185,.67,0x202931,true);
     m.box(0,1.36,s*1.38,5.95,.44,.94,0x516166,true);
     m.box(-2.95,1.31,s*1.13,.12,.21,.43,0xff6441);
     m.box(2.99,1.42,s*1.32,.07,.17,.55,0xffebb3);
     if(detail){
-      for(let j=-3;j<=3;j++){
-        const x=.768*j;
-        m.box(x,.678,s*1.69,.676,.72,.094,0x606967);
-        m.box(x,.66,s*1.754,.412,.42,.061,0x283b3f);
-        m.box(x,.659,s*1.794,.187,.211,.045,0x929991);
-        m.box(x,1.522,s*1.872,.687,.23,.086,green);
-      }
-      for(let j=-7;j<=7;j++)m.box(j*.367+Math.sin(c.odometer*4)*.085,.2,s*1.43,.15,.26,.68,0x313638);
-      m.box(0,1.45,s*1.84,4.55,.1,.08,trim);
+      m.box(0,1.46,s*1.852,5.69,.082,.08,trim);
+      m.box(2.969,1.395,s*1.34,.174,.256,.711,0x263332);
+      m.box(3.084,1.434,s*1.34,.055,.093,.552,0xfff5d1);
+      m.box(-2.967,1.322,s*1.351,.095,.171,.551,0x202a2c);
+      m.box(-3.021,1.356,s*1.351,.058,.046,.433,0xff4931);
     }
   }
-  m.cone(-.32,1.6,0,1.61,1.25,.94,green,detail?12:6);
-  m.setOrigin(c.x,c.y,c.z,c.turret??c.yaw);
-  m.cone(-.32,2.53,0,1.28,1.18,.19,0x192830,10);
-  m.cone(-.32,2.73,0,1.16,.93,.11,trim,10);
-  for(const s of [-1,1]){
-    m.box(1.09,2.12,s*.88,2.31,.52,.52,0x263944,true);
-    m.box(1.22,2.39,s*.88,1.81,.06,.2,trim);
-    m.box(-1.72,2.07,s*.59,.24,.26,.55,trim,true);
+  if(detail){
+    fleetTracks(m,c,close);
+    if(c.model==='atlas')fleetAtlas(m,c,close,trim);
+    else if(close)saltLivery(m,c,6,3.8);
   }
-  m.setOrigin(c.x,c.y,c.z,c.yaw);
+  const grade=m.grade,roll=m.roll,turn=(c.turret??c.yaw)-c.yaw;
+  m.setOrigin(c.x,c.y,c.z,c.yaw+turn,grade*Math.cos(turn)+roll*Math.sin(turn),roll*Math.cos(turn)-grade*Math.sin(turn));
+  fleetCrown(m,c,detail,close,trim,green);
+  m.setOrigin(c.x,c.y,c.z,c.yaw,grade,roll);
   const charge=Math.max(0,1-(c.arcAt-t)/3.4);
   if(detail)for(let i=-3;i<=3;i++)m.box(-2.86,1.27,i*.25,.08,.19,.18,(i+4)/7<=charge?trim:0x263944);
 }
@@ -634,14 +633,22 @@ function frontMountArt(m,c,t,detail){
   }
   m.setOrigin(c.x,c.y+h,c.z,yaw,tilt);
   const r=tank?.276:light?.091:.128;
-  m.box(end*.5,0,0,end,r,r,metal,true);
-  if(detail){
+  if(tank&&detail){
+    const n=c.studio?16:10;
+    fleetTube(m,0,0,0,end,r*.619,r*.457,metal,n,0x0e1418);
+    fleetTube(m,.165,0,0,1.723,r*1.211,r*.963,paint,n,0x293539);
+    fleetTube(m,1.846,0,0,.36,r*1.01,r*.69,edge,n,metal);
+    fleetTube(m,2.411,0,0,.151,r*.68,r*.671,paint,n,metal);
+    fleetTube(m,end-.532,0,0,.522,r*.681,r*.637,edge,n,0x18232b);
+    fleetTube(m,end-.124,0,0,.14,r*.692,r*.68,metal,n,0x0e141c);
+  }else if(!tank&&detail){
+    fleetTube(m,0,0,0,end,r*.59,r*.43,metal,8,0x101c1e);
     m.box(end*.22,0,0,end*.45,r*1.65,r*1.62,edge,true);
-    for(let i=0;i<(tank?5:7);i++)m.box(end*(.22+i*.044),0,0,.051,r*1.86,r*1.84,i===1?paint:metal,true);
+    for(let i=0;i<6;i++)m.box(end*(.22+i*.044),0,0,.051,r*1.86,r*1.84,i===1?paint:metal,true);
     m.box(end-.213,0,0,.34,r*1.37,r*1.4,edge,true);
     m.box(end-.031,0,0,.073,r*1.49,r*1.49,0x202528,true);
-    if(!tank)m.box(-.137,.25,0,.277,.16,.172,metal,true);
-  }
+    m.box(-.137,.25,0,.277,.16,.172,metal,true);
+  }else m.box(end*.5,0,0,end,r,r,metal,true);
   if(kick>.47&&!c.studio){
     for(let j=0;j<6;j++){
       const a=j*Math.PI/3,R=tank?.82:.29;
@@ -652,14 +659,17 @@ function frontMountArt(m,c,t,detail){
 }
 export function saltRide(m,c,detail,t,map,close=detail){
   const carrier=c.type==='carrier',aid=c.type==='medic',bug=!carrier&&!aid;
-  const paint=c.team?0xf4844f:0x55bfbe,body=aid?0xe6e8d9:carrier?0x566468:0xcf8839;
+  const orca=c.model==='orca',dart=c.model==='dart',haven=c.model==='haven';
+  const paint=c.team?0xf4844f:0x55bfbe,body=orca?0xb99d77:dart?0x4b635d:haven?0xb5bba1:aid?0xe6e8d9:carrier?0x566468:0xcf8839;
   const black=0x18232d,rim=0x849398,glass=0x557889;
-  const w=carrier?5.46:aid?4.95:3.98,d=carrier?2.61:aid?2.34:2.03;
+  const w=orca?5.78:carrier?5.46:aid?4.95:3.98,d=carrier?2.61:aid?2.34:2.03;
   const z=d*.5,h=c.h;
   const dx=Math.cos(c.yaw),dz=Math.sin(c.yaw);
   const rise=(x,z)=>(map.height(c.x+x,c.z+z)-map.height(c.x-x,c.z-z))*.25;
-  m.setOrigin(c.x,c.y,c.z,c.yaw,rise(2*dx,2*dz),rise(-2*dz,2*dx));
-  if(c.type==='vector'){saltVector(m,c,detail,t);if(close){saltCrawler(m,c);saltLivery(m,c,6,3.8);}frontMountArt(m,c,t,detail);return;}
+  const incline=s=>Math.max(-.24,Math.min(.24,s));
+  m.setOrigin(c.x,c.y,c.z,c.yaw,incline(rise(2*dx,2*dz)),incline(rise(-2*dz,2*dx)));
+  if(c.fixed){fleetBattery(m,c,detail,close,t);frontMountArt(m,c,t,detail);return;}
+  if(c.type==='vector'){saltVector(m,c,detail,t,close);frontMountArt(m,c,t,detail);return;}
   // An octagonal contact patch follows the grade without hiding the tyres.
   const x=w*.51,v=z+.18;
   if(!c.studio)m.quad(m.pos(-x,.026,-v*.73),m.pos(x,.026,-v*.73),m.pos(x,.026,v*.73),m.pos(-x,.026,v*.73),0x363b39);
@@ -672,7 +682,8 @@ export function saltRide(m,c,detail,t,map,close=detail){
     if(!bug)m.box(-.66,1.77,0,w*.687,h-1.42,d*.91,body);
     for(const s of [-1,1]){
       m.box(0,1.14,z*s,w*.94,.117,.08,paint);
-      for(const i of [-1,1])m.box(i*w*.31,.52,z*s,1.02,1.02,.44,black);
+      const r=bug?.463:.538;
+      for(const wx of orca?[-2.11,-.766,.766,2.11]:carrier?[-1.8,0,1.8]:[-w*.336,w*.336])fleetWheel(m,wx,z*s+s*.12,r,0,s,false);
     }
     frontMountArt(m,c,t,detail);return;
   }
@@ -734,7 +745,8 @@ export function saltRide(m,c,detail,t,map,close=detail){
       m.box(-.527,1.502,edge*.884,.098,.564,.121,black);
       m.box(-.271,1.213,edge*.948,.211,.038,.054,black);
     }else{
-      for(let j=-2;j<=2;j++){
+      if(carrier)fleetFlanks(m,s,z,paint,close);
+      else for(let j=1;j<=2;j++){
         const side=edge*.947;
         m.box(-.728+j*.579,1.963,side,.478,.53,.072,black);
         m.box(-.728+j*.579,1.977,side*1.038,.372,.429,.028,glass);
@@ -746,12 +758,31 @@ export function saltRide(m,c,detail,t,map,close=detail){
       }
     }
     const radius=bug?.463:.538;
-    for(const wx of carrier?[-1.8,0,1.8]:[-w*.336,w*.336]){
-      saltTyre(m,wx,radius,edge+s*.151,radius,-(c.odometer||0)/radius,s,false,!close||carrier&&wx===0);
+    for(const wx of orca?[-2.11,-.766,.766,2.11]:carrier?[-1.8,0,1.8]:[-w*.336,w*.336]){
+      const travel=close&&!c.studio?incline(map.height(c.x+wx*dx-edge*dz,c.z+wx*dz+edge*dx)-c.y-wx*m.grade-edge*m.roll):0;
+      if(carrier&&(wx===0||orca&&Math.abs(wx)<1))fleetWheel(m,wx,edge+s*.151,radius,-(c.odometer||0)/radius,s,true);
+      else saltTyre(m,wx,radius+Math.max(-.12,Math.min(.072,travel)),edge+s*.151,radius,-(c.odometer||0)/radius,s,false,!close);
       m.box(wx,radius*2+.086,edge,1.156,.137,.439,black,true);
       m.box(wx,radius*2+.162,edge,1.111,.066,.438,body);
     }
   }
+  for(const s of [-1,1]){
+    if(orca){
+      m.box(-.551,1.665,s*(z+.083),3.426,.276,.157,0x8f7d62,true);
+      m.box(-.551,1.683,s*(z+.171),3.312,.092,.025,paint);
+    }else if(dart){
+      m.box(-.369,1.192,s*z,2.223,.297,.171,0x60736b,true);
+      m.box(-.335,1.234,s*(z+.087),1.961,.076,.05,paint);
+      for(let j=0;j<4;j++)m.box(-.638+j*.306,1.978,s*.603,.251,.22,.375,j%2?0x454e43:0x57695c,true);
+      m.beam([-1.482,1.348,s*.677],[-1.886,2.739,s*.828],.019,black);
+    }else if(haven){
+      m.box(-.803,h+.153,s*.762,2.057,.354,.581,0x536158,true);
+      m.box(-.876,h+.346,s*.758,1.136,.051,.421,0xc7cdad);
+      for(let i=-1;i<=1;i++)m.box(-.803+i*.611,h+.164,s*.765,.087,.416,.642,0x404d4d);
+      m.box(-.7,1.26,s*(z+.12),2.78,.122,.106,0xe8863b);
+    }
+  }
+  fleetScreen(m,c,w,d,bug,close);
   if(close){saltCoachwork(m,c,w,d);saltLivery(m,c,w,d);}
   m.box(-w*.507,.594,0,.225,.192,d+.083,black);
   m.box(w*.506,.663,0,.184,.167,d,black);
@@ -763,7 +794,14 @@ export function saltRide(m,c,detail,t,map,close=detail){
   frontMountArt(m,c,t,true);
 }
 
-export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,sight=null){
+// Sort the visible subset by distance once. Upgrading the first few silhouettes
+// keeps work bounded at a crowded flag, even when the nearest actors have high IDs.
+function saltPriority(a,b){return a.priority-b.priority||a.item.id-b.item.id;}
+function saltQueue(q,pool,item,d,own=false){
+  const row=pool[q.length]??={};
+  row.item=item;row.d=d;row.priority=own?-1:d;q.push(row);
+}
+export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,sight=null,detail='high'){
   m.count=0;m.eye=software||sight?cam:null;m.setOrigin(0,0,0);
   const t=game.time,dist=b=>Math.hypot(b.x-cam.x,b.z-cam.z);
   const co=Math.cos(cam.yaw),si=Math.sin(cam.yaw);
@@ -772,6 +810,7 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
     const x=b.x-cam.x,z=b.z-cam.z,d=co*x+si*z;
     return d>=-r&&Math.abs(z*co-x*si)<Math.max(0,d)*slope+r*(1+slope);
   };
+  if(game.map.rules.water)saltTraffic(m,t,cam,software,visible);
   for(const b of (game.map.rotors??=game.map.blocks.filter(b=>b.type==='turbine'))){
     if(b.type!=='turbine'||b.parts||!visible(b,36)||dist(b)>1410)continue;
     m.setOrigin(b.x+2.76,b.y+b.h,b.z);
@@ -810,20 +849,39 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
     }
   }
   const hit={x:0,y:0,z:0,w:.88,h:1.24,d:.88};
+  const pool=m.ranks??=[],nearby=m.sorted??=[];
+  const low=detail==='low',ultra=detail==='ultra'&&!software;
+  nearby.length=0;
+  const fineActors=software?(low?2:4):low?5:ultra?20:11;
+  const midActors=software?(low?12:18):low?26:ultra?64:42;
   for(const a of game.actors){
     if(!a.alive||a.car||a===game.player&&!cam.overview||cast?.has(a.id))continue;
     hit.x=a.x;hit.z=a.z;hit.y=a.y+a.jump+1;
     if(sight?sight.check(hit)<0:!visible(a,3))continue;
     const d=dist(a);
     if(d>(software?495:680)||d<.61)continue;
-    if(d<(software?52:112)||a.launcher&&d<115){
-      saltOperator(m,a,d<(software?18:45));
+    saltQueue(nearby,pool,a,d);
+  }
+  nearby.sort(saltPriority);
+  for(let i=0;i<nearby.length;i++){
+    const {item:a,d}=nearby[i];
+    if(i<midActors&&d<(software?52:112)||a.launcher&&d<115){
+      saltOperator(m,a,i<fineActors&&d<(software?18:45));
     }else saltFar(m,a);
   }
+  nearby.length=0;
   for(const c of game.cars){
-    if(c.hp<=0||!visible(c)||dist(c)>(software?730:1020)||!cam.overview&&dist(c)<=c.r+.22)continue;
-    const near=dist(c);
-    saltRide(m,c,near<(software?32:98),t,game.map,c===game.player.car||near<(software?10:38));
+    if(c.hp<=0||!visible(c))continue;
+    const d=dist(c);
+    if(d>(software?730:1020)||!cam.overview&&d<=c.r+.22)continue;
+    saltQueue(nearby,pool,c,d,c===game.player.car);
+  }
+  const fineRides=software?(low?1:2):low?3:ultra?9:5;
+  const midRides=software?(low?4:7):low?9:ultra?23:14;
+  nearby.sort(saltPriority);
+  for(let i=0;i<nearby.length;i++){
+    const {item:c,d:near}=nearby[i],own=c===game.player.car;
+    saltRide(m,c,own||i<midRides&&near<(software?32:98),t,game.map,own||i<fineRides&&near<(software?10:38));
     if(c.hp<c.max*.34&&dist(c)<135){
       for(let j=0;j<4;j++){
         const k=(t*.96+j*.25)%1;

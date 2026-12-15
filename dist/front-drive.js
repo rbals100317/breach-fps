@@ -38,11 +38,11 @@ export function frontImpact(g,c,angle,slope,range,from=null){
   return {x:x+dx*end,z:z+dz*end,y:y+slope*end,actor,car,block,ground,d:end};
 }
 
-export function frontBurst(g,who,at,kind,direct=null){
+export function frontBurst(g,who,at,kind,direct=null,force=1){
   const heavy=kind==='c4'||kind==='dynamite',shell=kind==='cannon';
   const r=heavy?11:shell?8.8:6.8;
   const strength=kind==='c4'?187:kind==='dynamite'?165:shell?134:151;
-  const armor=kind==='c4'?792:kind==='dynamite'?548:shell?438:526;
+  const armor=kind==='c4'?792:kind==='dynamite'?548:shell?438*force:526;
   const pt={x:at.x,y:at.y,z:at.z,team:who.team};
   g.effect('burst',pt,heavy?2.58:1.97,{seed:g.tick+who.id,large:heavy||shell});
   g.emit('burst',who,pt);
@@ -126,7 +126,7 @@ export function frontOrdnance(g,dt){
     f.x=pt.x;f.z=pt.z;f.y=pt.y;f.remaining-=pt.d;
     if(!pt.car&&!pt.actor&&!pt.block&&!pt.ground&&f.remaining>.001)continue;
     g.shells.splice(i,1);
-    if(pt.car||pt.actor||pt.block||pt.ground)frontBurst(g,f.owner,pt,'cannon',pt.car||pt.actor);
+    if(pt.car||pt.actor||pt.block||pt.ground)frontBurst(g,f.owner,pt,'cannon',pt.car||pt.actor,f.car.force||1);
     else g.effect('hit',pt,.21);
   }
 }
@@ -141,11 +141,12 @@ export function frontFire(g,a,yaw,pitch){
   }
   a.shield=0;c.turret=yaw;c.tilt=pitch;c.flash=g.time;
   const tank=c.type==='vector',slope=Math.tan(pitch);
-  c.mainAt=g.time+(a.bot?(tank?5.4:.32):w.rate);
+  c.mainAt=g.time+(c.fixed?(a.bot?4.6:2.6):a.bot?(tank?5.4:.32):w.rate);
   const origin={x:c.x,y:frontSeat(c),z:c.z,team:a.team};
   if(tank){
     g.shells.push({...origin,car:c,owner:a,slope,yaw,remaining:w.range});
     g.stats.cannons++;
+    if(c.fixed)g.stats.batteries=(g.stats.batteries||0)+1;
   }else{
     c.heat=Math.min(1,c.heat+w.heat);
     if(c.heat>=.999){c.overheat=g.time+2.45;c.mainAt=c.overheat;if(!a.bot)g.note('기관총 냉각 중',1.2);}
@@ -170,7 +171,7 @@ export function frontDriverBot(g,a){
   const q=a.target;
   if(!q)return;
   const d=g.distance(c,q);
-  const jitter=(g.random()-.5)*(c.type==='vector'?.037:.049);
+  const jitter=(g.random()-.5)*(c.fixed?.015:c.type==='vector'?.037:.049);
   const yaw=Math.atan2(q.z-c.z,q.x-c.x)+jitter;
   const pitch=Math.atan2(q.y+(q.car?1.4:.9)-frontSeat(c),d);
   frontFire(g,a,yaw,pitch);

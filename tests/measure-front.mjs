@@ -2,6 +2,7 @@
 // or browser frame rate is inferred from the mesh counts.
 import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.module.js';
+import {Mirage} from '../dist/mirage.js';
 import {Ashfall} from '../dist/ashfall.js';
 import {Saltwind} from '../dist/saltwind.js';
 import {FrontMatch} from '../dist/front-match.js';
@@ -9,7 +10,7 @@ import {saltTiles,saltGround} from '../dist/front-art.js';
 import {saltScenery,SaltDeck} from '../dist/front-sight.js';
 import {saltCamera} from '../dist/front-view.js';
 
-const map=process.argv[2]==='ashfall'?new Ashfall():new Saltwind();
+const map=process.argv[2]==='mirage'?new Mirage():process.argv[2]==='ashfall'?new Ashfall():new Saltwind();
 const {tiles,bridge}=saltTiles(map);saltGround(map,tiles);
 const game=new FrontMatch(map,{seed:112,spawn:1,ride:'scout'});
 const view={overview:false,orbit:0,tilt:0,motion:1,fov:75,scale:1};

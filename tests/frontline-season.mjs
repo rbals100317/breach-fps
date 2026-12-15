@@ -12,6 +12,8 @@ const results=[];
 let samples=0;
 for(let i=0;i<rounds;i++){
   const game=new FrontMatch(map,{seed:seed+i,auto:true});
+  assert.equal(game.actors.length,128);
+  for(const team of [0,1])assert.equal(game.actors.filter(a=>a.bot&&a.team===team).length,64);
   const timings=[];
   assert.equal(map.modified.size,0);
   while(!game.finished){
@@ -39,7 +41,7 @@ for(let i=0;i<rounds;i++){
   timings.sort((a,b)=>a-b);
   const ms=q=>+timings[Math.floor(timings.length*q)].toFixed(3);
   results.push({seed:seed+i,seconds:Math.ceil(game.time),winner:FRONT.team[game.winner]??'DRAW',
-    caps,arrivals,wrecks,sections,collapsed,crashes,medianMs:ms(.5),p95Ms:ms(.95)});
+    downs:game.stats.downs,rescues:game.stats.rescues,caps,arrivals,wrecks,sections,collapsed,crashes,medianMs:ms(.5),p95Ms:ms(.95)});
 }
 console.table(results);
 console.log('Validated',samples,'live player positions across',rounds,'matches');

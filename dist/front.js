@@ -1,3 +1,6 @@
+import {Mirage} from './mirage.js';
+import {MIRAGE_RIDES,mirageList} from './mirage-siege.js';
+import {frontRanking} from './front-roster.js';
 import {saltTour,saltTourCamera} from './front-tour.js';
 import {saltDesk} from './front-desk.js';
 import {SaltMotion,SaltCadence,SaltBudget} from './front-motion.js';
@@ -34,14 +37,57 @@ export function openFront(){
     forceCPU:query.get('render')==='cpu'
   };
   const view={
-    overview:true,left:settings.left,board:false,map:false,fly:0,orbit:0,tilt:0,feed:[],
+    overview:true,left:settings.left,board:false,scorePage:0,map:false,fly:0,orbit:0,tilt:0,feed:[],
     fov:settings.fov,dim:settings.dim,ads:false,scale:1,fps:0,stats:saved.stats??(classic.stats==='on'),
     motion:reduce.matches?0:num(classic.movement,100,0,120)/100
   };
-  const field=['ashfall','saltwind'].includes(query.get('map'))?query.get('map'):saved.field;
-  const map=field==='saltwind'?new Saltwind():new Ashfall();
+  const field=['ashfall','saltwind','mirage'].includes(query.get('map'))?query.get('map'):saved.field;
+  const defend=(query.get('role')||saved.mirageRole)==='defend';
+  const map=field==='mirage'?new Mirage(defend):field==='saltwind'?new Saltwind():new Ashfall();
+  const starts=map.starts||[0,1,2];
+  const fleet=map.desert?{...FRONT.rides,...MIRAGE_RIDES}:FRONT.rides;
+  const allowed=map.desert?mirageList(defend):[...Object.keys(FRONT.rides),'foot'];
+  if(map.desert){
+    const bay=el('frontFleet');
+    const originals=new Map(Array.from(bay.querySelectorAll('button'),b=>[b.dataset.ride,b]));
+    const icons={
+      atlas:'M5 24l7-9h14l5-10h30l6 8h18v5H72l15 7-6 12H12zM15 27l4 5h57l4-5zM36 10v6h19v-6z',
+      spire:'M3 36l4-9h18l5-10h-7V8h16V3h12v5h10v3h28v5H60v3h-6l6 8h21l4 9zM38 20v7h9v-7z',
+      orca:'M3 22l4-15h52l10 10 16 4 5 10H3zm48-11v6h11l-5-6zM11 12v5h30v-5z',
+      dart:'M5 29l6-13h12l9-7h8V3h13v5h20v4H56l9 7 21 3v7zm30-16-6 6h27l-6-6z',
+      haven:'M8 29V6h47V3h9v5h7l6 10 10 3v8zm19-19v4h-5v5h5v5h5v-5h5v-5h-5v-4zM60 12v6h11l-5-6z'
+    };
+    const buttons=allowed.map(key=>{
+      if(originals.has(key))return originals.get(key);
+      const spec=fleet[key],b=originals.get(spec.chassis).cloneNode(true);
+      b.dataset.ride=key;b.querySelector('b').textContent=spec.name;
+      b.querySelector('small').textContent=spec.fixed?'고정식':spec.seats+'인승';
+      const wheels=key==='orca'?[14,34,55,76]:key==='haven'||key==='dart'?[19,72]:[];
+      b.querySelector('svg').innerHTML='<path fill-rule="evenodd" d="'+icons[key]+'"/>'+
+        wheels.map(x=>'<circle cx="'+x+'" cy="30" r="7"/>').join('');
+      return b;
+    });
+    bay.replaceChildren(...buttons);
+    el('frRole').hidden=false;
+    for(const b of el('frRole').querySelectorAll('button')){
+      b.setAttribute('aria-pressed',String((b.dataset.role==='defend')===defend));
+      b.onclick=()=>{
+        if((b.dataset.role==='defend')===defend)return;
+        const next=new URL(location.href);
+        next.searchParams.set('map','mirage');next.searchParams.set('mode','frontline');
+        next.searchParams.set('role',b.dataset.role);next.searchParams.delete('tab');next.hash='';
+        location.assign(next.href);
+      };
+    }
+    el('frMapType').textContent=defend?'수비 · 3단계 공방전':'공격 · 3단계 공방전';
+    el('frMapCopy').textContent=defend?'차량 12대와 고정 포대 12기로 방어합니다. 12분 동안 G를 지키거나 공격팀 전력을 소진시키세요.':
+      '기갑 차량 36대와 함께 D 관문을 돌파하세요. E와 F를 모두 확보한 뒤 12분 안에 G 관제소를 점령하세요.';
+    el('frRuleA').textContent='미라지 91은 단계별 공방전입니다. 공격팀은 D → E와 F → G 순서로 거점을 점령합니다. 거점 안에 공격팀이 더 많으면 점령이 진행되며, 수비팀이 더 많으면 진행도가 줄어듭니다. 점령이 끝난 거점은 다시 빼앗기지 않습니다.';
+    el('frRuleB').textContent='공격팀 전력은 900입니다. 탈락하면 1씩 줄어듭니다. 전력이 먼저 떨어지거나 12분이 끝날 때 G가 남아 있으면 수비팀이 승리합니다. 수비팀은 E로 고정 포대에 탑승하며, 거점을 잃으면 해당 포대도 사라집니다.';
+  }
+
   root.dataset.field=map.rules.id;
-  root.setAttribute('aria-label',map.rules.name+' 대형 점령전');
+  root.setAttribute('aria-label',map.rules.name+(map.desert?' 공방전':' 대형 점령전'));
   el('frMapName').textContent=map.rules.name;
   el('frMapTitle').textContent=map.rules.title;
   if(map.trench){
@@ -59,7 +105,10 @@ export function openFront(){
       save(b.dataset.battle);location.assign(next.href);
     };
   }
-  for(const b of el('frontSites').querySelectorAll('button'))b.lastChild.textContent=map.rules.zones[+b.dataset.site].name;
+  for(const [i,b] of el('frontSites').querySelectorAll('button').entries()){
+    const site=map.rules.zones[starts[i]];
+    b.dataset.site=site.id;b.querySelector('em').textContent=site.code;b.lastChild.textContent=site.name;
+  }
   const hud=saltHUD(map,screen,chart,el('frontHaze')),audio=frontAudio(settings),adaptive=new SaltBudget(adaptiveResolution());
   let scene=el('frontScene'),graphics;
   function makeView(){
@@ -81,8 +130,9 @@ export function openFront(){
   });
   makeView();
   const keys=new Set();
-  let spawn=[0,1,2].includes(saved.spawn)?saved.spawn:1;
-  let ride=Object.hasOwn(FRONT.rides,saved.ride)||saved.ride==='foot'?saved.ride:map.trench?'foot':'scout';
+  const roleKey=defend?'defend':'attack',prefs=map.desert?saved[roleKey]||{}:saved;
+  let spawn=starts.includes(prefs.spawn)?prefs.spawn:map.desert?starts[0]:1;
+  let ride=allowed.includes(prefs.ride)?prefs.ride:map.desert?allowed[0]:map.trench?'foot':'scout';
   let game=new FrontMatch(map,{spawn,ride});
   let state='intro',fire=false,tap=false,aim=false,drag=false;
   const motion=new SaltMotion(),cadence=new SaltCadence();
@@ -90,12 +140,14 @@ export function openFront(){
   const playing=()=>state==='play';
   const locked=()=>document.pointerLockElement===screen;
   function save(selectedField=map.rules.id){
-    try{localStorage.setItem('breach-front-1',JSON.stringify({spawn,ride,field:selectedField,weapon:primary.value,gadget:gadget.value,
+    try{localStorage.setItem('breach-front-1',JSON.stringify({...(map.desert?{spawn:saved.spawn,ride:saved.ride}:{spawn,ride}),
+      attack:map.desert&&!defend?{spawn,ride}:saved.attack,defend:map.desert&&defend?{spawn,ride}:saved.defend,
+      mirageRole:roleKey,field:selectedField,weapon:primary.value,gadget:gadget.value,
       side:side.value,difficulty:difficulty.value,volume:settings.volume,
       sensitivity:settings.sensitivity,quality:settings.quality,light:settings.light,stats:view.stats}));}catch{}
   }
   const desk=saltDesk(el,()=>({
-    site:game.zones[spawn],ride,vehicle:FRONT.rides[ride],level:difficulty.value,
+    site:game.zones[spawn],ride,vehicle:fleet[ride],level:difficulty.value,
     gear:[primary.value,side.value,'pack','mine','orb','arc',gadget.value],
     spec:gearText(primary.value),sideSpec:gearText(side.value),
     labels:[FRONT_ARMS[primary.value].name,FRONT_ARMS[side.value].name,'의료 가방','지뢰','충격 수류탄','아크 런처',gadget.value==='c4'?'C4':'다이너마이트'],
@@ -104,7 +156,7 @@ export function openFront(){
   function select(){
     for(const b of el('frontSites').querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.site)===spawn));
     for(const b of el('frontFleet').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.ride===ride));
-    const v=FRONT.rides[ride];
+    const v=fleet[ride];
     el('frontPerk').textContent=v?v.hp+' HP · '+v.perk:'의료 가방 · 지뢰 · 아크';
     hud.preview(game,spawn);desk.update();
   }
@@ -133,8 +185,8 @@ export function openFront(){
     ()=>{lastDraw=0;});
   chart.onclick=e=>{
     const b=chart.getBoundingClientRect(),i=hud.startAt((e.clientX-b.left)*chart.width/b.width,(e.clientY-b.top)*chart.height/b.height);
-    if(i!==null&&i<3){spawn=i;select();save();}
-    else if(i!==null&&i>=3)tour.open(i);
+    if(i!==null&&starts.includes(i)){spawn=i;select();save();}
+    else if(i!==null)tour.open(i);
   };
   select();
   // Only spend idle time on the chosen loadout, never all combinations.
@@ -160,6 +212,7 @@ export function openFront(){
   desk.meter.onchange=()=>{view.stats=desk.meter.value==='on';save();};
   const lighting=el('frLight');
   lighting.value=settings.light;
+  lighting.querySelector('[value="cloud"]').textContent=map.desert?'모래바람':'비 오는 날';
   lighting.onchange=()=>{
     settings.light=lighting.value;graphics.setLight(settings.light);
     lastDraw=0;save();
@@ -216,13 +269,13 @@ export function openFront(){
       const p=game.player,b=el('frontResult'),sec=Math.ceil(game.time);
       const rank=game.actors.filter(a=>a.team===0&&a.points>p.points).length+1;
       const score=document.createElement('strong'),list=document.createElement('div'),notes=document.createElement('p');
-      score.textContent='TIDE  '+Math.ceil(game.tickets[0])+'  /  '+Math.ceil(game.tickets[1])+'  EMBER';
+      score.textContent=game.siege?'미라지 91   /   '+(defend?'수비':'공격')+'   ·   돌파 거점 '+game.siege.captured+' / 4':'TIDE  '+Math.ceil(game.tickets[0])+'  /  '+Math.ceil(game.tickets[1])+'  EMBER';
       for(const [title,value] of [['처치',p.kills],['탈락',p.deaths],['점령',p.captures],['치료',Math.round(p.healing)],['차량 파괴',p.vehicles],['점수',Math.round(p.points)]]){
         const row=document.createElement('span'),v=document.createElement('b');row.textContent=title;v.textContent=value;
         row.append(v);list.append(row);
       }
       notes.className='fr-rank';
-      notes.textContent='아군 '+rank+'위 / 32명　·　'+Math.floor(sec/60)+'분 '+sec%60+'초　·　아군 거점 '+game.control[0]+'곳　·　전체 붕괴 '+game.stats.collapsed+'건　·　구조 '+p.rescues+'회　·　격전지 '+game.surge.wins.join(' 대 ');
+      notes.textContent='아군 '+rank+'위 / '+FRONT.teamSize+'명　·　'+Math.floor(sec/60)+'분 '+sec%60+'초　·　아군 거점 '+game.control[0]+'곳　·　전체 붕괴 '+game.stats.collapsed+'건　·　구조 '+p.rescues+'회　·　'+(game.siege?'공격 잔여 전력 '+Math.ceil(game.tickets[game.siege.attack]):'격전지 '+game.surge.wins.join(' 대 '));
       b.replaceChildren(score,list,notes);
     }
   }
@@ -288,7 +341,7 @@ export function openFront(){
     resetInput();cameraReset();view.map=false;view.feed.length=0;
     adaptive.reset();view.scale=1;
     resume();
-    game.note('M  전술 지도    ·    B  로드아웃 변경',3);
+    if(innerWidth<900)game.note('M  전술 지도    ·    B  로드아웃 변경',2.4);
   }
   function resumeButton(){
     if(state==='guide'){state='intro';desk.dialog(false);warm();modal.hidden=true;el('frontGuide').focus();return;}
@@ -333,7 +386,16 @@ export function openFront(){
       if(view.map)strategy(false);else pause();
       return;
     }
-    if(code==='Tab'){lastDraw=0;view.board=true;fire=aim=tap=false;return;}
+    if(code==='Tab'){
+      keys.clear();lastDraw=0;view.board=true;fire=aim=tap=false;
+      view.scorePage=frontRanking(game,0).indexOf(p)>=FRONT.teamSize/2?1:0;
+      return;
+    }
+    if(view.board){
+      if(code==='ArrowLeft'||code==='PageUp'||code==='Home'){view.scorePage=0;e.preventDefault();}
+      if(code==='ArrowRight'||code==='PageDown'||code==='End'){view.scorePage=1;e.preventDefault();}
+      lastDraw=0;return;
+    }
     if(code==='KeyI'){view.stats=!view.stats;desk.values(settings,view);save();return;}
     if(code==='KeyM'&&p.alive){strategy(!view.map);return;}
     if(!p.alive||view.map){
@@ -390,6 +452,10 @@ export function openFront(){
     drag=fire||aim;
   });
   screen.addEventListener('wheel',e=>{
+    if(playing()&&view.board){
+      e.preventDefault();if(e.deltaY)view.scorePage=e.deltaY>0?1:0;
+      lastDraw=0;return;
+    }
     if(!playing()||view.map||!game.player.alive)return;
     e.preventDefault();game.change(game.player.slot===game.loadout?game.sidearm:game.loadout);
   },{passive:false});
@@ -446,7 +512,7 @@ export function openFront(){
     const render=playing()&&!view.board&&!view.map&&game.player.alive;
     const scene=render?motion.sample(game,acc/FRONT.step,FRONT.step):game;
     const cam=state==='tour'?saltTourCamera(scene,view):saltCamera(scene,view,dt);
-    view.poses=scene.actors;
+    view.poses=scene.actors;view.light=settings.light;view.quality=settings.quality;
     if(!view.board&&!view.map&&game.player.alive)graphics.render(scene,cam,view,w,h);
     const afterWorld=view.stats?performance.now():0;
     hud.paint(game,cam,view,graphics,w,h);
@@ -491,13 +557,15 @@ export function openFront(){
     ads:view.ads,carHP:game.player.car?.hp,heat:game.player.car?.heat,shells:game.shells.length,light:settings.light,studio:desk.studio.open,tour:view.tour,panel:desk.page,renderer:graphics.gpu?'webgl2':'software',
     fps:view.fps,p95:view.p95,cpuMs:view.work,worldMs:view.world,metrics:{...graphics.metrics},renderScale:view.scale,frames:graphics.frames,seconds:game.time,
     actors:game.actors.length,bots:game.actors.filter(a=>a.bot).length,
-    fleet:game.cars.length,ride:game.player.car?.type||'foot',points:Math.round(game.player.points),
+    fleet:game.cars.length,ride:game.player.car?.model||game.player.car?.type||'foot',
+    siege:game.siege?{role:roleKey,phase:Math.min(3,game.siege.stage+1),open:[...game.siege.open],taken:game.siege.captured,
+      fixed:game.cars.filter(c=>c.fixed&&!c.retired).length}:null,points:Math.round(game.player.points),
     tickets:game.tickets.slice(),control:game.control.slice(),effects:game.fx.length,
     launcher:game.player.launcher,bolts:game.bolts.length,surge:game.surge.id,surgeWins:game.surge.wins.slice(),rescues:game.player.rescues,
-    squadSpawn:game.squadSpawn,command:game.command,spawnId:game.spawnId,map:view.map,scoreboard:view.board,
+    squadSpawn:game.squadSpawn,command:game.command,spawnId:game.spawnId,map:view.map,scoreboard:view.board,scorePage:view.scorePage+1,teamSize:FRONT.teamSize,squads:FRONT.squads.length*2,
     damaged:map.modified.size,grenades:game.player.grenades,charges:game.player.charges,boxes:game.boxes.length,mines:game.mines.length,stats:{...game.stats}
   });
-  document.title='BREACH 7.2 — '+map.rules.title+' / FRONTLINE 64';
+  document.title='BREACH 7.3 — '+map.rules.title+' / FRONTLINE 128';
   el('game').classList.add('hidden');el('loading').classList.add('hidden');
   root.hidden=false;
   // A shared showroom link never changes the saved outfit or starts a match.

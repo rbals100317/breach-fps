@@ -104,6 +104,10 @@ export function saltBake(T,root,width,height,options={}){
           else if(intensity>.15)dye.lerp(thread,.5);
           r=dye.r;g=dye.g;b=dye.b;
         }
+        if(vehicle&&!options.draft){
+          p[j+6]=(position.getX(i)+position.getZ(i)*.739)*inv;
+          p[j+7]=(position.getY(i)+position.getZ(i)*.24)*inv;
+        }
         if(actor&&!options.draft){
           const u=position.getX(i)+position.getZ(i)*.76,v=position.getY(i)-position.getZ(i)*.36;
           const patch=Math.sin(56*u+1.8*Math.sin(51*v))+.69*Math.cos(66*v)+.34*Math.sin(119*(v+u));
@@ -173,6 +177,20 @@ export function saltBake(T,root,width,height,options={}){
           pixels[j]=p[a+3]*w+p[b+3]*u+p[c+3]*v;
           pixels[j+1]=p[a+4]*w+p[b+4]*u+p[c+4]*v;
           pixels[j+2]=p[a+5]*w+p[b+5]*u+p[c+5]*v;
+          if(vehicle&&!options.draft){
+            const U=(p[a+6]*w+p[b+6]*u+p[c+6]*v)/d,V=(p[a+7]*w+p[b+7]*u+p[c+7]*v)/d;
+            // Dried silt along the lower hull, less wear on the glass.
+            const grit=(((Math.floor(U*113)^Math.imul(Math.floor(V*119),257)) * 18412711)>>>23)/512;
+            const blue=pixels[j+2]-pixels[j];
+            const broad=Math.sin(U*4.3+V*3.2)+Math.cos(7*V-U)+.48*Math.sin(U*18.2+V*8);
+            const line=Math.cos(U*104+18*Math.sin(V*.3+U))*.36+Math.sin(V*28+U)*.65;
+            const wear=blue>27?.32:1;
+            const soil=wear*Math.max(0,Math.min(1,(1.04-V)*1.35+grit*.53-.29+line*.079));
+            const stain=1+wear*(line*.036+grit*.052-.021+(broad>1.02?.042:broad<-.64?-.069:0));
+            pixels[j]=pixels[j]*stain+soil*(129-pixels[j])*.41;
+            pixels[j+1]=pixels[j+1]*stain+soil*(108-pixels[j+1])*.41;
+            pixels[j+2]=pixels[j+2]*stain+soil*(85-pixels[j+2])*.41;
+          }
           if(masked){
             const X=(p[a+6]*w+p[b+6]*u+p[c+6]*v)/d,Y=(p[a+7]*w+p[b+7]*u+p[c+7]*v)/d;
             const pos=(Math.floor((X-Math.floor(X))*pattern.w)+Math.floor((Y-Math.floor(Y))*pattern.h)*pattern.w)*4;
@@ -233,7 +251,7 @@ export function saltBake(T,root,width,height,options={}){
     }
     const rnd=(Math.imul((x*173)^Math.imul(y,1361),1597334677)>>>24)/255;
     const grain=(rnd-.5)*(cloth?14:surface[i]===3?4:7)+(cloth?((x+2*y)&3)*3-5:0);
-    const line=edge*(cloth?7:18)*(rnd+.58);
+    const line=edge*(cloth?7:vehicle?24:18)*(rnd+.58);
     for(let k=0;k<3;k++){
       let value=origin[j+k];
       if(edge&&x>0&&y>0)value=.73*value+.135*(origin[j+k-4]||value)+.135*(origin[j+k-width*4]||value);

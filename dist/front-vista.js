@@ -158,7 +158,7 @@ export function saltStreets(map){
     for(let k=0;k<(length-29)/48;k++){
       const p=29+k*48,dir=k%2?1:-1,a=dir*(r.width*.5+1.08);
       const x=r.x+dx*p-dz*a,z=r.z+dz*p+dx*a;
-      if(Math.abs(x)<70||map.roadDistance(x,z)<.91||map.solid(x,z,.55))continue;
+      if(Math.abs(x)<70||map.roadDistance(x,z)<.91||map.solid(x,z,.55)||map.rules.zones.some(q=>Math.hypot(q.x-x,q.z-z)<22))continue;
       const yaw=Math.atan2(dz,dx)+(dir===1?Math.PI:0);
       lights.push({x,z,y:map.height(x,z),yaw,tall:k%3!==1});
     }

@@ -92,20 +92,20 @@ test('Seascape, street furniture and collectible silhouettes stay finite and out
   }
 });
 
-test('A rotating roster never leaves a full set of 64 articulated rigs in the scene',()=>{
+test('A rotating roster never leaves a full set of 128 articulated rigs in the scene',()=>{
   const scene=new T.Scene(),sight={check:()=>1};
   const map={height:()=>0,clear:()=>true};
   const cast=new SaltCast(scene,map,()=>({bot(id,ally){return {g:new T.Group(),ally,style:id%3,tick(a){this.g.visible=a.alive;}};}}));
-  const game={time:1,actors:Array.from({length:64},(_,id)=>({id,team:id>>5,yaw:0,y:0,z:0,jump:0,alive:true}))};
+  const game={time:1,actors:Array.from({length:128},(_,id)=>({id,team:id>>6,yaw:0,y:0,z:0,jump:0,alive:true}))};
   const view={x:0,z:0,y:1};
-  for(let i=0;i<64;i++){
-    for(const a of game.actors)a.x=6+((a.id-i+64)%64);
+  for(let i=0;i<128;i++){
+    for(const a of game.actors)a.x=6+((a.id-i+128)%128);
     game.time+=1/30;
     const ids=cast.draw(game,view,sight,'ultra',1);
     assert.equal(ids.size,6);assert.equal(scene.children.length,6);assert.ok(cast.slots.size<=12);
     for(const id of ids){
       const rig=cast.slots.get(id);
-      assert.equal(rig.ally,id<32);assert.equal(rig.style,id%3);
+      assert.equal(rig.ally,id<64);assert.equal(rig.style,id%3);
     }
   }
 });

@@ -1,3 +1,5 @@
+import {mirageInit,mirageFleet,mirageDeploy,mirageGoal,mirageReserve,mirageCapture} from './mirage-siege.js';
+import {FRONT_ROSTER} from './front-roster.js';
 import {SURGE,SURGE_AI,surgeStart,surgeTick,surgeLaunch,surgeFly,surgeAid,surgeRally} from './front-surge.js';
 import {SALT_CRASH} from './front-structures.js';
 import {SALT,saltRandom} from './saltwind.js';
@@ -7,7 +9,7 @@ import {frontBurst,frontOrdnance,frontFire,frontDriverBot,frontCrash,frontCharge
 
 // All timers use the fixed simulation clock. The visual layer only reads state.
 export const FRONT={
-  step:1/30,tickets:520,seconds:720,respawn:6,
+  step:1/30,tickets:900,seconds:720,respawn:6,
   rides:{
     scout:{name:'정찰 버기',hp:540,speed:35,seats:2,r:1.65,h:1.83,perk:'경기관총 · 고속 질주'},
     carrier:{name:'장갑 수송차',hp:1240,speed:23,seats:5,r:2.28,h:2.62,perk:'중기관총 · 재보급'},
@@ -15,7 +17,7 @@ export const FRONT={
     vector:{name:'벡터 전차',hp:1840,speed:19,seats:3,r:2.37,h:2.79,perk:'주포 · 보조 아크'}
   },
   arc:{charges:3,reach:176,recovery:2.7,cycle:3.4},
-  team:['TIDE','EMBER'],squads:['A','B','C','D','E','F','G','H']
+  team:['TIDE','EMBER'],squads:FRONT_ROSTER.letters,teamSize:FRONT_ROSTER.teamSize
 };
 export class FrontMatch {
   constructor(map,{seed=563,spawn=1,ride='scout',weapon='ar',side='pistol',gadget='c4',difficulty='normal',auto=false}={}){
@@ -31,19 +33,25 @@ export class FrontMatch {
     this.control=[3,3];this.command=-1;this.orderUntil=0;this.alert='';this.alertUntil=0;
     this.stats={rescues:0,caps:0,downs:0,rides:0,arrivals:0,devices:0,detonations:0,craters:0,c4:0,dynamite:0,cannons:0,mounted:0,rams:0,impacts:0,runovers:0,arcs:0,wrecks:0,throws:0,sections:0,collapsed:0,crashes:0,packs:0,healing:0};
     this.ride=ride;this.spawnId=spawn;
+    if(map.desert)mirageInit(this);
     this.loadout=FRONT_MAIN.includes(weapon)?weapon:'ar';
     this.sidearm=FRONT_SIDE.includes(side)?side:'pistol';
     this.gadget=gadget==='dynamite'?gadget:'c4';
-    this.actors=Array.from({length:64},(_,id)=>{
-      const team=id>>5,squad=(id>>2)%8,bot=id!==0||auto;
-      return {id,bot,team,squad,name:bot?FRONT.squads[squad]+'-'+(id%4+1):'YOU',
+    const {teamSize,unit,lanes}=FRONT_ROSTER;
+    this.actors=Array.from({length:FRONT_ROSTER.total},(_,id)=>{
+      const team=Math.floor(id/teamSize),squad=Math.floor((id%teamSize)/unit),bot=id!==0||auto;
+      return {id,bot,team,squad,name:bot?FRONT.squads[squad]+'-'+(id%unit+1):'YOU',
         kills:0,deaths:0,rescues:0,vehicles:0,contacts:0,captures:0,healing:0,points:0,car:null,target:null,alive:false,
-        slot:bot?'ar':weapon,goal:-1,orderAt:0,focusUntil:0,role:id%4,respawn:0};
+        slot:bot?'ar':weapon,goal:-1,orderAt:0,focusUntil:0,role:id%unit,respawn:0};
     });
     this.player=this.actors[0];this.cars=[];
     for(const p of [...this.zones,...this.map.rules.bases]){
       const point=this.point(p,3,11,12);
       this.depots.push({...point,id:p.id??-1,team:p.id===undefined?(p.x<0?0:1):-1});
+    }
+    if(this.siege){
+      mirageFleet(this,FRONT.rides);mirageDeploy(this,auto);
+      this.events.length=0;return;
     }
     for(let team=0;team<2;team++){
       const dir=team?-1:1;
@@ -68,7 +76,7 @@ export class FrontMatch {
       }
     }
     for(const a of this.actors){
-      const i=[1,1,0,0,2,2,1,2][a.squad];
+      const i=lanes[a.squad]<0?1:lanes[a.squad]>0?2:0;
       const z=this.zones[a.team?[6,4,5][i]:i];
       this.spawn(a,!auto&&!a.team&&!a.squad?this.spawnPoint():z,true);
     }
@@ -86,13 +94,13 @@ export class FrontMatch {
     }
     for(let team=0;team<2;team++){
       const fleet=this.cars.filter(c=>c.team===team&&!c.savedUntil);
-      for(let k=0;k<8;k++){
-        const squad=this.actors.slice(team*32+k*4,team*32+k*4+4);
+      for(let k=0;k<FRONT.squads.length;k++){
+        const first=team*teamSize+k*unit,squad=this.actors.slice(first,first+unit);
         let c=squad[0].car;
         if(!c){
-          if(!squad[0].bot)continue;
-          const index=[0,1,3,0,3,0,2,2][k],base=squad[0].home;
-          c=fleet.find(v=>v.base===base&&!v.driver&&v.type===Object.keys(FRONT.rides)[index])||
+          const ride=FRONT_ROSTER.rides[k],base=squad[0].home;
+          if(!squad[0].bot||!ride)continue;
+          c=fleet.find(v=>v.base===base&&!v.driver&&v.type===ride)||
             fleet.find(v=>v.base===base&&!v.driver);
           if(c)this.board(squad[0],c);
         }
@@ -105,6 +113,14 @@ export class FrontMatch {
   get finished(){return this.winner!==null;}
   get focus(){
     if(this.command>=0&&this.orderUntil>this.time)return this.zones[this.command];
+    if(this.siege){
+      let target=this.zones[this.siege.open[0]??6];
+      for(const id of this.siege.open){
+        const z=this.zones[id];
+        if(this.distance(z,this.player)<this.distance(target,this.player))target=z;
+      }
+      return target;
+    }
     if(this.surge.id>=0)return this.zones[this.surge.id];
     const p=this.player;
     let best=Infinity,target=this.zones[3];
@@ -158,6 +174,14 @@ export class FrontMatch {
     return true;
   }
   redeploy(a){
+    if(a.bot&&this.siege&&mirageReserve(this,a))return;
+    if(a.bot&&this.siege?.defend===a.team&&a.role<2){
+      const post=this.zones[this.assign(a)];
+      const pt={x:post.x+this.map.dir*77,z:post.z};
+      if(!this.map.blocked(pt.x,pt.z,2)){
+        this.spawn(a,pt);return;
+      }
+    }
     if(a.bot){this.spawn(a,this.safeSite(a,this.zones[this.assign(a)]));return;}
     const chosen=this.squadSpawn,spot=chosen?surgeRally(this):null;
     this.squadSpawn=false;
@@ -174,7 +198,14 @@ export class FrontMatch {
     return sel&&sel.owner===0&&!sel.busy?sel:this.map.rules.bases[0];
   }
   spawn(a,site,first=false,rally=null){
-    const pt=rally?{x:rally.x,y:rally.y,z:rally.z}:this.point(site,1.1,4,first?16:23);
+    let pt=rally?{x:rally.x,y:rally.y,z:rally.z}:this.point(site,1.1,4,first?20:23);
+    // Distribute reinforcements around occupied depots. Never displace a
+    // confirmed squad rally, which already checked vehicle and foot clearance.
+    if(!rally)for(let k=0;k<12;k++){
+      if(!this.cars.some(c=>c.hp>0&&(pt.x-c.x)**2+(pt.z-c.z)**2<(c.r+1.2)**2)&&
+         !this.actors.some(b=>b!==a&&b.alive&&!b.car&&(pt.x-b.x)**2+(pt.z-b.z)**2<2.56))break;
+      pt=this.point(site,1.1,5,24);
+    }
     const yaw=rally?rally.mate.yaw:a.team?Math.PI:0;
     Object.assign(a,pt,{yaw,pitch:0,alive:true,health:100,car:null,home:site.id??-1,shield:this.time+(first?2:3.2),
       launcher:false,raised:-10,blast:-10,queued:false,revived:false,patient:null,aid:0,
@@ -186,13 +217,13 @@ export class FrontMatch {
       // Keep spare vehicles in use after the opening convoy. A returning
       // driver may choose a team motor pool instead of the closest flag.
       if(a.bot&&a.role<2&&this.random()<.85){
-        const pool=this.cars.filter(c=>c.team===a.team&&!c.driver&&c.hp>0&&
+        const pool=this.cars.filter(c=>c.team===a.team&&!c.driver&&c.hp>0&&(!c.fixed||this.siege?.open.includes(c.base))&&
           this.time-c.left>4&&c.savedUntil<=this.time&&this.distance(c,this.player)>25&&
           (this.distance(c,this.map.rules.bases[a.team])<55||this.zones.some(z=>z.owner===a.team&&!z.busy&&this.distance(c,z)<48)));
         if(pool.length)this.board(a,pool[Math.floor(this.random()*pool.length)]);
       }
       if(!a.bot&&!rally&&this.ride!=='foot'){
-        const c=this.cars.find(v=>!v.team&&v.type===this.ride&&v.hp>0&&!v.driver&&this.distance(site,v)<51);
+        const c=this.cars.find(v=>!v.team&&(v.model||v.type)===this.ride&&v.hp>0&&!v.driver&&this.distance(site,v)<51);
         if(c)this.board(a,c);
       }
       this.emit('spawn',a);
@@ -201,8 +232,9 @@ export class FrontMatch {
   }
   resetCar(c){
     let at=c.home;
-    if(this.zones[c.base].owner!==c.team||this.zones[c.base].busy||
-       this.cars.some(v=>v!==c&&v.hp>0&&this.distance(at,v)<6))
+    if(c.retired)return;
+    if(!c.fixed&&(this.zones[c.base].owner!==c.team||this.zones[c.base].busy||
+       this.cars.some(v=>v!==c&&v.hp>0&&this.distance(at,v)<6)))
       at=this.point(this.map.rules.bases[c.team],3,8,40);
     c.x=at.x;c.z=at.z;c.y=this.map.height(c.x,c.z);c.hp=c.max;c.driver=null;c.riders.length=0;
     c.speed=0;c.yaw=c.team?Math.PI:0;c.wait=0;c.crashAt=0;c.slowed=0;c.left=this.time;c.hurt=-100;c.arcAt=0;c.savedUntil=0;c.odometer=0;
@@ -537,7 +569,7 @@ export class FrontMatch {
     if(target.health>0)return;
     target.alive=target.launcher=target.queued=false;
     target.burst=target.reload=target.aid=0;target.patient=null;target.respawn=this.time+FRONT.respawn;target.deaths++;source.kills++;source.points+=100;
-    this.stats.downs++;this.tickets[target.team]=Math.max(0,this.tickets[target.team]-1);
+    this.stats.downs++;if(target.team!==this.siege?.defend)this.tickets[target.team]=Math.max(0,this.tickets[target.team]-1);
     this.emit('down',source,target);
     if(target===this.player){
       this.squadSpawn=false;
@@ -630,19 +662,21 @@ export class FrontMatch {
   }
   assign(a){
     if(a.team===0&&a.squad===0&&this.command!==-1&&this.orderUntil>this.time)return this.command;
+    if(this.siege)return mirageGoal(this,a);
     if(this.surge.id>=0&&(a.squad===2||a.squad===3))return this.surge.id;
-    const lane=[-1,-1,0,0,1,1,-1,1][a.squad];
+    const lane=FRONT_ROSTER.lanes[a.squad];
     let score=-Infinity,id=3;
     for(const z of this.zones){
       if(z.owner===a.team&&!z.busy)continue;
       const r=this.distance(a,z);
       const value=(Math.sign(z.z)===lane?470:0)+(z.busy?115:0)+(z.owner===a.team?140:0)
-        -r*.72-z.count[a.team]*7+(a.goal===z.id?85:0)+this.random()*50;
+        -r*.72-z.count[a.team]*5+(a.goal===z.id?85:0)+this.random()*50;
       if(value>score){score=value;id=z.id;}
     }
     return id;
   }
   steer(a,dt,throttle,turn,boost,brake=false){
+    if(a.car?.fixed)return 0;
     const c=a.car;
     if(!c||c.driver!==a)return;
     const slow=c.slowed>this.time;
@@ -706,15 +740,15 @@ export class FrontMatch {
     }else if(a.burst||input.tap||input.fire&&FRONT_ARMS[a.slot].auto)this.shoot(a,input.ads);
   }
   scan(a){
-    const prior=a.target,vision=this.ai.vision**2;
+    const prior=a.target,vision=(a.car?.fixed?257:this.siege&&a.car?.type==='vector'?194:this.ai.vision)**2;
     a.target=null;
     let d=vision;
-    for(let i=a.team?0:32,stop=i+32;i<stop;i++){
+    for(let i=a.team?0:FRONT.teamSize,stop=i+FRONT.teamSize;i<stop;i++){
       const b=this.actors[i];
       if(!b.alive||b.shield>this.time||b.car&&b.car.driver!==b)continue;
       const dx=a.x-b.x,dz=a.z-b.z,r=dx*dx+dz*dz;
       if(r>vision)continue;
-      const rank=r*(b===a.threat&&this.time-a.hurt<1.8?.54:b===prior?.78:1);
+      const rank=r*(a.car?.fixed&&b.car ? .3 : 1)*(b===a.threat&&this.time-a.hurt<1.8?.54:b===prior?.78:1);
       if(rank>=d||!this.visible(a,b))continue;
       d=rank;a.target=b;
     }
@@ -739,6 +773,7 @@ export class FrontMatch {
       a.launcher=false;
     }
     if(a.car)frontDriverBot(this,a);
+    if(a.car?.fixed)return;
     if(!a.car&&(a.id+this.tick)%this.ai.scan===0)this.scan(a);
     if(!a.car&&a.role===1&&(a.patient||(this.tick+a.id)%9===0)){
       const safe=!a.target?.alive||this.distance(a,a.target)>55;
@@ -794,7 +829,7 @@ export class FrontMatch {
     // Offset the last few metres so troops don't stack on one flag.
     if(!a.way||a.navAt<=this.time||this.distance(a,a.way)<1.5){
       if(near<21){
-        const t=a.id*2.4+Math.floor(this.time/6)*.83,r=6+(a.id%5)*2;
+        const t=a.id*2.4+Math.floor(this.time/6)*.83,r=5+(a.id%7)*2.3;
         a.way={x:aim.x+r*Math.cos(t),z:aim.z+r*Math.sin(t)};
       }else a.way=this.map.route(a,a.goal,.68);
       a.navAt=this.time+.34;
@@ -827,7 +862,8 @@ export class FrontMatch {
         const push=(gap-d)*.55;
         const x=d?dx/d:0,z=d?dz/d:1;
         frontCrash(this,c,b,x,z);if(!c.hp)break;if(!b.hp)continue;
-        map.move(c,-x*push,-z*push,c.r);map.move(b,x*push,z*push,b.r);
+        if(!c.fixed)map.move(c,-x*push,-z*push,c.r);
+        if(!b.fixed)map.move(b,x*push,z*push,b.r);
         this.syncCrew(c);this.syncCrew(b);
       }
     }
@@ -866,6 +902,7 @@ export class FrontMatch {
     }
   }
   capture(dt){
+    if(this.siege)return mirageCapture(this,dt);
     let blue=0,red=0;
     for(const z of this.zones){
       const count=z.count;
@@ -914,8 +951,8 @@ export class FrontMatch {
       if((c.hp<=0&&this.time>=c.wait)||(!c.driver&&c.hp>0&&this.time-c.left>38&&
         this.distance(c,c.home)>32&&this.distance(this.player,c)>35&&c.savedUntil<this.time))this.resetCar(c);
     }
-    for(let n=0;n<64;n++){
-      const a=this.actors[(n+this.tick)%64];
+    for(let n=0;n<this.actors.length;n++){
+      const a=this.actors[(n+this.tick)%this.actors.length];
       if(!a.alive){
         if(this.time>=a.respawn){
           this.redeploy(a);
@@ -939,11 +976,14 @@ export class FrontMatch {
     }
     if(this.chargesOnMap.length||this.shells.length)frontOrdnance(this,dt);
     this.map.advanceRoutes();
-    if(this.tick%3===0){this.support(dt*3);this.capture(dt*3);surgeTick(this,dt*3,this.map.rules.radius);}
+    if(this.tick%3===0){
+      this.support(dt*3);this.capture(dt*3);
+      if(!this.siege)surgeTick(this,dt*3,this.map.rules.radius);
+    }
     let live=0;
     for(const f of this.fx)if(this.time-f.start<f.life)this.fx[live++]=f;
     this.fx.length=live;
-    if(this.tickets[0]<=0||this.tickets[1]<=0||this.remaining<=0){
+    if(!this.siege&&(this.tickets[0]<=0||this.tickets[1]<=0||this.remaining<=0)){
       const d=Math.ceil(this.tickets[0])-Math.ceil(this.tickets[1]);
       this.winner=d===0?-1:d>0?0:1;
       this.emit('end',this.player,null,this.winner);

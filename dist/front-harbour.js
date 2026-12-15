@@ -125,3 +125,59 @@ export function saltBeacon(m,side){
   m.box(0,8.237,-side*1.93,.383,.154,1.245,0x495d66,true);
   m.box(0,8.142,-side*1.93,.327,.041,1.181,0xffeca2,true);
 }
+
+// Timed service vessels only enter the two closed water strips. Their long
+// elliptical course never meets a bridge, pier or player collision surface.
+export function saltTraffic(m,t,cam,software,visible){
+  const ivory=0xe5e7d9,dark=0x1c3944,metal=0x475e66;
+  for(const side of [-1,1]){
+    const a=t*.083+(side>0?.45:3.22);
+    const x=Math.cos(a)*16,z=side*149+Math.sin(a)*75;
+    const yaw=Math.atan2(75*Math.cos(a),-16*Math.sin(a));
+    const r=(x-cam.x)**2+(z-cam.z)**2;
+    if(r>(software?390:690)**2||!visible({x,z},19))continue;
+    const near=r<(software?126:245)**2;
+    m.setOrigin(x,.32+Math.sin(t*1.67)*.118,z,yaw,.018*Math.cos(t*1.9),.028*Math.sin(t*1.4));
+    const color=side>0?0xf69138:0x2ca7ab;
+    for(const s of [-1,1]){
+      const point=(X,Y,d)=>m.pos(X,Y,s*2.71+d);
+      for(const k of [-1,1]){
+        m.quad(point(-9,-.34,k*.61),point(10,-.34,k*.71),point(11,1.62,k*1.08),point(-9.5,1.62,k*1.08),dark);
+        m.tri(point(10,-.34,k*.71),point(12,1.71,0),point(11,1.62,k*1.08),color);
+        m.quad(point(-9.5,1.62,k*1.08),point(11,1.62,k*1.08),point(11,1.91,k*1.08),point(-9.5,1.91,k*1.08),color);
+      }
+      m.quad(point(-9,-.32,-.62),point(-9,-.32,.62),point(-9.5,1.62,1.08),point(-9.5,1.62,-1.08),metal);
+      m.box(0,1.92,s*2.71,21.91,.27,2.2,ivory);
+    }
+    m.box(.11,2.02,0,19.64,.51,7.57,ivory);
+    m.box(-.39,2.551,0,16.5,.722,6.66,ivory);
+    m.box(-.34,3.45,0,16.39,1.19,6.43,0x244356);
+    m.box(-.61,4.17,0,17.65,.319,6.91,color);
+    m.box(4.48,4.96,0,4.75,1.31,5.93,0x405f6c);
+    m.box(4.54,5.743,0,5.4,.334,6.38,ivory);
+    if(near){
+      m.cone(2.875,5.919,0,.281,.074,3.14,metal,6);
+      m.box(2.88,7.285,0,.17,.099,2.21,ivory);
+      m.box(2.88,9.073,0,.23,.212,.212,0xffbe59);
+      for(const s of [-1,1]){
+        m.box(4.841,5.1,2.99*s,3.641,.281,.124,0x94b9bf);
+        m.box(6.912,5.069,1.426*s,.107,.502,2.58,0x87b3bb);
+        m.box(-.302,3.554,3.23*s,15.973,.381,.079,0x568691);
+        for(let j=0;j<11;j++)m.box(-8.11+j*1.559,3.436,3.294*s,.144,1.218,.154,ivory);
+        m.beam([-9.484,3.19,3.74*s],[10.413,3.19,3.74*s],.071,metal);
+        m.beam([-9.484,2.76,3.74*s],[10.413,2.76,3.74*s],.046,metal);
+        for(let j=0;j<11;j++)m.beam([-9.48+j*1.98,2.21,3.743*s],[-9.48+j*1.98,3.23,3.743*s],.054,metal);
+        for(let j=0;j<4;j++)m.box(-1.575-j*1.819,4.665,s*2.44,1.448,.644,.883,0xf1a142,true);
+        m.box(2.749,5.94,s*2.562,.442,.196,.341,s>0?0xff5341:0x93ffba);
+      }
+    }
+    // Separate origin keeps foam flat as the hull pitches and rolls.
+    m.setOrigin(x,.157,z,yaw);
+    for(const s of [-1,1])for(let j=0;j<(near?17:6);j++){
+      const k=(j/(near?17:6)+t*.214)%1;
+      const u=-8.357-24*k,v=(2.41+5.21*k+Math.sin(42*k)*.54)*s;
+      m.tri(m.pos(u,0,v),m.pos(u-2.75,.011,v+.37*s),m.pos(u-1.33,0,v+1.37*s),j%2?0xa1c2ba:0xd5e1ce);
+    }
+  }
+  m.setOrigin(0,0,0);
+}

@@ -12,6 +12,29 @@ export function saltBox(xyz,start=0,end=xyz.length){
   return {x:(x0+x1)*.5,y:(y0+y1)*.5,z:(z0+z1)*.5,
     w:(x1-x0)*.5,h:(y1-y0)*.5,d:(z1-z0)*.5,start,end};
 }
+
+// A full Ashfall tile can hold thousands of triangles even when just its
+// front corner is visible. Consecutive spatial runs use typed array views,
+// retaining the exact vertices and UVs of each face without copying them.
+export function frontSections(source){
+  if(source.sections)return source.sections;
+  const {xyz,rgb,uv,ground}=source,sections=[];
+  const length=xyz.length,limit=9*(ground?224:336);
+  for(let first=0;first<length;){
+    const x=xyz[first],z=xyz[first+2];
+    let end=first+9*(ground?40:76);
+    while(end<length&&end-first<limit&&Math.abs(x-xyz[end])<33&&Math.abs(z-xyz[end+2])<29)end+=9*2;
+    end=Math.min(length,end);
+    const a=xyz.subarray(first,end);
+    const part={xyz:a,rgb:rgb.subarray(first/3,end/3),ground,bounds:saltBox(a)};
+    if(uv)part.uv=uv.subarray(first/3*2,end/3*2);
+    sections.push(part);
+    first=end;
+  }
+  source.sections=sections;
+  return sections;
+}
+
 export class SaltSight {
   constructor(){this.planes=new Float64Array(5*7);}
   turn(cam){
@@ -163,6 +186,13 @@ export function saltScenery(map,tiles,bridge,software){
     }
     list.push(batch);
   };
+  const visibleDetailed=(b,list)=>{
+    if(!b?.xyz.length)return;
+    if(!map.trench||b.xyz.length<9*784){visible(b,list);return;}
+    b.bounds??=saltBox(b.xyz);
+    if(sight.check(b.bounds)<0)return;
+    for(const piece of frontSections(b))visible(piece,list);
+  };
   // Conservative bounds for deciding whether high detail is needed.
   for(const t of tiles){
     t.shell={x:t.x,y:t.y+20,z:t.z,w:84,h:102,d:84};
@@ -209,7 +239,7 @@ export function saltScenery(map,tiles,bridge,software){
     sight.turn(cam);eye=cam;
     terrain.length=props.length=0;
     const limited=software&&quality==='low';
-    const range=limited?770:software?(quality==='ultra'?1240:995):quality==='ultra'?2050:quality==='low'?1260:1610;
+    const range=limited?770:software?(quality==='ultra'?1320:1060):quality==='ultra'?2150:quality==='low'?1260:1780;
     result.range=range;
     const limit=limited?138:software?170:quality==='low'?215:quality==='ultra'?428:344;
     const horizon=limited?192:quality==='ultra'?310:244;
@@ -217,6 +247,7 @@ export function saltScenery(map,tiles,bridge,software){
     const dz=Math.max(0,Math.abs(cam.z)-285);
     const farDeck=bridge?.distant&&cam.x*cam.x+dz*dz>bridgeRange*bridgeRange;
     visible(farDeck?bridge.distant:bridge,props);
+    if(bridge?.rim)for(const batch of bridge.rim)visible(batch,props);
     if(bridge?.sea)for(const batch of bridge.sea){
       const b=batch.bounds??=saltBox(batch.xyz);
       if((cam.x-b.x)**2+(cam.z-b.z)**2<(range+b.d)**2)visible(batch,props);
@@ -234,11 +265,11 @@ export function saltScenery(map,tiles,bridge,software){
       frontGroundEdit(map,t,SaltMesh);
       const far=software?r2>horizon*horizon:r2>(quality==='ultra'?640:quality==='low'?360:474)**2;
       if(far)t.horizon??=saltHorizon(map,t);
-      visible(far?t.horizon:t.land,terrain);
+      visibleDetailed(far?t.horizon:t.land,terrain);
       if(r2>range*range||sight.check(t.shell)<0)continue;
       if(t.boards&&r2<(software?172:quality==='ultra'?407:296)**2){
-        if(r2<(software?(limited?72:107):quality==='low'?132:219)**2)visible(t.trim??=t.boards(true),props);
-        else visible(t.timber??=t.boards(false),props);
+        if(r2<(software?(limited?72:107):quality==='low'?132:219)**2)visibleDetailed(t.trim??=t.boards(true),props);
+        else visibleDetailed(t.timber??=t.boards(false),props);
       }else if(t.boards)t.trim=null;
       if(t.rubble&&!far)visible(t.rubble,props);
       if(t.quay&&Math.abs(t.x)===50&&r2<(software&&!cam.overview?219:410)**2){
@@ -248,13 +279,13 @@ export function saltScenery(map,tiles,bridge,software){
       if(t.paint&&r2<Math.max(limit,222)**2)visible(t.paint,props);
       if(quality!=='low'&&t.understory&&!cam.overview&&r2<(software?83:quality==='ultra'?192:146)**2){
         t.verge??=t.understory();
-        visible(t.verge,props);
+        visibleDetailed(t.verge,props);
       }
       if(software&&r2<limit*limit&&t.make){
         closeTile(t,cam,quality);
       }else if(r2<limit*limit){
         t.fine??=t.make(true);
-        visible(t.fine,props);
+        visibleDetailed(t.fine,props);
       }else if(software&&r2>357*357&&t.trees?.length>4){
         if(limited)visible(t.sparse??=t.make(false,t.blocks,t.trees,6),props);
         else visible(t.distant??=t.make(false,t.blocks,t.trees,4),props);

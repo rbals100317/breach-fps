@@ -36,8 +36,8 @@ export function frontAudio(settings){
   function update(game){
     if(!rack||!settings.volume)return;
     const p=game.player,c=p.car,t=ctx.currentTime;
-    const ratio=c?Math.abs(c.speed)/c.top:0;
-    motor.gain.setTargetAtTime(c?.037+.031*ratio:0,t,.095);
+    const ratio=c?.top>0?Math.abs(c.speed)/c.top:0;
+    motor.gain.setTargetAtTime(c?.fixed?.008:c?.037+.031*ratio:0,t,.095);
     if(c){
       const base=c.type==='vector'?38:c.type==='scout'?65:48;
       purr.frequency.setTargetAtTime(base*(1+ratio*1.42),t,.075);

@@ -62,15 +62,15 @@ test('every HQ and flag can route to all seven destinations at full vehicle clea
     }
   }
 });
-test('64 distinct actors including one local player, 16 squads, 24 vehicles and 9 supply stations',()=>{
+test('128 distinct actors including one local player, 32 squads, 24 vehicles and 9 supply stations',()=>{
   const m=world();check(m);
   assert.equal(m.actors.filter(a=>!a.bot).length,1);
-  assert.equal(m.actors.length,64);
-  assert.equal(new Set(m.actors.map(a=>a.id)).size,64);
+  assert.equal(m.actors.length,128);
+  assert.equal(new Set(m.actors.map(a=>a.id)).size,128);
   for(const team of [0,1]){
     const members=m.actors.filter(a=>a.team===team);
-    assert.equal(members.length,32);
-    for(let s=0;s<8;s++)assert.equal(members.filter(a=>a.squad===s).length,4);
+    assert.equal(members.length,64);
+    for(let s=0;s<16;s++)assert.equal(members.filter(a=>a.squad===s).length,4);
     for(const type of Object.keys(FRONT.rides))assert.equal(m.cars.filter(c=>c.team===team&&c.type===type).length,3);
   }
   assert.equal(m.depots.length,9);
@@ -104,13 +104,13 @@ test('contested flags freeze, uncontested flags transfer, tickets drain only on 
   const b=m.actors.find(a=>a.team&&!a.car);
   spawnAt(b,1,0);m.capture(3);assert.ok(z.busy);assert.equal(z.bar,0);
   spawnAt(b,92,0);m.capture(8);assert.equal(z.owner,0);assert.equal(p.captures,1);
-  assert.ok(m.tickets[1]<520);assert.equal(m.tickets[0],520);
+  assert.ok(m.tickets[1]<FRONT.tickets);assert.equal(m.tickets[0],FRONT.tickets);
   spawnAt(p,-95,0);spawnAt(b,0,0);m.capture(8);assert.equal(z.owner,-1);
   m.capture(8);assert.equal(z.owner,1);assert.equal(b.captures,1);
 });
 test('respawn is timed and losing a chosen flag falls back to HQ',()=>{
-  const m=world(),p=m.player,b=m.actors[33];p.shield=0;
-  m.hurt(p,120,b);assert.equal(p.alive,false);assert.equal(m.tickets[0],519);
+  const m=world(),p=m.player,b=m.actors[FRONT.teamSize+1];p.shield=0;
+  m.hurt(p,120,b);assert.equal(p.alive,false);assert.equal(m.tickets[0],FRONT.tickets-1);
   assert.equal(m.pickSpawn(4),false);assert.equal(m.pickSpawn(2),true);
   m.zones[2].busy=true;assert.equal(m.spawnPoint(),SALT.bases[0]);
   assert.equal(m.pickSpawn(-1),true);
@@ -268,34 +268,34 @@ test('hot sector rotates, respects commands and requires twelve uninterrupted se
   m.time=SURGE.first-.1;surgeTick(m,.1,SALT.radius);assert.equal(s.id,-1);
   m.time=SURGE.first;surgeTick(m,.1,SALT.radius);assert.equal(s.id,3);
   assert.equal(m.focus,z);m.order(5);assert.equal(m.focus.id,5);assert.equal(m.assign(m.actors[1]),5);
-  assert.equal(m.assign(m.actors[8]),3);assert.equal(m.assign(m.actors[40]),3);
+  assert.equal(m.assign(m.actors[8]),3);assert.equal(m.assign(m.actors[FRONT.teamSize+8]),3);
   Object.assign(z,{owner:0,busy:false,count:[1,0]});spawnAt(p,z.x,z.z);
   surgeTick(m,10,SALT.radius);assert.equal(s.progress,10);
   z.busy=true;surgeTick(m,.1,SALT.radius);assert.equal(s.progress,0);
-  z.busy=false;surgeTick(m,11.9,SALT.radius);assert.equal(m.tickets[1],520);
-  surgeTick(m,.1,SALT.radius);assert.equal(m.tickets[1],502);assert.equal(p.points,120);
+  z.busy=false;surgeTick(m,11.9,SALT.radius);assert.equal(m.tickets[1],FRONT.tickets);
+  surgeTick(m,.1,SALT.radius);assert.equal(m.tickets[1],FRONT.tickets-SURGE.bonus);assert.equal(p.points,120);
   assert.equal(s.id,-1);assert.deepEqual(s.wins,[1,0]);
   m.time=s.until;surgeTick(m,.1,SALT.radius);assert.ok(s.id>=0&&s.id!==3);
   m.time=s.until;surgeTick(m,.1,SALT.radius);assert.equal(s.id,-1);
-  assert.equal(m.tickets[1],502);
+  assert.equal(m.tickets[1],FRONT.tickets-SURGE.bonus);
 });
 test('rescue is interruptible, refunds one ticket, keeps inventory and cannot be chained',()=>{
   const m=world(),p=spawnAt(m.player,-23,0),b=spawnAt(m.actors[1],-21,0);
-  const enemy=m.actors[32];m.time=5;b.charges=1;
-  m.hurt(b,100,enemy);assert.equal(m.tickets[0],519);assert.equal(surgePatient(m,p),b);
+  const enemy=m.actors[FRONT.teamSize];m.time=5;b.charges=1;
+  m.hurt(b,100,enemy);assert.equal(m.tickets[0],FRONT.tickets-1);assert.equal(surgePatient(m,p),b);
   assert.equal(surgePatient(m,enemy),null);m.human(p,.6,{aid:true});
   m.human(p,.1,{});assert.equal(p.aid,0);assert.equal(p.patient,null);
   for(let i=0;i<38;i++)m.human(p,FRONT.step,{aid:true});
   assert.equal(b.alive,false);m.human(p,FRONT.step,{aid:true});
   assert.equal(b.alive,true);assert.equal(b.health,55);assert.equal(b.charges,1);
-  assert.equal(p.rescues,1);assert.equal(p.points,90);assert.equal(m.tickets[0],520);
+  assert.equal(p.rescues,1);assert.equal(p.points,90);assert.equal(m.tickets[0],FRONT.tickets);
   m.hurt(b,120,enemy);assert.equal(b.alive,true);
   m.time=7;m.hurt(b,120,enemy);assert.equal(surgePatient(m,p),null);
   m.spawn(b,m.zones[0]);assert.equal(b.revived,false);
 });
 test('rescue requires a clear path and an unexpired respawn clock',()=>{
   const m=world(),p=spawnAt(m.player,-23,0),b=spawnAt(m.actors[1],-21,0);
-  m.time=3;m.hurt(b,100,m.actors[32]);
+  m.time=3;m.hurt(b,100,m.actors[FRONT.teamSize]);
   m.map=Object.create(map);m.map.clear=()=>false;
   assert.equal(surgePatient(m,p),null);m.map=map;
   surgeAid(m,p,true,.5,FRONT.tickets);assert.equal(p.patient,b);
@@ -318,7 +318,7 @@ test('effects memory cap protects bursts during busy frames',()=>{
   assert.ok(!m.fx.some(f=>f.type==='wreck'));
 });
 test('a match ends on zero tickets, time, or a tie and cannot keep ticking',()=>{
-  for(const [left,right,result] of [[0,10,1],[520,0,0],[20,20,-1],[25,19,0]]){
+  for(const [left,right,result] of [[0,10,1],[FRONT.tickets,0,0],[20,20,-1],[25,19,0]]){
     const m=world();
     m.tickets=[left,right];if(left&&right)m.tick=FRONT.seconds*30-1;
     m.step();assert.equal(m.winner,result);

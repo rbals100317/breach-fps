@@ -12,6 +12,9 @@ import {modelFactory} from './actors.js';
 import {placeGun} from './motion.js';
 import {FRONT_ARMS,FRONT_SERIES,frontEdition,frontGadget} from './front-kit.js';
 import {SaltMesh,saltRide,SaltStream,saltCanvas,saltSurface,saltSky,saltGround,saltTiles,saltMoving} from './front-art.js';
+import {FrontLights,FrontTreads} from './front-weather.js';
+import {mirageAtlas} from './mirage-art.js';
+import {MIRAGE_RIDES} from './mirage-siege.js';
 import {ashAtlas} from './ash-art.js';
 import {coastAtlas,coastMaterial} from './front-coast.js';
 import {SaltDeck,saltScenery} from './front-sight.js';
@@ -22,7 +25,8 @@ export function saltCamera(game,view,dt){
   let cam;
   if(view.overview){
     const a=view.fly*.042;
-    cam=game.map.trench?{x:-74+Math.sin(a)*10,y:41+Math.cos(a)*3,z:-42+Math.cos(a)*6,
+    cam=game.map.desert?{x:game.map.dir*(33+Math.sin(a)*17),z:-224+Math.cos(a)*16,y:39+Math.sin(a*.8)*5,
+      yaw:game.map.dir===1?.393+.13*Math.sin(a*.71):Math.PI-.393-.13*Math.sin(a*.71),pitch:-.214,fov:1.056,overview:true}:game.map.trench?{x:-74+Math.sin(a)*10,y:41+Math.cos(a)*3,z:-42+Math.cos(a)*6,
       yaw:.37+.17*Math.sin(a*.6),pitch:-.235,fov:1.07,overview:true}:{x:-136+Math.sin(a)*23,y:66+Math.sin(a*.51)*11,z:-122+Math.sin(a*.76)*27,
       yaw:.54+Math.sin(a*.72)*.11,pitch:-.235,fov:1.04,overview:true};
   }else if(c){
@@ -100,8 +104,9 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
   const foot=new SaltContact(),contact=new T.DataTexture(foot.data,256,256,T.RedFormat);
   contact.magFilter=contact.minFilter=T.LinearFilter;contact.needsUpdate=true;
   const patchBox={value:new T.Vector3()};
+  const lights=new FrontLights(T),emitters={value:lights.slots},atmosphere={value:true};
   const makeMat=road=>new T.ShaderMaterial({
-    side:T.DoubleSide,uniforms:{horizon:{value:horizon},land:{value:texture},facades:{value:atlas},clock,mood,grit:{value:grit},shade:{value:shade},patchBox,contact:{value:contact},groundPass:{value:road}},
+    side:T.DoubleSide,uniforms:{horizon:{value:horizon},land:{value:texture},facades:{value:atlas},clock,mood,emitters,atmosphere,grit:{value:grit},shade:{value:shade},patchBox,contact:{value:contact},groundPass:{value:road}},
     vertexShader:`
       attribute vec3 ink;
       varying vec2 facade;
@@ -124,7 +129,8 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
       uniform sampler2D land,facades,grit,shade,horizon,contact;
       uniform vec3 patchBox;
       uniform float clock,mood;
-      uniform bool groundPass;
+      uniform bool groundPass,atmosphere;
+      uniform vec4 emitters[4];
       const vec3 lightDir=vec3(.549,.326,.770);
       const vec3 amber=vec3(1.,.847,.63);
       vec3 skyMirror(vec3 r){
@@ -141,7 +147,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
         float glare=sunward*sunward;
         float facing=1.-smoothstep(42.,242.,depth);
         vec2 field=where.xz/vec2(1600.,1200.)+.5;
-        bool tide=where.y<.5&&abs(where.x)<=50.;
+        bool tide=${map.rules.water?'true':'false'}&&abs(where.y-.12)<.02&&abs(where.x)<=50.;
         if(tide){
           vec2 p=where.xz;
           vec2 flow=vec2(clock*.015,clock*.008);
@@ -182,7 +188,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
             vec3 bump=normalize(n+vec3(rough.b+grain.b,.0,rough.r+grain.r)*.118);
             float shine=max(0.,dot(reflect(-v,bump),lightDir));
             float turf=smoothstep(.025,.112,c.g-c.b);
-            float wetness=(1.-turf)*smoothstep(-.14,.32,macro.g);
+            float wetness=${map.desert?'0.':'(1.-turf)*smoothstep(-.14,.32,macro.g)'};
             float stone=.114*rough.r+.051*rough.g+.09*grain.b;
             float grass=.139*rough.g+.14*macro.r+.12*grain.r;
             c+=facing*mix(vec3(stone),vec3(1.,1.1,.63)*grass,turf);
@@ -230,7 +236,38 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
             }
           }
         }
-        float fog=1.-exp(-max(0.,depth)*.00026-depth*depth*.00000191);
+        if(atmosphere){
+          // Moving cloud cover sampled in world space. The offset with
+          // altitude carries shadows over walls and down the other side.
+          vec2 drift=vec2(clock*.0014,clock*.00053);
+          vec2 canopy=(where.xz-where.y*vec2(.51,.47))*.00193;
+          float cover=texture2D(grit,canopy+drift).g;
+          float shadeBand=smoothstep(.28,.73,cover);
+          c*=mix(vec3(.82,.861,.923),vec3(1.052,1.029,1.),shadeBand);
+          if(mood>1.5&&groundPass&&depth<56.&&${map.desert?'false':'true'}){
+            vec2 q=where.xz*1.37;
+            float id=fract(sin(dot(floor(q),vec2(63.13,47.08)))*7821.133);
+            vec2 center=fract(q)-(.26+.48*vec2(id,fract(id*12.03)));
+            float age=fract(clock*1.66+id*11.);
+            float ring=1.-smoothstep(.0,.045,abs(length(center)-age*.317));
+            c+=vec3(.117,.166,.188)*ring*(1.-age)*smoothstep(.65,1.,abs(n.y))*(1.-smoothstep(12.,56.,depth));
+          }
+        }
+        if(depth<254.){
+          for(int i=0;i<4;i++){
+            vec4 emitter=emitters[i];
+            if(abs(emitter.w)<.001)continue;
+            vec3 ray=emitter.xyz-where;
+            float d2=dot(ray,ray);
+            if(d2>661.)continue;
+            float facingLight=.237+.763*max(0.,dot(n,ray)*inversesqrt(max(.01,d2)));
+            float attenuation=max(0.,1.-d2*.00153)/(1.+d2*.044);
+            vec3 hue=emitter.w>0.?vec3(1.,.424,.137):vec3(.157,.763,1.);
+            c+=hue*(.276+c)*attenuation*facingLight*abs(emitter.w);
+          }
+        }
+        float density=mood>1.5?.00000208:atmosphere?.00000131:.00000188;
+        float fog=1.-exp(-max(0.,depth)*.00024-depth*depth*density);
         vec3 air=mix(vec3(.658,.775,.826),vec3(.984,.859,.659),glare*glare*.74);
         if(mood>1.5){
           c=c*vec3(.78,.882,.961)+vec3(.02,.02,.043);
@@ -245,6 +282,13 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
           c=mix(c,vec3(lum),.13);
           air=mix(air,vec3(.839,.753,.644),.292);
           c+=vec3(.045,.032,.021)*sunward*sunward;
+        }
+        if(${map.desert?'true':'false'}){
+          vec3 dust=mix(vec3(.915,.773,.581),vec3(.994,.835,.628),glare);
+          air=mix(air,dust,mood>1.5?.28:.67);
+          float sand=texture2D(grit,where.xz*.0027+vec2(clock*.003,clock*-.0011)).r;
+          fog+=smoothstep(45.,329.,depth)*.177*(.29+sand)*(1.-fog);
+          c=c*vec3(1.043,.986,.94)+vec3(.031,.025,.016)*sunward;
         }
         c=mix(c,air,fog);
         c+=amber*pow(sunward,25.)*(mood<.5?.037:mood>1.5?.007:.092);
@@ -298,6 +342,8 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
     },
     render(width,height,cam,batches,dynamic,model,settings,time,game,scale){
       clock.value=time;
+      atmosphere.value=settings.quality!=='low'&&scale>.765;
+      lights.update(game,cam,settings.quality,scale,settings.dim);
       if(foot.update(game,cam,settings.quality,scale,mood.value))contact.needsUpdate=true;
       patchBox.value.set(foot.x,foot.z,foot.on?1:0);
       if(shadows.sync(map))shade.needsUpdate=true;
@@ -332,15 +378,15 @@ export function saltView(map,canvas,back,settings){
   // browser only has to scale one 3D layer, including on a software display.
   const texture=saltSurface(map),skyc=context?back.getContext('2d',{alpha:false}):null;
   back.hidden=!context;
-  let light=settings.light||'day',sky=saltSky(light,!context,map.trench);
-  const sheet=map.trench?ashAtlas(saltCanvas):coastAtlas(saltCanvas);
+  let light=settings.light||'day',sky=saltSky(light,!context,map.desert?'dust':map.trench);
+  const sheet=map.desert?mirageAtlas(saltCanvas):map.trench?ashAtlas(saltCanvas):coastAtlas(saltCanvas);
   let kit=null;
   const raster=context?null:new SaltRaster(canvas,texture,sheet,true);
   if(raster&&light!=='day')raster.setLight(light,texture,sheet);
   let shadows=new SaltShade(map,raster);
   const gpu=context?saltGL(canvas,context,texture,sheet,map,()=>kit??=modelFactory(THREE,null,FRONT_SERIES,frontEdition),shadows,sky):null;
   gpu?.setLight(light);
-  const {tiles,bridge}=saltTiles(map),stream=new SaltStream();
+  const {tiles,bridge}=saltTiles(map),stream=new SaltStream(),tracks=new FrontTreads();
   saltGround(map,tiles);
   const batches=saltScenery(map,tiles,bridge,!gpu),metrics={staticDraws:0,triangles:0,reused:0};
   // The deployment screen can prime a rig while idle. Fallback snapshots
@@ -352,7 +398,7 @@ export function saltView(map,canvas,back,settings){
   let hasBackdrop=false;
   function setLight(mode){
     if(mode===light)return;
-    light=mode;sky=saltSky(light,!context,map.trench);
+    light=mode;sky=saltSky(light,!context,map.desert?'dust':map.trench);
     if(gpu)gpu.setLight(light,sky);
     else{
       raster.setLight(light,texture,sheet);
@@ -427,8 +473,9 @@ export function saltView(map,canvas,back,settings){
       else if(['mine','c4','dynamite'].includes(code))frontGadget(prop,code,0,false);
       else if(code==='orb')saltOrbCase(prop,true);
       else if(code==='arc')saltLauncher(prop);
-      else if(Object.hasOwn(FRONT.rides,code)){
-        const c={...FRONT.rides[code],x:0,z:0,y:0,yaw:0,type:code,team:0,odometer:0,speed:0,arcAt:0,studio:true};
+      else if(Object.hasOwn(FRONT.rides,code)||Object.hasOwn(MIRAGE_RIDES,code)){
+        const spec=MIRAGE_RIDES[code]||FRONT.rides[code];
+        const c={...spec,x:0,z:0,y:0,yaw:0,type:spec.chassis||code,model:code,team:0,odometer:0,speed:0,arcAt:0,studio:true};
         saltRide(prop,c,true,0,{height:()=>0});
       }else return null;
       const mesh=saltDisplayMesh(THREE,prop.pack());
@@ -494,7 +541,10 @@ export function saltView(map,canvas,back,settings){
     for(const b of batches.props)metrics.triangles+=b.xyz.length/9;
     const cast=gpu?.cast.draw(game,cam,batches.sight,quality,view.scale);
     metrics.actors=cast?.size||0;metrics.width=rw;metrics.height=rh;
-    const dynamic=saltMoving(game,cam,!gpu,stream,cast,batches.sight),p=game.player,time=game.time;
+    saltMoving(game,cam,!gpu,stream,cast,batches.sight,detail);
+    tracks.draw(stream,game,cam,detail==='low');
+    const dynamic=stream.pack(),p=game.player,time=game.time;
+    metrics.moving=dynamic.xyz.length/9;metrics.total=metrics.triangles+metrics.moving;
     let model=null;snapshot=null;
     if(!cam.overview&&!p.car&&p.alive&&p.launcher){
       prime('arc');

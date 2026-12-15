@@ -1,3 +1,4 @@
+import {FRONT_ROSTER} from './front-roster.js';
 import {frontDig} from './front-earth.js';
 // Fixed-clock rules used exclusively by FRONTLINE.
 export const SURGE_AI={
@@ -59,7 +60,7 @@ export function surgeRally(g){
     const d=g.distance(mate,goal);
     if(d>=rank)continue;
     let safe=true;
-    for(let j=32;j<64;j++){
+    for(let j=FRONT_ROSTER.teamSize;j<g.actors.length;j++){
       const enemy=g.actors[j];
       if(enemy.alive&&Math.abs(enemy.x-mate.x)<36&&g.distance(mate,enemy)<36){safe=false;break;}
     }
@@ -86,8 +87,8 @@ function surgeCanAid(g,a,b){
 export function surgePatient(g,a){
   let best=null,d=SURGE.reach;
   if(!a.alive||a.car||g.finished)return null;
-  const start=a.team*32;
-  for(let i=start;i<start+32;i++){
+  const start=a.team*FRONT_ROSTER.teamSize;
+  for(let i=start;i<start+FRONT_ROSTER.teamSize;i++){
     const b=g.actors[i];
     if(!surgeCanAid(g,a,b))continue;
     const r=g.distance(a,b);
@@ -110,7 +111,7 @@ export function surgeAid(g,a,held,dt,max){
     Object.assign(b,{alive:true,revived:true,health:55,respawn:0,shield:g.time+1.1,
       target:null,way:null,navAt:0,orderAt:0,move:0,crouch:false,jump:0,vy:0,slowed:0,healed:g.time});
     a.points+=90;a.rescues++;a.patient=null;a.aid=0;g.stats.rescues++;
-    g.tickets[a.team]=Math.min(max,g.tickets[a.team]+1);
+    if(a.team!==g.siege?.defend)g.tickets[a.team]=Math.min(max,g.tickets[a.team]+1);
     g.emit('rescue',a,b);
     if(!a.bot)g.note(b.name+' 구조   +90',1.5);
     if(!b.bot){g.squadSpawn=false;g.note(a.name+'의 구조로 전선 복귀',1.8);}

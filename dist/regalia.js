@@ -113,3 +113,63 @@ export function castCuffs(a,k,elbow,wrist,ally,variant){
   for(let i=0;i<4;i++)a.box(x+k*.037,y+.041,z-.072+i*.026,.029,.025,.016,i===0?pack:ink,[0,0,.22*k]);
 }
 
+
+// Frontline's weather shell is batched into the existing torso and helmet.
+// Keep the radio on one side and a different silhouette on each pack.
+export function frontWardrobe(body,head,ally,v){
+  const {box,link,contour}=body;
+  const {accent,band,edge,trim,vest,pack}=CAST_COLORS[+!ally];
+  const dark=0x17232a,slate=0x37454b,reed=ally?0x647f84:0x94765a;
+  const seam=ally?0x8d9fa5:0xc1a58a;
+  // Layered storm seal, high at the back, folded open under the chin.
+  contour([[.377,0,-.033,.311,.302,.77,.023],[.409,0,-.029,.382,.342,.83,.04],
+    [.439,0,-.023,.389,.332,1,.027],[.455,0,-.019,.347,.306,.73,.02],
+    [.481,0,-.018,.318,.289,.92,.019]],reed,12,.68);
+  for(const s of [-1,1]){
+    link([s*.151,.486,-.124],[s*.021,.412,-.206],.018,.013,vest);
+    link([s*.136,.476,-.15],[s*.038,.43,-.205],.005,.005,trim);
+    // Shoulder webbing passes through a double rectangular buckle.
+    link([s*.177,.48,-.11],[s*.155,.31,-.216],.041,.041,slate);
+    link([s*.171,.453,-.15],[s*.15,.311,-.235],.015,.012,reed);
+    box(s*.156,.324,-.233,.063,.056,.024,trim,[0,s*.22,0]);
+    box(s*.155,.324,-.248,.047,.036,.012,dark,[0,s*.22,0]);
+    box(s*.154,.323,-.254,.031,.01,.006,accent);
+    for(let i=0;i<4;i++)box(s*(.182-i*.003),.37+i*.018,-.206+i*.012,.008,.004,.006,seam);
+    // Weatherproof cover over each ear, with a tiny cord and enamel snap.
+    head.link([s*.141,.08,-.018],[s*.077,.017,-.116],.009,.006,dark);
+    head.link([s*.085,.023,-.117],[s*.034,.008,-.15],.008,.008,trim);
+    head.box(s*.052,.042,-.146,.042,.045,.032,vest,[0,-s*.48,0]);
+    for(let j=0;j<3;j++)head.box(s*.05,.032+j*.011,-.165,.031,.004,.01,j?slate:accent,[0,-s*.48,0]);
+    head.link([s*.018,.077,-.166],[s*.082,.083,-.127],.005,.004,reed);
+    if(v===2){
+      head.box(s*.068,.237,-.121,.036,.05,.028,pack,[-.51,-s*.35,s*.27]);
+      head.box(s*.064,.24,-.139,.028,.025,.013,accent,[-.51,-s*.35,s*.27]);
+      head.box(s*.062,.245,-.148,.023,.006,.004,edge,[-.51,-s*.35,s*.27]);
+      box(s*.194,.234,.219,.066,.17,.119,reed);
+      for(const y of [.183,.271])box(s*.196,y,.219,.074,.022,.129,dark);
+      box(s*.083,.391,.306,.022,.06,.015,trim);
+    }else if(v===1){
+      // Cloth edging running over the hood, tied at the shoulder.
+      head.link([s*.085,.197,-.124],[s*.069,.262,-.09],.009,.008,trim);
+      head.link([s*.069,.262,-.09],[s*.035,.292,-.04],.008,.006,reed);
+      link([s*.208,.427,.161],[s*.141,.295,.264],.03,.019,dark);
+      box(s*.151,.35,.264,.031,.052,.02,accent);
+      for(let i=0;i<4;i++)box(s*(.038+i*.032),.357+i*.014,.273-i*.012,.016,.006,.009,seam);
+    }else{
+      head.box(s*.07,.219,-.091,.047,.014,.021,accent,[.11,-s*.5,-s*.34]);
+      head.link([s*.062,.223,-.074],[s*.043,.266,.004],.008,.008,trim);
+      link([s*.099,.233,.288],[s*.103,.046,.287],.021,.021,reed);
+      box(s*.105,.131,.306,.033,.033,.016,accent);
+    }
+  }
+  // Off-centre communications module and a long flexible lead.
+  box(.174,.38,.17,.078,.166,.077,dark);
+  box(.173,.424,.178,.083,.035,.081,reed);
+  box(.175,.419,.221,.041,.009,.007,band);
+  link([.179,.427,.166],[.187,.652,.182],.011,.007,slate);
+  link([.187,.652,.182],[.192,.705,.195],.008,.007,dark);
+  box(.192,.704,.195,.011,.02,.011,band);
+  head.box(0,.034,-.157,.047,.037,.023,dark,[.21,0,0]);
+  head.box(0,.035,-.172,.022,.013,.007,accent);
+  for(let t=-1;t<=1;t++)head.box(t*.011,.062,-.167,.006,.014,.006,slate);
+}

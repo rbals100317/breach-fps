@@ -1,3 +1,5 @@
+import {frontWeather,frontPlumes} from './front-weather.js';
+import {frontRanking} from './front-roster.js';
 import {SURGE,surgePatient,surgeRally} from './front-surge.js';
 import {saltFireCloud} from './front-bursts.js';
 import {SALT} from './saltwind.js';
@@ -17,13 +19,14 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
   const front=canvas.getContext('2d'),fire=saltFireCloud(saltCanvas,saltProject);
   let g=board.getContext('2d'),w=1600,h=1200;
   let activeMap=null,radarBounds=null;
+  const plumes=frontPlumes(saltCanvas,saltProject);
   const textCache=new Map();
   // Bound the label cache. Scores and timers update in the separate top strip.
   const labels=new Set([...Object.values(FRONT_ARMS).map(a=>a.name),'아크 브레이커','아크 런처','보조무기','100 HP','구급차','장갑 수송차','벡터 전차','지뢰',
     '1 / 5 명','2 / 5 명','3 / 5 명','4 / 5 명','5 / 5 명','1 / 3 명','2 / 3 명','3 / 3 명','/ 120','/ 90',
     'X   구조물','X   구조물 손상','E  하차      Shift  가속      Space  제동','좌클릭 주포    우클릭 확대    X 아크    E 하차','준비', 'TIDE','EMBER','보급','Q 지뢰','F 의료','G 충격','X 아크','주무기','보조무기',
     '출격 보호','보급 구역','1 / 2 명','2 / 2 명','R','100 HP','185 HP','정찰 버기',
-    '32 vs 32    ·    0 처치   0 점령','거점 7곳   /   M으로 분대 집결지 선택','M   전술 지도','A','B','C','D','E','F','G','N','+',
+    '64 vs 64    ·    0 처치   0 점령','거점 7곳   /   M으로 분대 집결지 선택','M   전술 지도','A','B','C','D','E','F','G','N','+',
     'TAB   점수판     /     ESC   메뉴','TIDE    /    A 분대','km/h','620 m','345 m','1  /  2',
     'E  하차      Shift  가속      Space  제동','E  승차     Q  지뢰     F  의료 가방']);
   const font=(size,bold)=>bold+' '+size+'px Arial,"Noto Sans CJK KR","Malgun Gothic",sans-serif';
@@ -103,13 +106,13 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     const y=map.height(x-800,z-600);
     const slope=map.height(x-795,z-595)-y;
     const shade=Math.max(0,Math.min(49,9+y*.31+slope*4+(y%6<.43?9:0)))|0;
-    pixels[at++]=24+shade;pixels[at++]=46+shade;pixels[at++]=54+shade;pixels[at++]=255;
+    pixels[at++]=(map.desert?76:24)+shade;pixels[at++]=(map.desert?57:46)+shade;pixels[at++]=(map.desert?40:54)+shade;pixels[at++]=255;
   }
   raster.putImageData(image,0,0);
   g.imageSmoothingEnabled=false;g.drawImage(relief,0,0,1600,1200);g.imageSmoothingEnabled=true;
   for(const t of map.trees)ring(t.x+800,t.z+600,t.h*.43,'#153f3b9e');
-  if(!map.trench)rect(750,0,100,1200,'#195a70');
-  else for(const r of map.cuts){
+  if(!map.trench&&!map.desert)rect(750,0,100,1200,'#195a70');
+  else if(map.trench)for(const r of map.cuts){
     line(r.x+800,r.z+600,r.u+800,r.v+600,'#110e0bd4',10);
     line(r.x+800,r.z+600,r.u+800,r.v+600,'#e0ad6f',5);
   }
@@ -141,7 +144,7 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     const scale=small?width/(p.car?620:345):width/1600;
     const oX=x+width/2-(small?p.x*scale:0),oZ=y+height/2-(small?p.z*scale:0);
     const X=a=>oX+scale*a.x,Z=a=>oZ+scale*a.z;
-    const fontScale=brief?2:small?.66:Math.min(1.23,width/600+.15),r=15*fontScale;
+    const fontScale=brief?(map.desert?1.47:map.trench?1.63:2):small?.66:Math.min(1.23,width/600+.15),r=15*fontScale;
     g.save();g.beginPath();g.rect(x,y,width,height);g.clip();
     rect(x,y,width,height,ink);
     // Crop before scaling so the minimap never resamples the whole valley.
@@ -174,6 +177,7 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       for(const c of game.cars){
         if(!inside(c)||c.hp<=0||c.team&&game.distance(c,p)>98)continue;
         g.save();g.translate(X(c),Z(c));g.rotate(c.yaw);
+        if(c.fixed)ring(0,0,6.5,team(c.team),1.7);
         rect(-5,-3.3,10,6.6,ink);rect(-4,-2.3,8,4.6,c.driver?team(c.team):'#b7dbdc');
         g.restore();
       }
@@ -188,7 +192,10 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     for(const z of game.zones){
       if(!inside(z))continue;
       const selected=brief?z.id===site:!p.alive?z.id===game.spawnId:z.id===game.command;
-      if(!brief&&game.surge.id===z.id){
+      if(z.unlocked){
+        ring(X(z),Z(z),r+7,gold,2);
+        if(!small&&(!brief||z.id===3))text(game.siege.attack?'수비':'공격',X(z),Z(z)-r-16,12,gold);
+      }else if(!brief&&game.surge.id===z.id){
         ring(X(z),Z(z),r+7,gold,2);
         if(!small)text('격전지',X(z),Z(z)-r-16,12,gold);
       }
@@ -196,8 +203,10 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       if(!small){
         const label=brief?z.name:(z.id+1)+'  '+z.name;
         const extent=(z.name.length*6+18)*fontScale;
-        rect(X(z)-extent,Z(z)+r+6*fontScale,extent*2,18*fontScale,'#091724df');
-        text(label,X(z),Z(z)+r+15.5*fontScale,11*fontScale,selected?gold:white);
+        const above=(map.desert||map.trench)&&z.z<0;
+        const cy=Z(z)+(above?-1:1)*(r+15.5*fontScale);
+        rect(X(z)-extent,cy-9*fontScale,extent*2,18*fontScale,'#091724df');
+        text(label,X(z),cy,11*fontScale,selected?gold:white);
       }
     }
     if(!brief){
@@ -246,17 +255,18 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       rect(origin,0,lw,41,panel);rect(origin,39,lw,3,'#445565');
       const bar=lw*game.tickets[i]/FRONT.tickets;
       rect(origin+(i?0:lw-bar),39,bar,3,color);
-      text(Math.ceil(game.tickets[i]),origin+(i?32:lw-32),20,26,color);
+      text(game.siege?.defend===i?game.control[i]+'/4':Math.ceil(game.tickets[i]),origin+(i?32:lw-32),20,26,color);
       text(FRONT.team[i],origin+(i?lw-35:35),16,12,white);
-      text('거점 '+game.control[i],origin+(i?lw-35:35),29,10,muted);
+      text(game.siege?game.siege.attack===i?'공격 전력':'수비 거점':'거점 '+game.control[i],origin+(i?lw-35:35),29,10,muted);
     }
     rect(-52,0,104,42,'#081520f5');text(timer(game.remaining),0,21,22);
-    for(const z of game.zones)mark((z.id-3)*37,66,14,z,game.command===z.id);
+    for(const z of game.zones)mark((z.id-3)*37,66,14,z,game.command===z.id||!!z.unlocked);
   }
   function localZone(game){
     const p=game.player;
     return game.zones.find(z=>game.distance(p,z)<map.rules.radius);
   }
+  const unitLabels=[],unitPlaced=[];
   function pointers(game,cam,view){
     const p=game.player,target=game.focus,zone=localZone(game);
     const used=[];
@@ -270,6 +280,8 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       text(Math.round(d)+'m',at.x,at.y+26,11);
       used.push(at);
     }
+    const labels=unitLabels,placed=unitPlaced;
+    labels.length=placed.length=0;
     for(const a of game.actors){
       if(!a.alive&&!a.team&&!a.revived&&!p.car&&game.distance(a,p)<30&&a.respawn>game.time){
         const pt=saltProject(cam,w,h,a,1.39);
@@ -282,8 +294,18 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       const pt=saltProject(cam,w,h,view.poses?.[a.id]||a,a.car?a.car.h+.68:2.23+a.jump-(a.crouch?.4:0));
       if(!pt||pt.x<6||pt.x>w-6||pt.y<60||pt.y>h-12)continue;
       if(a.team&&(game.distance(a,p)>88||!game.visible(p,a)))continue;
+      pt.unit=a;pt.priority=pt.d+(a.team?0:!a.squad?-120:a.car?-25:47);
+      labels.push(pt);
+    }
+    // Keep squad mates and nearby opponents legible when columns converge.
+    labels.sort((a,b)=>a.priority-b.priority);
+    for(const pt of labels){
+      const a=pt.unit,x=pt.x,y=pt.y;
+      const dx=a.team?11:!a.squad||a.car?18:24,dy=a.team?9:14;
+      if(placed.some(u=>Math.abs(u.x-x)<dx&&Math.abs(u.y-y)<dy))continue;
+      if(used.some(u=>Math.abs(u.x-x)<25&&y>u.y-20&&y<u.y+37))continue;
+      placed.push(pt);
       const color=a.team?orange:a.squad?cyan:'#afff85';
-      const x=pt.x,y=pt.y;
       chevron(x,y,color);
       if(a.car||!a.squad&&!a.team&&pt.d<44){
         const k=a.car?a.car.hp/a.car.max:a.health*.01;
@@ -338,13 +360,14 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
         }
       }
     }
-    if(zone&&(zone.owner!==0||zone.busy||zone.bar>-.999)){
-      const label=zone.count[0]&&zone.count[1]?'교전 중':zone.owner===1?'중립화 중':'점령 중';
+    if(zone&&(game.siege?zone.unlocked||zone.owner!==0:zone.owner!==0||zone.busy||zone.bar>-.999)){
+      const label=game.siege?zone.unlocked?'아군 '+zone.count[0]+'   적 '+zone.count[1]:'다음 방어선':zone.count[0]&&zone.count[1]?'교전 중':zone.owner===1?'중립화 중':'점령 중';
       const y=Math.min(h*.5-62,Math.max(h*.24,h<555||w<900?134:172));
       rect(w*.5-112,y-20,224,44,panel);
       text(zone.code+'   '+zone.name+'   /   '+label,w*.5,y-3,14);
       rect(w*.5-94,y+13,188,4,'#657582');
-      rect(w*.5-94,y+13,188*Math.abs(zone.bar),4,zone.bar>0?orange:cyan);
+      if(game.siege)rect(w*.5-94,y+13,188*zone.progress,4,team(game.siege.attack));
+      else rect(w*.5-94,y+13,188*Math.abs(zone.bar),4,zone.bar>0?orange:cyan);
     }
   }
   function guide(game,cam,small){
@@ -354,7 +377,23 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     const turn=Math.atan2(Math.sin(bearing),Math.cos(bearing));
     const x=w/2,y=small?91:119;
     const s=game.surge;
-    if(s.id>=0){
+    if(game.siege){
+      const s=game.siege;
+      const active=s.open.map(i=>game.zones[i]);
+      const label=game.command>=0?z.code+' 집결':(s.attack?'수비':'공격')+'   '+Math.min(3,s.stage+1)+' / 3';
+      const width=active.length===2?268:228;
+      const left=x-width/2;
+      rect(left,y-14,width,29,'#081825e3');
+      heading(left+15,y,7,turn-Math.PI/2,gold);
+      text(label,left+30,y,12,gold,'left',800);
+      for(let i=0;i<active.length;i++){
+        const zone=active[i],u=left+106+i*81;
+        const tag=zone.code+(active.length===1?'  '+zone.name:'')+'  '+Math.floor(zone.progress*100)+'%';
+        text(tag,u,y,12,white,'left',800,active.length===2?74:119);
+        rect(u,y+12,active.length===2?72:116,2,'#607581');
+        rect(u,y+12,zone.progress*(active.length===2?72:116),2,team(s.attack));
+      }
+    }else if(s.id>=0){
       const sector=game.zones[s.id],active=s.side>=0;
       const hue=active?team(s.side):gold;
       const message=active?FRONT.team[s.side]+'  '+Math.floor(s.progress)+' / '+SURGE.hold+'초':sector.busy?'교전 중':'점령 후 12초 방어';
@@ -394,6 +433,21 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     const margin=small?13:26,low=h-margin;
     const width=Math.min(small?151:202,w*.224),height=width*.76;
     radarBounds={x:margin,y:low-height-29,width,height};
+    if(!small&&h>=660){
+      const y=radarBounds.y-57,bw=(width-12)/3;
+      rect(margin-2,y,width+4,50,'#071a25df');
+      for(let i=1;i<4;i++){
+        const b=game.actors[i],x=margin+4+(bw+2)*(i-1);
+        const tone=b.alive?(b.health<36?'#ffb56a':'#baf583'):muted;
+        const value=b.alive?b.car?b.car.hp/b.car.max:b.health*.01:0;
+        text(b.name,x+3,y+11,11,tone,'left');
+        if(b.alive&&b.car)text(b.car.fixed?'고정':'탑승',x+bw-4,y+11,10,cyan,'right');
+        const distance=b.alive?(b.car&&b.car===c?'동승':Math.round(game.distance(p,b))+' m'):Math.ceil(Math.max(0,b.respawn-game.time))+'초';
+        text(distance,x+3,y+29,11,b.alive?white:gold,'left');
+        rect(x+3,y+40,bw-8,3,'#4e5d65');
+        rect(x+3,y+40,(bw-8)*value,3,tone);
+      }
+    }
     rect(margin-2,radarBounds.y-2,width+4,height+33,panel);
     layout(game,radarBounds,'mini');
     text('M   전술 지도',margin+9,low-13,small?10:12,white,'left');
@@ -404,11 +458,16 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     if(c){
       text(c.name,-wide+17,-91,14,white,'left');
       text(c.riders.length+' / '+c.seats+' 명',-15,-91,12,muted,'right');
+      if(c.fixed){
+        text('고정식',-wide+17,-56,20,gold,'left');
+        text('E   하차',-15,-55,14,white,'right');
+      }else{
       text(Math.round(Math.abs(c.speed)*3.6),-wide+17,-56,33,white,'left');
       const breachSpeed=Math.abs(c.speed)*3.6;
       text('km/h',-wide+85,-51,12,breachSpeed>=SALT_CRASH.chip?gold:muted,'left');
       if(wide>200&&breachSpeed>=SALT_CRASH.chip)text(breachSpeed>=SALT_CRASH.collapse?'붕괴':'파손',-69,-53,12,gold,'left');
       text(c.speed<0?'R':c.speed>0?'D':'N',-16,-55,20,gold,'right');
+      }
     }else if(p.launcher){
       const delay=Math.max(p.arcAt,p.raised+SURGE.draw)-game.time;
       const state=!p.charges?'보급 필요':delay>0?delay.toFixed(1)+' s':'준비';
@@ -452,7 +511,7 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       const weapon=FRONT_MOUNTS[c.type],wait=Math.max(0,c.mainAt-game.time);
       const hot=c.overheat>game.time,auto=!!weapon.heat,ink=hot?orange:wait>.15?gold:cyan;
       rect(-wide,-158,wide,41,panel);
-      text('LMB   '+weapon.name,-wide+14,-141,12,white,'left');
+      text('LMB   '+(c.fixed?'대차량 아크':weapon.name),-wide+14,-141,12,white,'left');
       text(hot?'냉각 '+wait.toFixed(1):auto?'열 '+Math.round(100*c.heat)+'%':wait?wait.toFixed(1)+' s':'준비',-14,-141,12,ink,'right');
       rect(-wide+14,-126,wide-28,3,'#445768');
       rect(-wide+14,-126,(wide-28)*(auto?c.heat:Math.max(0,1-wait/weapon.rate)),3,auto&&c.heat>.76?orange:ink);
@@ -471,13 +530,14 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       if(c)line1='좌클릭 '+FRONT_MOUNTS[c.type].name+'   우클릭 확대   Z 정면   E 하차';
       const nearest=c?null:game.nearby(p);
       if(nearest)line1='E  '+nearest.name+' 탑승';
-      if(c?.type==='vector')line1='좌클릭 주포   우클릭 확대   X 아크   Z 정면   E 하차';
+      if(c?.fixed)line1='고정 포대    좌클릭 아크 포    우클릭 확대    E 하차';
+      else if(c?.type==='vector')line1='좌클릭 주포   우클릭 확대   X 아크   Z 정면   E 하차';
       if(p.launcher)line1='좌클릭   발사      X   장비 넣기';
       if(nearest||game.time<7||p.launcher)plate(w/2,h-(small?34:45),line1,nearest||p.launcher?cyan:white,small?11:13);
     }
     if(!small){
       rect(23,21,180,50,panel);text('TIDE    /    A 분대',35,37,13,cyan,'left');
-      text('32 vs 32    ·    '+p.kills+' 처치   '+p.captures+' 점령',35,56,12,white,'left');
+      text('64 vs 64    ·    '+p.kills+' 처치   '+p.captures+' 점령',35,56,12,white,'left');
       if(game.time<9){rect(w-202,17,185,28,panel);text('TAB   점수판     /     ESC   메뉴',w-26,31,12,white,'right');}
     }
     let n=0;
@@ -600,29 +660,47 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     }
     if(!death)plate(w*.5,box.y+box.height+58,'M   /   Esc    전장 복귀',gold,14);
   }
-  function scores(game){
-    rect(0,0,w,h,'#07131ee8');
-    const size=Math.min(1.2,w/1080,h/625);
+  function scores(game,page=0){
+    rect(0,0,w,h,'#041018ee');
+    const size=Math.min(1.42,w/1190,h/656);
+    const offset=page*32;
     g.save();g.translate(w*.5,h*.5);g.scale(size,size);
-    text('FRONTLINE    /    '+map.rules.title+'                  '+timer(game.remaining),0,-263,20,white);
-    for(const teamID of [0,1]){
-      const x=teamID?14:-514;
-      text(FRONT.team[teamID]+'     '+Math.ceil(game.tickets[teamID]),x,-212,24,team(teamID),'left');
-      text('거점  '+game.control[teamID]+'     격전지  '+game.surge.wins[teamID]+'     대원  32',x+494,-212,14,muted,'right');
-      const list=game.actors.filter(a=>a.team===teamID).sort((a,b)=>b.points-a.points||a.id-b.id);
+    text('FRONTLINE   /   '+map.rules.title,-566,-291,19,white,'left',900);
+    text(timer(game.remaining),0,-291,24,white);
+    text('64  VS  64     ·     '+(offset+1)+' – '+(offset+32)+'위',566,-291,16,gold,'right');
+    let mine;
+    for(const side of [0,1]){
+      const x=side?12:-568,tint=team(side),list=frontRanking(game,side);
+      if(!side)mine=list.indexOf(game.player)+1;
+      const live=list.reduce((n,a)=>n+Number(a.alive),0);
+      rect(x,-259,556,39,side?'#532e23':'#0e3f46');rect(x,-260,556,2,tint);
+      text(FRONT.team[side]+'   '+(game.siege?.defend===side?game.control[side]+'/4':Math.ceil(game.tickets[side])),x+14,-240,22,tint,'left',900);
+      text('거점  '+game.control[side]+'    '+(game.siege?game.siege.attack===side?'공격':'수비':'격전지  '+game.surge.wins[side])+'     생존  '+live+' / 64',x+543,-239,14,white,'right');
       for(let i=0;i<2;i++){
-        const X=x+i*254;
-        for(const [label,dx] of [['대원',12],['처치',76],['탈락',110],['점령',144],['구조',178],['점수',220]])
-          text(label,X+dx,-179,12,muted,dx===12?'left':'center');
+        const X=x+i*280;
+        for(const [label,dx] of [['#',17],['대원',36],['처치',102],['탈락',139],['점령',174],['구조',207],['점수',251]])
+          text(label,X+dx,-200,12,muted,dx===36?'left':'center');
         for(let j=0;j<16;j++){
-          const a=list[i*16+j],y=j*25-151;
-          rect(X,y-11,246,23,a.bot?'#173040b3':'#20645f');
-          text((a.alive?'':'× ')+a.name,X+12,y,13,a.alive?team(teamID):muted,'left');
-          [a.kills,a.deaths,a.captures,a.rescues,Math.round(a.points)].forEach((v,k)=>text(v,X+[76,110,144,178,220][k],y,13));
+          const pos=offset+i*16+j,a=list[pos],y=j*26-174;
+          const self=a===game.player,mate=!side&&!a.squad;
+          rect(X,y-12,276,24,self?'#e7c069':mate?'#205158':j%2?'#142938':'#10232f');
+          if(mate&&!self)rect(X,y-12,3,24,cyan);
+          text(pos+1,X+17,y,12,self?ink:muted);
+          text((a.alive?'':'× ')+a.name,X+36,y,14,self?ink:a.alive?tint:muted,'left',800,60);
+          const col=self?ink:a.alive?white:muted;
+          text(a.kills,X+102,y,13,col);text(a.deaths,X+139,y,13,col);
+          text(a.captures,X+174,y,13,col);text(a.rescues,X+207,y,13,col);
+          text(Math.round(a.points),X+251,y,14,col);
         }
       }
     }
-    text('TAB    /    점수판 닫기',0,265,14,gold);g.restore();
+    text('내 순위  '+mine+' / 64      '+Math.round(game.player.points)+' 점',-565,277,15,gold,'left');
+    for(const i of [0,1]){
+      rect(i*88-85,261,82,32,page===i?gold:'#254251');
+      text(i?'33 – 64':'1 – 32',i*88-44,277,14,page===i?ink:white);
+    }
+    text('휠 또는 ← →   페이지 이동      TAB   닫기',565,277,14,white,'right');
+    g.restore();
   }
   // World geometry handles occlusion. The glow is only composited for
   // bursts visible from the camera and is attenuated for reduced motion.
@@ -719,10 +797,13 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     g.clearRect(0,0,w,h);activeMap=null;
     if(view.overview||view.board||view.map||!game.player.alive)showHaze(false);
     if(view.overview)return;
-    if(view.board){scores(game);return;}
+    if(view.board){scores(game,view.scorePage);return;}
     if(view.map||!game.player.alive){strategy(game,!game.player.alive);return;}
     const small=w<900||h<555;
-    bloom(game,cam,view,graphics);graphics.overlay(g,game,view,w,h);arcGlow(game,cam,view);
+    plumes(g,game,cam,view,w,h);
+    bloom(game,cam,view,graphics);
+    frontWeather(g,game,cam,view,w,h);
+    graphics.overlay(g,game,view,w,h);arcGlow(game,cam,view);
     pointers(game,cam,view);crosshair(game,view,cam);
     top(game,Math.min(1,w/480,small?.74:1));
     guide(game,cam,small);status(game,small,view);

@@ -1,5 +1,5 @@
 import {saltEnamel,saltEnamelRelief,saltCuff} from './edition.js';
-import {CAST_COLORS,castRegalia,castCuffs} from './regalia.js';
+import {CAST_COLORS,castRegalia,castCuffs,frontWardrobe} from './regalia.js';
 import {bindPatina,surfaceCode} from './patina.js';
 import {castPanels,reliefForms} from './relief.js';
 import {detailPass} from './finish.js';
@@ -1351,6 +1351,7 @@ export function modelFactory(T,audit,editions={},customArt=null){
   }
   outfitDetail(h,{link,box},cap,hood,ally,variant);
   castRegalia(panel,h,ally,variant);
+  if(customArt)frontWardrobe(panel,h,ally,variant);
   h.done();
   // Each uniform also has a different outline from the rear.
   for(const k of [-1,1]){
