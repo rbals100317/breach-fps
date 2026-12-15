@@ -2,7 +2,7 @@
 // claim a WebGL context before the large-map software path can start.
 async function openBreach(){
   const mode=new URLSearchParams(location.search).get('mode');
-  const requested=mode==='frontline'||location.hash==='#frontline';
+  const requested=(!mode&&!location.hash&&location.protocol==='file:')||mode==='frontline'||location.hash==='#frontline';
   const gpu=requested?null:document.getElementById('game').getContext('webgl2',{antialias:true,powerPreference:'high-performance'});
   if(requested||(!gpu&&!mode&&!location.hash)){
     const front=await import('./front.js');

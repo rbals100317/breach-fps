@@ -1,12 +1,13 @@
 // Deterministic, headless Frontline matches. Timings exclude rendering and
 // checks. Run with npm run simulate-front -- 4 7 for seeds 7 through 10.
 import assert from 'node:assert/strict';
+import {Ashfall} from '../dist/ashfall.js';
 import {Saltwind} from '../dist/saltwind.js';
 import {FrontMatch,FRONT} from '../dist/front-match.js';
 
 const rounds=Number(process.argv[2]??4),seed=Number(process.argv[3]??7);
 assert.ok(Number.isSafeInteger(rounds)&&rounds>0&&Number.isSafeInteger(seed));
-const map=new Saltwind();
+const map=process.argv[4]==='ashfall'?new Ashfall():new Saltwind();
 const results=[];
 let samples=0;
 for(let i=0;i<rounds;i++){

@@ -1,3 +1,4 @@
+import {FRONT_SERIES} from './front-kit.js';
 import {fxCeiling,soundRack} from './sound.js';
 
 // One motor loop per local driver. Distant convoys share the regular
@@ -13,7 +14,7 @@ export function frontAudio(settings){
       master.connect(fxCeiling(ctx)).connect(ctx.destination);
       rack=soundRack(ctx,master);rack.stage.mode(settings.spatial);
       rack.mix(settings.shotVolume);rack.foley.mix(settings.stepVolume,0);
-      rack.warm(weapon);
+      rack.warm(FRONT_SERIES[weapon]?.rig||weapon);
       motor=ctx.createGain();motor.gain.value=0;motor.connect(master);
       purr=ctx.createOscillator();purr.type='triangle';purr.connect(motor);purr.start();
       hum=ctx.createOscillator();hum.type='sine';hum.connect(motor);hum.start();
@@ -53,8 +54,18 @@ export function frontAudio(settings){
       const d=game.distance(p,at);
       const pan=Math.sin(Math.atan2(at.z-p.z,at.x-p.x)-p.yaw);
       if(kind==='shot'){
-        if(who===p)rack.shot(p.slot);
-        else if(d<135&&far++<3)rack.shot(who.slot,Math.max(2,d),0,'open',pan);
+        if(who===p){
+          rack.shot(FRONT_SERIES[p.slot]?.rig||p.slot);
+          if(FRONT_SERIES[p.slot])tone(p.slot==='briar'?121:255,53,.24,p.slot==='briar'?.21:.061,0,'triangle');
+        }
+        else if(d<135&&far++<3)rack.shot(FRONT_SERIES[who.slot]?.rig||who.slot,Math.max(2,d),0,'open',pan);
+      }else if(kind==='cannon'&&d<230){
+        const a=.84/(1+d*.022);rack.foley.blast(pan,a);
+        tone(136,26,.63,a*.34,0,'triangle');
+      }else if(kind==='mounted'&&d<148&&far++<4){
+        rack.shot('forge',Math.max(1,d),0,'open',pan);
+      }else if(kind==='bump'&&d<56){
+        tone(109,31,.26,.16/(1+d*.05),0,'triangle');
       }else if(kind==='fall'&&d<155){
         const level=(value===2?.67:.43)/(1+d*.028);
         rack.foley.blast(pan,level,t+.092);rack.foley.glass(pan,level*.69,t+.27);
@@ -74,7 +85,7 @@ export function frontAudio(settings){
         tone(value?424:568,value?216:854,.3,.045);
       }else if(who===p){
         if(kind==='pack'||kind==='spawn'){tone(530,670,.16,.045);tone(740,965,.21,.042,.095);}
-        if(kind==='mine'||kind==='pulse')tone(970,305,.28,.07);
+        if(kind==='mine')tone(970,305,.28,.07);
         if(kind==='down'){tone(430,790,.14,.08);tone(790,890,.16,.06,.07);}
         if(kind==='equip'){
           tone(132,83,.11,.087,0,'triangle');tone(237,p.launcher?681:95,.15,.05,.086,'triangle');

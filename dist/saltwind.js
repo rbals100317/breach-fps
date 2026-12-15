@@ -1,3 +1,4 @@
+import {FrontEarth} from './front-earth.js';
 import {saltPieces,saltTileIndex,saltOpenRoutes,saltRelax} from './front-structures.js';
 // SALTWIND · one set of metre coordinates drives drawing, navigation and contact.
 // Three crossings link the two valleys. The physics surface is the same
@@ -6,7 +7,7 @@ export function saltRandom(seed) {
   return () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
 }
 export const SALT = {
-  x:800, z:600, grid:10, water:50, bridges:[-270,0,270], radius:34,
+  id:'saltwind',title:'SALTWIND',name:'솔트윈드',x:800, z:600, grid:10, water:50, bridges:[-270,0,270], radius:34,
   bases:[{x:-732,z:0,name:'서부 본부',code:'HQ'},{x:732,z:0,name:'동부 본부',code:'HQ'}],
   zones:[
     [-550,0,'풍력 단지'],[-280,-270,'관측소'],[-280,270,'컨테이너 항'],
@@ -15,13 +16,15 @@ export const SALT = {
 };
 
 export class Saltwind {
-  constructor() {
+  constructor(rules=SALT) {
+    this.rules=rules;this.earth=new FrontEarth(this);
     const rand=saltRandom(66007);
     const {zones,bases}=SALT;
     this.roads=[];
     this.blocks=[];
     this.trees=[];
     this.cells=Array.from({length:52*40},()=>[]);
+    if(rules!==SALT)return;
     const road=(x,z,u,v,width=15)=>{
       const dx=u-x,dz=v-z;
       this.roads.push({x,z,u,v,width,dx,dz,k:1/(dx*dx+dz*dz)});
@@ -127,6 +130,7 @@ export class Saltwind {
     this.buildRoutes();
   }
   restore(){
+    this.earth.clear();
     if(!this.modified.size)return;
     for(const b of this.modified){delete b.parts;this.tileVersions[saltTileIndex(b.x,b.z)]++;}
     this.cells=this.originalCells.slice();this.modified.clear();this.revision++;
@@ -194,6 +198,10 @@ export class Saltwind {
     return Math.abs(x)<50+r&&Math.abs(z)>40-r&&Math.abs(Math.abs(z)-270)>13-r;
   }
   height(x,z){
+    const land=this.baseHeight(x,z);
+    return this.earth.count?land+this.earth.sample(x,z):land;
+  }
+  baseHeight(x,z){
     const i=Math.max(0,Math.min(159.99999,(x+800)*.1)),j=Math.max(0,Math.min(119.99999,(z+600)*.1));
     const u=i|0,v=j|0,dx=i-u,dz=j-v,k=u+161*v,h=this.heights;
     if(dx+dz<=1)return h[k]+dx*(h[k+1]-h[k])+dz*(h[k+161]-h[k]);
@@ -215,7 +223,7 @@ export class Saltwind {
   // separately so a ridge also occludes distant silhouettes.
   clear(x,y,z,u,h,v){
     const dx=u-x,dy=h-y,dz=v-z;
-    const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/6);
+    const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/(this.earth.count?1.35:this.rules.trace||6));
     let cell=null;
     for(let i=0;i<=n;i++){
       const t=i/(n||1),px=x+dx*t,pz=z+dz*t;
@@ -261,7 +269,7 @@ export class Saltwind {
     }
     this.nodes=nodes;this.edges=edges;this.cost=cost;this.costs=[];
     this.queue=[];this.readAt=0;
-    this.flows=SALT.zones.map(p=>{
+    this.flows=this.rules.zones.map(p=>{
       const start=this.nodeAt(p),dist=new Float64Array(N).fill(Infinity),next=new Int32Array(N).fill(-1);
       dist[start]=0;next[start]=start;
       const heap=[];
@@ -300,7 +308,7 @@ export class Saltwind {
   // Reuse the seven route fields for human navigation. Simplify only
   // straight spans, never shortcut a bend at the bank or at an obstacle.
   trail(p,id,r=.68){
-    const dest=SALT.zones[id],flow=this.flows[id];
+    const dest=this.rules.zones[id],flow=this.flows[id];
     if(!flow)return [];
     if(Math.hypot(p.x-dest.x,p.z-dest.z)<18)return [dest];
     const start=this.route(p,id,r),out=[start];
@@ -326,7 +334,7 @@ export class Saltwind {
         k=t;best=d;
       }
     }
-    if(flow[k]<0)return SALT.zones[id];
+    if(flow[k]<0)return this.rules.zones[id];
     for(let step=0;step<3;step++){
       const dest=flow[k],b=nodes[dest],x=b.x-p.x,z=b.z-p.z;
       let skip=false;

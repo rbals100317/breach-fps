@@ -5,7 +5,7 @@ const pitLimit=16;
 export function terrainRelief(type){
  const pits=[];
  const snow=type==='alpine',metal=type==='orbit';
- const depth=snow?.42:metal?.185:.31;
+ const depth=snow?.94:metal?.49:.79;
  function sample(x,z,colour){
   let y=0,ash=0,lip=0;
   for(const p of pits){
@@ -16,9 +16,9 @@ export function terrainRelief(type){
    const grit=Math.sin(17*u+7*v+p.a)*Math.sin(21*v-11*u);
    const warp=.092*Math.sin(6*u+3*v+p.a)*Math.cos(8*v-u)+.049*grit;
    const d=Math.sqrt(d2)+warp*(1-d2);
-   const valley=Math.max(0,1-(d/.65)**2);
-   const rim=Math.max(0,1-Math.abs(d-.675)/.192);
-   const h=-depth*valley**1.47+rim*rim*(snow?.105:.084)*(1+.63*grit);
+   const valley=Math.max(0,1-(d/.71)**2);
+   const rim=Math.max(0,1-Math.abs(d-.745)/.218);
+   const h=-depth*valley**1.41*(p.r>2.85?1.29:1)+rim*rim*(snow?.29:.203)*(1+.63*grit);
    y=h<0?Math.min(h,y):y<0?y:Math.max(y,h);
    ash=Math.max(ash,Math.min(1,Math.max(0,(1-d)*2.55))*(.87-.13*grit));
    lip=Math.max(lip,rim);
@@ -32,11 +32,11 @@ export function terrainRelief(type){
  function dig(x,z){
   const close=pits.find(p=>(p.x-x)**2+(p.z-z)**2<.12);
   if(close){
-   if(close.r>=1.91)return false;
-   close.r=1.91;
+   if(close.r>=3.18)return false;
+   close.r=3.18;
   }else{
    if(pits.length===pitLimit)pits.shift();
-   pits.push({x,z,r:snow?1.82:metal?1.43:1.64,a:x*.87+z*1.64});
+   pits.push({x,z,r:snow?2.84:metal?2.32:2.67,a:x*.87+z*1.64});
   }
   return true;
  }
@@ -73,7 +73,7 @@ export function deformFloor(T,floor,level){
    for(let j=0;j<62;j++){
     const a=j*2.39996+p.a,r=p.r*(.56+.55*rnd(j+p.a));
     const x=p.x+r*Math.cos(a),z=p.z+r*Math.sin(a);
-    const f=rnd(j*3-p.a),scale=.024+.094*f**2;
+    const f=rnd(j*3-p.a),scale=.043+.149*f**2;
     pose.position.set(x,-z,height(x,z)+.008);
     pose.scale.set(scale*(.44+rnd(j+5)),scale*.83,scale*(.24+.58*f));
     pose.rotation.set(.46*rnd(j+4),-.24,a);pose.updateMatrix();
@@ -85,11 +85,11 @@ export function deformFloor(T,floor,level){
   }
   debris.visible=true;debris.count=i;debris.instanceMatrix.needsUpdate=debris.instanceColor.needsUpdate=true;
  }
- // One coarse grid, plus densely packed 2x2 patches. A radius below 2
- // can touch at most three rows and three columns of tiles per pit.
+ // One coarse grid, plus densely packed 2x2 patches. A radius under 3.2
+ // can touch at most five rows and five columns of tiles per pit.
  const cols=w/2,rows=h/2,step=2/n,points=(n+1)**2,perFace=n*n*6;
  const coarse=(cols+1)*(rows+1),indices=cols*rows*6;
- const capacity=Math.min(cols*rows,pitLimit*9);
+ const capacity=Math.min(cols*rows,pitLimit*25);
  const residents=[],dirty=new Set(),wanted=new Set(),history=new Map();
  let mesh=null,positions,normals,colours,texcoords,faces,parked=null;
  function allocation(size,components,Type=Float32Array){

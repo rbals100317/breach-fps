@@ -239,7 +239,7 @@ function saltRunSource(){
         local.get av f64.const 1536 f64.ge local.set scanFlags
       end
     end
-    local.get az local.get bz f64.add local.get cz1 f64.add f64.const 1620 f64.div local.set range
+    local.get az local.get bz f64.add local.get cz1 f64.add f64.const 2268 f64.div local.set range
     f64.const 1 local.get range f64.neg local.get range f64.mul call 0 f64.sub local.set haze
     i32.const -16777216 local.set color
     local.get tex

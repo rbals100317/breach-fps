@@ -32,7 +32,7 @@ export class SaltMotion {
       const blend=r.alive&&(r.isCar?a.hp>0:a.alive&&r.car===a.car)&&dx*dx+dy*dy+dz*dz<9?prev:0;
       p.x=blend?a.x+blend*dx:a.x;p.y=blend?a.y+blend*dy:a.y;p.z=blend?a.z+blend*dz:a.z;
       const turn=r.yaw-a.yaw;
-      p.yaw=blend&&a!==game.player?a.yaw+blend*Math.atan2(Math.sin(turn),Math.cos(turn)):a.yaw;
+      p.yaw=blend&&a!==game.player&&a!==game.player.car?a.yaw+blend*Math.atan2(Math.sin(turn),Math.cos(turn)):a.yaw;
       if(r.isCar)p.odometer=blend?a.odometer+(r.step-a.odometer)*blend:a.odometer;
       else{
         p.car=a.car?f.cars[a.car.id]:null;

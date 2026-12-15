@@ -153,32 +153,34 @@ test('medical pack respects both teams, charge count, cover and expiration',()=>
 });
 test('station ownership governs stocks, repairs and recharge interval',()=>{
   const m=world({ride:'scout'}),p=m.player,c=p.car,d=m.depots[3];
-  spawnAt(c,d.x,d.z);m.syncCrew(c);c.hp=50;p.charges=p.pack=p.pulse=0;
+  spawnAt(c,d.x,d.z);m.syncCrew(c);c.hp=50;p.charges=p.pack=p.mines=0;
   m.support(1);assert.equal(c.hp,50);assert.equal(p.charges,0);
   m.zones[3].owner=0;m.support(1);
-  assert.equal(c.hp,62);assert.equal(p.charges,3);assert.equal(p.pack,2);assert.equal(p.pulse,2);
-  p.pulse=0;m.support(.1);assert.equal(p.pulse,0);
-  m.time=12;m.support(.1);assert.equal(p.pulse,2);
+  assert.equal(c.hp,62);assert.equal(p.charges,3);assert.equal(p.pack,2);assert.equal(p.mines,2);
+  p.mines=0;m.support(.1);assert.equal(p.mines,0);
+  m.time=12;m.support(.1);assert.equal(p.mines,2);
 });
 test('ambulance heals nearby allies and carrier refills an empty inventory',()=>{
   for(const ride of ['medic','carrier']){
     const m=world({ride}),p=m.player,c=p.car,friend=m.actors.find(a=>!a.team&&!a.car&&a.bot);
     spawnAt(c,-24,0);m.syncCrew(c);spawnAt(friend,-26,0);
-    friend.health=60;friend.pulse=0;m.support(1);
+    friend.health=60;friend.mines=0;m.support(1);
     if(ride==='medic'){assert.equal(friend.health,68);assert.equal(p.healing,8);}
-    else{assert.equal(friend.pulse,2);assert.equal(friend.health,60);}
+    else{assert.equal(friend.mines,2);assert.equal(friend.health,60);}
   }
 });
-test('pulse affects a single unshielded opponent, expires, and also slows a vehicle',()=>{
+test('mine arms, respects teams and spawn protection, then damages infantry or vehicles once',()=>{
   const m=world(),p=spawnAt(m.player,-17,0),bot=m.actors.find(a=>a.team&&!a.car);
-  assert.ok(m.use(p,'pulse'));m.support(.1);assert.equal(m.mines.length,1);
-  spawnAt(bot,-16,0);bot.shield=2;m.support(.1);assert.equal(m.mines.length,1);
-  m.time=3;m.support(.1);assert.equal(m.mines.length,0);assert.equal(bot.slowed,7);
-  assert.equal(p.slowed,0);assert.equal(bot.health,100);
-  spawnAt(bot,-61,0);m.time=8;assert.ok(m.use(p,'pulse'));
-  const c=m.cars.find(c=>c.team&&c.driver);spawnAt(c,-13,0);m.syncCrew(c);c.speed=15;
-  m.support(.1);assert.equal(c.slowed,12);assert.equal(m.stats.pulses,2);
-  assert.ok(c.speed<5);assert.equal(m.mines.length,0);
+  assert.ok(m.use(p,'mine'));spawnAt(bot,-16,0);m.support(.1);assert.equal(m.mines.length,1);
+  bot.shield=2;m.time=1;m.support(.1);assert.equal(m.mines.length,1);
+  m.time=3;m.support(.1);assert.equal(m.mines.length,0);assert.equal(bot.alive,false);
+  assert.equal(p.health,100);assert.equal(m.stats.detonations,1);
+  spawnAt(p,-61,0);m.time=8;assert.ok(m.use(p,'mine'));
+  const c=m.cars.find(c=>c.team&&c.driver);spawnAt(c,-60,0);m.syncCrew(c);c.speed=15;
+  const hp=c.hp;m.time=9;m.support(.1);m.support(.1);
+  assert.equal(c.hp,hp-526);assert.equal(m.stats.detonations,2);assert.equal(m.mines.length,0);
+  p.mines=1;m.time=15;assert.ok(m.use(p,'mine'));m.support(85);assert.equal(m.mines.length,0);
+  assert.equal(m.stats.detonations,2);
 });
 function finishFlight(m){
   for(let i=0;i<65&&m.bolts.length;i++)surgeFly(m,FRONT.step);
@@ -254,7 +256,9 @@ test('vector recharge, wreck, occupant exit, effect expiry and fleet return',()=
   spawnAt(p.car,-25,0);spawnAt(c,19,0);m.syncCrew(p.car);m.syncCrew(c);
   const former=c.riders.slice();
   m.time=4;assert.equal(m.arc(),true);assert.equal(m.arc(),false);
-  assert.equal(p.charges,3);m.time=8;assert.ok(m.arc());assert.equal(p.vehicles,1);
+  assert.equal(p.charges,3);m.time=8;assert.ok(m.arc());assert.equal(p.vehicles,0);
+  assert.equal(c.hp,c.max-650);assert.ok(c.hp>0);
+  m.drain(c,c.hp,p);assert.equal(p.vehicles,1);
   assert.equal(c.hp,0);assert.equal(c.riders.length,0);assert.ok(former.every(a=>a.car===null&&a.health===55));
   assert.ok(m.fx.some(f=>f.type==='wreck'));assert.ok(m.fx.some(f=>f.type==='ion'));
   m.tick=29*30-1;m.step();assert.equal(c.hp,c.max);assert.ok(!m.fx.some(f=>f.type==='wreck'));check(m);
@@ -486,7 +490,7 @@ test('full CPU match ends with functioning supply, transport, control point and 
   assert.ok(m.finished&&m.tick<=FRONT.seconds*30);
   assert.ok(m.stats.rides>64&&m.stats.arrivals>0);
   assert.ok(m.stats.downs>0&&m.stats.caps>0);
-  assert.ok(m.stats.pulses>0&&m.stats.healing>0&&m.stats.throws>0);
+  assert.ok(m.stats.detonations>0&&m.stats.healing>0&&m.stats.throws>0);
   assert.ok(m.stats.arcs>0&&m.stats.wrecks>0);
   assert.ok(m.stats.sections+m.stats.collapsed>0);
   assert.ok(m.tickets.every(v=>v>=0));check(m);

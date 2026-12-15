@@ -1,4 +1,5 @@
-import {saltHorizon} from './front-art.js';
+import {frontGroundEdit} from './front-earth.js';
+import {saltHorizon,SaltMesh} from './front-art.js';
 
 // Plane tests use the same basis as saltProject and SaltRaster. Bounds come
 // from actual vertices, including the parts above a roof or over a tile edge.
@@ -208,8 +209,9 @@ export function saltScenery(map,tiles,bridge,software){
     sight.turn(cam);eye=cam;
     terrain.length=props.length=0;
     const limited=software&&quality==='low';
-    const range=limited?590:software?(quality==='ultra'?860:747):1100;
-    const limit=limited?124:software?154:quality==='low'?180:305;
+    const range=limited?770:software?(quality==='ultra'?1240:995):quality==='ultra'?2050:quality==='low'?1260:1610;
+    result.range=range;
+    const limit=limited?138:software?170:quality==='low'?215:quality==='ultra'?428:344;
     const horizon=limited?192:quality==='ultra'?310:244;
     const bridgeRange=Math.max(1,1.14/cam.fov)*(software?185:345);
     const dz=Math.max(0,Math.abs(cam.z)-285);
@@ -224,15 +226,21 @@ export function saltScenery(map,tiles,bridge,software){
       if(t.version!==map.tileVersions[t.index]){
         t.version=map.tileVersions[t.index];t.fine=t.coarse=t.sparse=t.distant=null;
       }
-      if(r2>395*395){
+      if(r2>Math.max(395,limit)**2){
         if(t.fine)t.fine=null;
         t.verge=null;
         if(t.local)t.local=t.groves=null;
       }
+      frontGroundEdit(map,t,SaltMesh);
       const far=software?r2>horizon*horizon:r2>(quality==='ultra'?640:quality==='low'?360:474)**2;
       if(far)t.horizon??=saltHorizon(map,t);
       visible(far?t.horizon:t.land,terrain);
       if(r2>range*range||sight.check(t.shell)<0)continue;
+      if(t.boards&&r2<(software?172:quality==='ultra'?407:296)**2){
+        if(r2<(software?(limited?72:107):quality==='low'?132:219)**2)visible(t.trim??=t.boards(true),props);
+        else visible(t.timber??=t.boards(false),props);
+      }else if(t.boards)t.trim=null;
+      if(t.rubble&&!far)visible(t.rubble,props);
       if(t.quay&&Math.abs(t.x)===50&&r2<(software&&!cam.overview?219:410)**2){
         t.dock??=t.quay();visible(t.dock,props);
       }

@@ -35,13 +35,13 @@ function artPivot(T,x,y,z,sx,sy,sz){
 
 // Original game-only silhouettes. Geometry is merged by pose group to minimise draw calls.
 import {bevelLibrary,shadeGarment,outfitDetail} from './sculpt.js';
-export function modelFactory(T,audit){
+export function modelFactory(T,audit,editions={},customArt=null){
  const bevelPart=bevelLibrary(T);
  const room={value:new T.Vector4(1,.49,0,1)};
  function reflectedLight(strength=1,warmth=.49,angle=0){
   room.value.set(strength,warmth,Math.sin(angle),Math.cos(angle));
  }
- const skins=createSkinRack(T,[...Object.keys(WEAPONS),...BLADE_KEYS]);
+ const skins=createSkinRack(T,[...Object.keys(WEAPONS),...BLADE_KEYS,...Object.keys(editions)]);
  const pi=Math.PI,sin=Math.sin,cos=Math.cos,v=(x,y,z)=>new T.Vector3(x,y,z);
  const dotShell=new T.SphereGeometry(.5,6,4);
  // The ends of piping and cuff rings sit inside their parent fabric.
@@ -422,7 +422,7 @@ export function modelFactory(T,audit){
  // These shapes are drawn in glove space. Lengthening the upper silhouette
  // must not stretch a hand-sized feature sideways or flatten it vertically.
  // The distant view uses the same outlines without bevels and surface trim.
- function lowerArt(key,art,grip,detail){
+ function lowerArt(key,art,grip,detail,drum=false){
   const {profile,box,link,accentLayer}=art;
   const short=key==='pistol',wood=key==='crown',heavy=key==='forge',small=key==='swift';
   const panel=wood?0x754530:short?0x35404a:heavy?0x44463e:0x33383c;
@@ -487,6 +487,7 @@ export function modelFactory(T,audit){
    });
    return;
   }
+  if(drum)return;
   // Side contours, inset flutes and edging all follow a common curve.
   // Each curve is authored in display units, independent of the stat table.
   const [offset,length,depth,thickness,rake,bow,colour]={
@@ -520,7 +521,8 @@ export function modelFactory(T,audit){
   });
  }
 
- function view(key){
+ function view(code){
+  const edition=editions[code],key=edition?.rig||code;
   const g=new T.Group(),p=key==='pistol',l=key==='sniper';
   const display=group(g),art=batch(display,coating,key),{box,link,shell,oval,profile,fit,done}=art,accent=l?0x79845f:0x6b5e4b;
   const w=WEAPONS[key],side=w.side,orange=0xdf7c39,gun=0x35404d,silver=0x93a1a7,copper=0xb97a4a;
@@ -911,13 +913,14 @@ export function modelFactory(T,audit){
   }
 
   detailPass(art,key);castPanels(T,art,key);saltEnamelRelief(art,key);
+  if(edition)customArt(code,art,pipe,rivet);
   const lip=key==='crown'?.015:p?.014:key==='swift'?.004:key==='forge'?.012:key==='nival'?.006:.008;
   const r=side?.019:key==='swift'?.038:key==='forge'||key==='nival'?.033:.022;
    curvedBand(art,0,lip,tip+.008,r*1.16,.017,0x2c3439,22,.04);
    curvedBand(art,0,lip,tip-.004,r*.98,.006,0x454e52,0,0);
   pipe(lip,tip-.001,.008,r,edge);pipe(lip,tip-.005,.002,r*.73,0x0d0e11);
   });
-  lowerArt(key,art,grip,true);
+  lowerArt(key,art,grip,true,code==='lark'||code==='bastion');
   done();const poseHands=hands(g,side,grip+body[2]*(frontHand-grip),grip,key);
 
   if(w.scope){
@@ -971,7 +974,7 @@ export function modelFactory(T,audit){
   const ink=stamp.getContext('2d');
   const id=Object.keys(WEAPONS).indexOf(key)+1;
   ink.fillStyle='#d2cdc2';ink.font='bold 84px monospace';
-  ink.fillText(w.name,33,89);
+  ink.fillText(edition?.name||w.name,33,89);
   ink.font='bold 45px monospace';ink.fillText('BRCH  0'+id+'   F-64',35,157);
   ink.fillStyle=w.color;ink.fillRect(5,15,9,148);
   for(let j=0;j<3;j++)ink.fillRect(566+j*58,149,49,9);
@@ -993,7 +996,7 @@ export function modelFactory(T,audit){
   const flash=group(g,0,.008,tip-.037);
   flash.position.applyMatrix4(bodyTransform);
   const pulse=pulseArt(T,g,flash,key);
-  skins.bind(key,display);
+  skins.bind(code,display);
   return {g,flash,display,aim,poseHands,key,pulse};
  }
 

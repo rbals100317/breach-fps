@@ -3,12 +3,12 @@
 export function saltTourCamera(game,view){
   const i=view.tour;
   const z=game.zones[i],building=game.map.blocks.find(b=>b.landmark&&b.area===i);
-  const a=building||z,bridge=i===3;
+  const a=game.map.trench?z:building||z,bridge=i===3;
   const defaults=[-.36,2.53,-2.41,.658,.725,-.72,.49];
-  const altitude=[27,19,29,31,28,27,28][i],length=[78,51,66,116,63,64,63][i]*view.distance;
+  const altitude=game.map.trench?23:[27,19,29,31,28,27,28][i],length=(game.map.trench?52:[78,51,66,116,63,64,63][i])*view.distance;
   const yaw=defaults[i]+view.turn+(view.motion&&!view.touched ? .117*Math.sin(view.fly*.192) : 0);
   const x=a.x-Math.cos(yaw)*length,r=a.z-Math.sin(yaw)*length;
-  const focus=game.map.height(a.x,a.z)+[9,6,14.6,15,13,14,15][i];
+  const focus=game.map.height(a.x,a.z)+(game.map.trench?3:[9,6,14.6,15,13,14,15][i]);
   const y=Math.max(bridge?15:12,game.map.height(x,r)+7,
     game.map.height(a.x,a.z)+altitude*view.distance+view.lift);
   return {x,y,z:r,yaw,pitch:Math.atan2(focus-y,length),fov:1.01,overview:true};
@@ -23,7 +23,7 @@ export function saltTour(el,view,match,onOpen,onClose,redraw){
     const target=match().zones[view.tour];
     view.turn=view.lift=view.fly=0;view.distance=1;view.touched=false;view.last=null;
     el('frTourName').textContent=target.name;
-    el('frTourCode').textContent='SALTWIND   /   '+target.code;
+    el('frTourCode').textContent=match().map.rules.title+'   /   '+target.code;
     el('frTourTeam').textContent=['TIDE','EMBER'][target.owner]||'중립';
     el('frTourTeam').dataset.side=String(target.owner);
     buttons.forEach((b,id)=>{

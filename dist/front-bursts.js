@@ -47,6 +47,15 @@ export function saltBurst(m,f,age,near,soft){
     return;
   }
   const k=age/f.life;
+  if(f.large&&age<1.86){
+    const p=age/1.86;
+    for(let j=0;j<(soft?13:27);j++){
+      const a=saltPlume[j],d=(.5+8.4*(1-(1-p)**3))*(.64+a.offset*.5);
+      const h=4*p*(1-p)*(5.6+5*a.offset);
+      const s=(1-p)*(.165+a.offset*.25);
+      m.box(a.cos*d,h,a.sin*d,s*1.54,s*1.37,s*1.78,j%3?0x54453a:0x987d58,true);
+    }
+  }
   // The dark body collapses to a fading patch within the lifetime budget.
   if(f.type==='wreck'){
   const shrink=Math.min(1,(1-k)*4);

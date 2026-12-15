@@ -1,3 +1,4 @@
+import {frontSeat} from './front-drive.js';
 import {saltLauncher,saltArcPose} from './front-launcher.js';
 import {saltOrbCase} from './front-relics.js';
 import {CREW_CARDS} from './regalia.js';
@@ -9,8 +10,9 @@ import {SaltCast} from './front-cast.js';
 import * as THREE from './vendor/three.module.js';
 import {modelFactory} from './actors.js';
 import {placeGun} from './motion.js';
-import {WEAPONS} from './core.js';
+import {FRONT_ARMS,FRONT_SERIES,frontEdition,frontGadget} from './front-kit.js';
 import {SaltMesh,saltRide,SaltStream,saltCanvas,saltSurface,saltSky,saltGround,saltTiles,saltMoving} from './front-art.js';
+import {ashAtlas} from './ash-art.js';
 import {coastAtlas,coastMaterial} from './front-coast.js';
 import {SaltDeck,saltScenery} from './front-sight.js';
 import {SaltRaster,saltSnapshot} from './front-software.js';
@@ -20,10 +22,14 @@ export function saltCamera(game,view,dt){
   let cam;
   if(view.overview){
     const a=view.fly*.042;
-    cam={x:-136+Math.sin(a)*23,y:66+Math.sin(a*.51)*11,z:-122+Math.sin(a*.76)*27,
+    cam=game.map.trench?{x:-74+Math.sin(a)*10,y:41+Math.cos(a)*3,z:-42+Math.cos(a)*6,
+      yaw:.37+.17*Math.sin(a*.6),pitch:-.235,fov:1.07,overview:true}:{x:-136+Math.sin(a)*23,y:66+Math.sin(a*.51)*11,z:-122+Math.sin(a*.76)*27,
       yaw:.54+Math.sin(a*.72)*.11,pitch:-.235,fov:1.04,overview:true};
   }else if(c){
-    const yaw=c.yaw+view.orbit,pitch=-.24+view.tilt;
+    const yaw=c.yaw+view.orbit,pitch=-.161+view.tilt;
+    if(view.ads){
+      cam={x:c.x,y:frontSeat(c),z:c.z,yaw,pitch:view.tilt-.015,fov:.545,ads:true};
+    }else{
     const len=c.type==='scout'?8.15:10.6,co=Math.cos(yaw),si=Math.sin(yaw);
     let x=c.x,z=c.z,y=c.y+c.h+.9;
     for(let i=1;i<=16;i++){
@@ -33,10 +39,11 @@ export function saltCamera(game,view,dt){
       x=u;y=h;z=v;
     }
     cam={x,y,z,yaw,pitch,fov:1.14+.1*Math.min(1,Math.abs(c.speed)*.03)};
+    }
   }else{
     const kick=Math.max(0,1-(t-p.fire)/.18);
     cam={x:p.x,z:p.z,y:p.y+p.jump+(p.crouch?1.12:1.65)+Math.sin(p.step*2)*Math.min(.025,p.move*.003)*view.motion,
-      yaw:p.yaw,pitch:p.pitch+kick*.006*view.motion,fov:(view.ads?(WEAPONS[p.slot].scope||48):view.fov)*Math.PI/180};
+      yaw:p.yaw,pitch:p.pitch+kick*.006*view.motion,fov:(view.ads?(FRONT_ARMS[p.slot].scope||48):view.fov)*Math.PI/180};
   }
   if(!p.alive&&!view.overview){cam.y+=4;cam.pitch=-.35;}
   if(view.last&&view.last.kind===!!c&&view.last.overview===cam.overview){
@@ -69,7 +76,7 @@ export function saltProject(cam,w,h,at,lift=0){
 function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
   const T=THREE,renderer=new T.WebGLRenderer({canvas,context,alpha:true,antialias:false});
   renderer.autoClear=false;renderer.setClearColor(0x000000,0);
-  const world=new T.Scene(),eye=new T.PerspectiveCamera(60,1,.1,1900);
+  const world=new T.Scene(),eye=new T.PerspectiveCamera(60,1,.1,2400);
   const key=new T.DirectionalLight(0xfff3da,3.1);
   key.position.set(.56,1,.78);world.add(key,new T.HemisphereLight(0xe1efff,0xb6b2a5,1.91));
   const cast=new SaltCast(world,map,getKit);
@@ -132,7 +139,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
         float edge=1.-clamp(dot(n,v),0.,1.);
         float sunward=max(0.,dot(-v,lightDir));
         float glare=sunward*sunward;
-        float facing=1.-smoothstep(35.,177.,depth);
+        float facing=1.-smoothstep(42.,242.,depth);
         vec2 field=where.xz/vec2(1600.,1200.)+.5;
         bool tide=where.y<.5&&abs(where.x)<=50.;
         if(tide){
@@ -168,7 +175,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
             cover=min(cover,1.-opacity*texture2D(contact,at).r);
           }
           c*=1.-(1.-cover)*vec3(1.24,1.08,.83)*(mood>1.5?.53:1.);
-          if(depth<177.){
+          if(depth<242.){
             vec3 rough=texture2D(grit,where.xz*.168).rgb-.5;
             vec3 macro=texture2D(grit,where.xz*.028).rgb-.5;
             vec3 grain=texture2D(grit,where.xz*.624).rgb-.5;
@@ -180,7 +187,8 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
             float grass=.139*rough.g+.14*macro.r+.12*grain.r;
             c+=facing*mix(vec3(stone),vec3(1.,1.1,.63)*grass,turf);
             c*=1.+.162*macro.g*facing;
-            if(mood>1.5&&wetness>.075){
+            if((mood>1.5||${map.trench?'true':'false'})&&wetness>.075){
+              if(mood<1.5)wetness*=.59;
               float film=wetness*facing*(.115+.29*edge*edge);
               c=mix(c*.94,skyMirror(reflect(-v,bump)),film);
             }
@@ -204,8 +212,8 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
             vec2 uv=a.y>max(a.x,a.z)?where.xz:(a.x>a.z?where.zy:where.xy);
             vec3 soft=mix(vec3(.858,.927,1.061),vec3(1.08,1.039,.96),smoothstep(.01,.8,side));
             c*=soft;
-            if(depth<136.){
-              float fine=1.-smoothstep(24.,136.,depth);
+            if(depth<180.){
+              float fine=1.-smoothstep(26.,180.,depth);
               vec3 dirt=texture2D(grit,uv*.141).rgb-.5;
               vec3 flecks=texture2D(grit,uv*.603).rgb-.5;
               float glass=smoothstep(.066,.169,c.b-c.r)*(1.-smoothstep(.39,.78,c.g));
@@ -222,7 +230,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
             }
           }
         }
-        float fog=1.-exp(-max(0.,depth)*.00041-depth*depth*.00000391);
+        float fog=1.-exp(-max(0.,depth)*.00026-depth*depth*.00000191);
         vec3 air=mix(vec3(.658,.775,.826),vec3(.984,.859,.659),glare*glare*.74);
         if(mood>1.5){
           c=c*vec3(.78,.882,.961)+vec3(.02,.02,.043);
@@ -231,6 +239,12 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
           c=c*vec3(.89+.30*max(0.,c.r),.756,.66)+vec3(.012,.016,.082);
           c+=vec3(.137,.057,.006)*side*side;
           air=mix(vec3(.842,.57,.533),vec3(1.,.726,.395),glare);
+        }
+        if(${map.trench?'true':'false'}){
+          float lum=dot(c,vec3(.2126,.7152,.0722));
+          c=mix(c,vec3(lum),.13);
+          air=mix(air,vec3(.839,.753,.644),.292);
+          c+=vec3(.045,.032,.021)*sunward*sunward;
         }
         c=mix(c,air,fog);
         c+=amber*pow(sunward,25.)*(mood<.5?.037:mood>1.5?.007:.092);
@@ -318,13 +332,13 @@ export function saltView(map,canvas,back,settings){
   // browser only has to scale one 3D layer, including on a software display.
   const texture=saltSurface(map),skyc=context?back.getContext('2d',{alpha:false}):null;
   back.hidden=!context;
-  let light=settings.light||'day',sky=saltSky(light,!context);
-  const sheet=coastAtlas(saltCanvas);
+  let light=settings.light||'day',sky=saltSky(light,!context,map.trench);
+  const sheet=map.trench?ashAtlas(saltCanvas):coastAtlas(saltCanvas);
   let kit=null;
   const raster=context?null:new SaltRaster(canvas,texture,sheet,true);
   if(raster&&light!=='day')raster.setLight(light,texture,sheet);
   let shadows=new SaltShade(map,raster);
-  const gpu=context?saltGL(canvas,context,texture,sheet,map,()=>kit??=modelFactory(THREE),shadows,sky):null;
+  const gpu=context?saltGL(canvas,context,texture,sheet,map,()=>kit??=modelFactory(THREE,null,FRONT_SERIES,frontEdition),shadows,sky):null;
   gpu?.setLight(light);
   const {tiles,bridge}=saltTiles(map),stream=new SaltStream();
   saltGround(map,tiles);
@@ -338,7 +352,7 @@ export function saltView(map,canvas,back,settings){
   let hasBackdrop=false;
   function setLight(mode){
     if(mode===light)return;
-    light=mode;sky=saltSky(light,!context);
+    light=mode;sky=saltSky(light,!context,map.trench);
     if(gpu)gpu.setLight(light,sky);
     else{
       raster.setLight(light,texture,sheet);
@@ -370,9 +384,9 @@ export function saltView(map,canvas,back,settings){
   const gallery=new Map();
   const look=code=>({glove:kit.textiles.style,paint:kit.skins.surface(code)});
   function finish(code,family,variant,style){
-    kit??=modelFactory(THREE);
+    kit??=modelFactory(THREE,null,FRONT_SERIES,frontEdition);
     const key=()=>kit.skins.get(code)+'-'+kit.skins.dye(code);
-    if(family&&Object.hasOwn(WEAPONS,code)&&kit.skins.choose(code,family,false,variant)){
+    if(family&&Object.hasOwn(FRONT_ARMS,code)&&kit.skins.choose(code,family,false,variant)){
       shots.delete(code+'0');shots.delete(code+'1');gallery.clear();
     }
     if(style&&kit.textiles.choose(style)){shots.clear();gallery.clear();}
@@ -381,7 +395,7 @@ export function saltView(map,canvas,back,settings){
   const people=new Map();
   function portrait(code,reverse=false,worn=false,turn=0,tilt=0,draft=false){
     if(worn&&code==='arc'){prime('arc',0,true);return arcShot.out;}
-    if(worn&&Object.hasOwn(WEAPONS,code)){
+    if(worn&&Object.hasOwn(FRONT_ARMS,code)){
       prime(code,0,true);
       return shots.get(code+'0').out;
     }
@@ -390,13 +404,13 @@ export function saltView(map,canvas,back,settings){
     const width=draft?512:1024;
     const height=draft?283:566;
     let art;
-    if(Object.hasOwn(WEAPONS,code)){
-      kit??=modelFactory(THREE);
+    if(Object.hasOwn(FRONT_ARMS,code)){
+      kit??=modelFactory(THREE,null,FRONT_SERIES,frontEdition);
       const model=kit.equip(code);
       kit.skins.frame(code,0,0,false,0);
       art=saltBake(THREE,model.display,width,draft?251:502,{studio:true,draft,reverse,turn,tilt,...look(code)});
     }else if(code==='foot'||/^(unit|bust)[0-5]$/.test(code)){
-      kit??=modelFactory(THREE);
+      kit??=modelFactory(THREE,null,FRONT_SERIES,frontEdition);
       const index=code==='foot'?2:Number(code.at(-1));
       const {id,slot}=CREW_CARDS[index];
       if(!people.has(index)){
@@ -410,7 +424,7 @@ export function saltView(map,canvas,back,settings){
     }else{
       const prop=new SaltMesh();
       if(code==='pack')saltCases(prop,false,0x5cc8a2,true,0);
-      else if(code==='pulse')saltRelay(prop,0x69e5dd,true);
+      else if(['mine','c4','dynamite'].includes(code))frontGadget(prop,code,0,false);
       else if(code==='orb')saltOrbCase(prop,true);
       else if(code==='arc')saltLauncher(prop);
       else if(Object.hasOwn(FRONT.rides,code)){
@@ -444,10 +458,10 @@ export function saltView(map,canvas,back,settings){
       }
       return;
     }
-    if(!WEAPONS[slot]||zoom&&WEAPONS[slot].scope)return;
+    if(!FRONT_ARMS[slot]||zoom&&FRONT_ARMS[slot].scope)return;
     const key=slot+zoom;
     if(shots.has(key))return;
-    kit??=modelFactory(THREE);
+    kit??=modelFactory(THREE,null,FRONT_SERIES,frontEdition);
     const model=kit.equip(slot);
     if(gpu&&!poseCard)return;
     kit.skins.frame(slot,0,0,false,0);
@@ -460,7 +474,7 @@ export function saltView(map,canvas,back,settings){
     frame++;camera=cam;cam.aspect=w/h;
     const quality=settings.quality;
     const detail=quality==='auto'&&view.scale<.81?'low':quality;
-    const limit=gpu?(quality==='low'?900000:quality==='ultra'?4500000:2300000):cam.overview?720000:quality==='low'?190000:quality==='ultra'?570000:350000;
+    const limit=gpu?(quality==='low'?900000:quality==='ultra'?4500000:2300000):cam.overview?720000:quality==='low'?190000:quality==='ultra'?655000:386000;
     const scale=Math.min(gpu?Math.min(devicePixelRatio,1.45):1,Math.sqrt(limit/(w*h)))*(view.scale||1);
     const rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
     if(!view.board&&!view.map)panorama(cam,rw,rh);
@@ -474,7 +488,7 @@ export function saltView(map,canvas,back,settings){
       if(!gpu)Object.assign(pose,cam,{rw,rh,revision:map.revision,quality:detail});
       batches.select(cam,detail);
     }
-    metrics.staticDraws=gpu?Number(!!batches.terrain.length)+Number(!!batches.props.length):batches.terrain.length+batches.props.length;
+    metrics.range=batches.range;metrics.staticDraws=gpu?Number(!!batches.terrain.length)+Number(!!batches.props.length):batches.terrain.length+batches.props.length;
     metrics.triangles=0;
     for(const b of batches.terrain)metrics.triangles+=b.xyz.length/9;
     for(const b of batches.props)metrics.triangles+=b.xyz.length/9;
@@ -486,17 +500,17 @@ export function saltView(map,canvas,back,settings){
       prime('arc');
       if(gpu){model=arcRig;saltArcPose(model.g,p,time,view.motion);}
       else snapshot=arcShot;
-    }else if(!cam.overview&&!p.car&&p.alive&&!(view.ads&&WEAPONS[p.slot].scope)){
+    }else if(!cam.overview&&!p.car&&p.alive&&!(view.ads&&FRONT_ARMS[p.slot].scope)){
       const zoom=view.ads&&!p.reload?1:0;
       if(!gpu){
         prime(p.slot,zoom);
         snapshot=shots.get(p.slot+zoom);
       }else{
         const age=time-p.fire;
-        kit??=modelFactory(THREE);model=kit.equip(p.slot);
+        kit??=modelFactory(THREE,null,FRONT_SERIES,frontEdition);model=kit.equip(p.slot);
         const opts={time,shotAge:age<.18?age:-1,shotIndex:Math.floor(time*10),motion:view.motion,
           dim:settings.dim,bob:Math.min(1,p.move*.18)*view.motion,step:p.step,run:p.move>8?1:0,
-          jump:p.jump*.25,refill:p.reload?1-(p.reload-time)/WEAPONS[p.slot].reload:0,
+          jump:p.jump*.25,refill:p.reload?1-(p.reload-time)/FRONT_ARMS[p.slot].reload:0,
           zoom,look:0,focus:0,draw:0,swayX:0,swayY:0,recoil:Math.max(0,1-age/.15)};
         kit.skins.frame(p.slot,time,0,false,0);placeGun(model,opts);
       }
@@ -526,7 +540,7 @@ export function saltView(map,canvas,back,settings){
     const kick=p.launcher&&t>=p.blast?Math.max(0,1-(t-p.blast)/.34)**3*view.motion:0;
     const dx=Math.sin(p.step)*k*4+h*(raise*.13+kick*.038);
     const dy=Math.sin(p.step*2)*k*2+(p.launcher?h*(raise*.52-kick*.042):Math.max(0,1-(t-p.fire)*7)*-8);
-    const reload=p.reload?Math.sin(Math.PI*(p.reload-t)/WEAPONS[p.slot].reload):0;
+    const reload=p.reload?Math.sin(Math.PI*(p.reload-t)/FRONT_ARMS[p.slot].reload):0;
     ctx.save();
     if(settings.left){ctx.translate(w,0);ctx.scale(-1,1);}
     const sw=h*16/9,sh=h+9;

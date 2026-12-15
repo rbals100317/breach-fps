@@ -260,7 +260,7 @@ export class SaltRaster {
       tx=(b[3]*ib-au)*du+cu*dv;ty=(b[4]*ib-av)*du+cv*dv;
       zu=cu/by;zv=cv/by;
     }
-    const distance=(a[2]+b[2]+c[2])/1620;
+    const distance=(a[2]+b[2]+c[2])/2268;
     const haze=this.layer?0:1-Math.exp(-distance*distance);
     const cr=this.curve[r],cg=this.curve[g+256],cb=this.curve[blue+512];
     const color=(255<<24)|((cb+(this.fogB-cb)*haze)<<16)|((cg+(this.fogG-cg)*haze)<<8)|((cr+(this.fogR-cr)*haze)|0);

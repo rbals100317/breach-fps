@@ -1,3 +1,4 @@
+import {frontDig} from './front-earth.js';
 // Fixed-clock rules used exclusively by FRONTLINE.
 export const SURGE_AI={
   easy:  {scan:8,vision:116,interval:.24,jitter:.16,accuracy:.19,driver:.39,player:.68,power:13,react:.28},
@@ -150,7 +151,7 @@ export function surgeFly(g,dt){
     g.bolts.splice(i,1);
     g.effect('ion',q,stop?.78:.32);
     if(!stop)continue;
-    g.effect('burst',q,1.44,{seed:a.id+g.tick});g.emit('burst',a,q);
+    g.effect('burst',q,1.44,{seed:a.id+g.tick});g.emit('burst',a,q);frontDig(g,q,'arc');
     if(car&&car.team!==a.team&&!(car.driver?.shield>g.time)){
       g.drain(car,a.bot?99:235,a);
       if(car.hp>0&&!a.bot)g.note('아크 적중   /   '+car.name+'   '+Math.ceil(car.hp)+' HP',1.25);

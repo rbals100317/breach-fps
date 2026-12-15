@@ -50,7 +50,7 @@ export function saltDesk(el,read,draw,finish){
   cards.forEach((button,i)=>button.onclick=()=>{member=i;display();});
   const crewCode=()=>(zoom?'bust':'unit')+member;
   const stage=el('frStage');
-  const icons=[0,1,2,3,4,5].map(i=>el('frInspect'+i));
+  const icons=[0,1,2,3,4,5,6].map(i=>el('frInspect'+i));
   const sub=saltTabs(el,'frSub',['frKeys','frRules','frMenuSettings']);
   function display(){
     const id=++pending;
@@ -76,7 +76,7 @@ export function saltDesk(el,read,draw,finish){
     }
     el('frCaption').textContent=name;
     el('frPart').textContent=crew?(member<3?'TIDE   /   아군':'EMBER   /   적군'):fleet?'TIDE   /   '+(vehicle?'GARAGE':'OPERATOR'):'TIDE   /   EQUIPMENT';
-    el('frSpec').textContent=crew?profile.gear:fleet?summary:['주무기','보조무기','주변 아군 치료','이동 둔화','충격파','X 장착 · 좌클릭 발사'][slot];
+    el('frSpec').textContent=crew?profile.gear:fleet?summary:[read().spec||'주무기',read().sideSpec||'보조무기','주변 아군 치료','적 보병 · 차량 피해','충격파','X 장착 · 좌클릭 발사',code==='c4'?'T 배치 · T 폭발':'T 사용 · 2.5초 뒤 폭발'][slot];
     el('frAngle').textContent=reverse?'처음 각도 보기':'반대편 보기';
     canvas.setAttribute('aria-label',name+(showWrist?' 착용 모습':reverse?' 반대편':' 미리보기'));
     for(let i=0;i<icons.length;i++)icons[i].setAttribute('aria-pressed',String(slot===i));
@@ -110,7 +110,8 @@ export function saltDesk(el,read,draw,finish){
     el('frLoad').textContent=labels[0]+'  /  '+labels[1];
     el('frLevel').textContent=({easy:'쉬움',normal:'보통',hard:'어려움'})[level]||'보통';
     el('frSector').textContent=site.code+' 구역';
-    el('frTerrain').textContent=subtitles[site.id];
+    el('frTerrain').textContent=site.hint||subtitles[site.id];
+    if(labels[6])el('frInspect6').textContent='T　/　'+labels[6];
     reverse=false;display();
   }
   const studio=saltTurntable(el,draw,()=>{

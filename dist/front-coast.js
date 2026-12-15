@@ -320,13 +320,14 @@ export function coastField(make){
   g.putImageData(img,0,0);return layer;
 }
 
-export function coastSky(make,mood='day',pixelsOnly=false){
+export function coastSky(make,mood='day',pixelsOnly=false,trench=false){
   const dusk=mood==='sunset',rain=mood==='cloud';
   const w=4096,h=896,canvas=make(w,h),ctx=canvas.getContext('2d');
   const clamp=v=>Math.max(0,Math.min(1,v));
   const far=ctx.createLinearGradient(0,0,0,h*.807);
   const ramp=dusk?['#17234b','#303d69','#695f8d','#d7877b','#ffb76d','#ffdba2']:
     rain?['#263c50','#455d71','#758e9e','#a7bac1','#c5d6d9','#e1ebed']:
+    trench?['#203549','#354e5d','#677d82','#9ea7a0','#dbcaac','#ffcd8f']:
     ['#1e4369','#255a84','#5088ac','#89b4c9','#d1dfe0','#f8c890'];
   [.0,.2,.51,.72,.871,1].forEach((at,i)=>far.addColorStop(at,ramp[i]));
   ctx.fillStyle=far;ctx.fillRect(0,0,w,h);
@@ -341,7 +342,7 @@ export function coastSky(make,mood='day',pixelsOnly=false){
     const low=clamp((t-.15)*2.45),fade=clamp((1-t)*9)*clamp(t*8);
     const wave=billow+.48*ridge+.126*fine-.078+.088*Math.sin(.027*y+ridge*3);
     const upper=clamp((fine+.85*ridge-.16)*1.69);
-    const cloudiness=clamp(wave*3.73+(rain?1.37:dusk?.34:0))*low;
+    const cloudiness=clamp(wave*3.73+(rain?1.37:dusk?.34:trench?.46:0))*low;
     const rim=clamp(.5+(billow-field[((sx+11)&2047)+2048*(y+12)])*2.06+fine*.35);
     const gap=Math.abs(x-sun),warm=clamp(1-Math.min(gap,2048-gap)/414)*clamp(t*1.83);
     const shadow=clamp(.53+ridge*.86+.55*(1-rim)-t*.28);
@@ -378,7 +379,7 @@ export function coastSky(make,mood='day',pixelsOnly=false){
       const t=x*Math.PI*2/w;
       const bank=sample(x)+.24*sample(x*2,38)+.073*sample(x*5,11);
       const valley=1-(Math.cos(3*t-j*1.42)+.44*Math.sin(7*t-1.2*j))*.45;
-      line[x]=163+j*29-valley*(58-9*j)+(j<2?49:24)*bank+10*Math.sin(11*t+1.24*j);
+      line[x]=trench?172+j*13-valley*(19-j*3)+bank*18+4*Math.sin(11*t+j):163+j*29-valley*(58-9*j)+(j<2?49:24)*bank+10*Math.sin(11*t+1.24*j);
     }
     const base=[[108,141,162],[83,116,135],[56,93,104],[35,74,78]][j];
     for(let x=0;x<w;x++){
@@ -393,7 +394,7 @@ export function coastSky(make,mood='day',pixelsOnly=false){
         const sl=(line[(q+7)&4095]-line[(q-7)&4095])*.071*direction;
         const grain=noise[((q*3+2*y)&4095)+(((y+j*31)&255)<<12)];
         const edge=clamp(.42+sl*.95+grain*.34+n*.63);
-        const snow=j<2?clamp((107-y+j*9+n*28+grain*22)*.129)*clamp(.34+edge-.012*k):0;
+        const snow=!trench&&j<2?clamp((107-y+j*9+n*28+grain*22)*.129)*clamp(.34+edge-.012*k):0;
         const tint=(edge-.5)*42+87*snow+18*grain+Math.min(21,k*.19),sunlit=warm*edge;
         const mist=clamp(.17+.66*clamp((y-87-13*j)/114)+n*.127+warm*.144);
         pixels[at]=(base[0]+tint+22*sunlit)*(1-mist)+(192+39*warm)*mist;
@@ -414,6 +415,30 @@ export function coastSky(make,mood='day',pixelsOnly=false){
   const ranges=make(w,384);ranges.getContext('2d').putImageData(cliffs,0,0);
   ctx.drawImage(ranges,0,h-384);
   const image=ctx.getImageData(0,0,w,h);
+  if(trench){
+    // Horizon haze and uneven ribbons of drifting smoke are baked once,
+    // so a full panorama has no per-frame transparency or extra draw calls.
+    const p=image.data;
+    for(let y=422;y<h;y++)for(let x=0;x<w;x++){
+      const k=4*(x+y*w),a=clamp((y-422)/243)*.49;
+      const l=.32*p[k]+.5*p[k+1]+.18*p[k+2];
+      p[k]+=a*(l*1.07+6-p[k]);p[k+1]+=a*(l-p[k+1]);p[k+2]+=a*(l*.87-p[k+2]);
+    }
+    for(const [foot,height,width] of [[67,116,1],[355,69,.53],[943,172,1.1],[1046,82,.52],[1655,104,.81],[2230,148,1.1],[2491,84,.75],[3228,94,.7],[3501,156,1]]){
+      for(let y=0;y<height;y++){
+        const t=y/height,z=697-y,center=foot+Math.floor(142*t*t+26*t+6*Math.sin(y*.084));
+        const r=8+width*t*58;
+        for(let dx=-111;dx<=111;dx++){
+          const x=(center+dx)&4095,k=4*(x+w*z);
+          const n=noise[(x*2&4095)+((y*2&255)<<12)],f=noise[(x*9&4095)+((y*6&255)<<12)];
+          const rim=dx/r+n*.84+f*.28;
+          const mix=clamp(1-rim*rim+n*.54+f*.33)*clamp((1-t)*1.6)*clamp(y/24)*.62;
+          const shade=70+37*n+t*41+f*21+rim*14;
+          p[k]+=(shade+7-p[k])*mix;p[k+1]+=(shade-p[k+1])*mix;p[k+2]+=(shade-4-p[k+2])*mix;
+        }
+      }
+    }
+  }
   if(pixelsOnly)return {width:w,height:h,pixels:new Uint32Array(image.data.buffer)};
   ctx.putImageData(image,0,0);
   return canvas;
