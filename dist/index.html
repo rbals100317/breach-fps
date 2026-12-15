@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="32대32 대형 점령전 솔트윈드와 기존 전장 5개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 6.7.1 — FRONTLINE 64</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=1171e2ed1aa9"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="32대32 대형 점령전 솔트윈드와 기존 전장 5개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 6.8 — FRONTLINE 64</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=d42ee437f741"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
@@ -68,18 +68,26 @@
  <canvas id="frontHud" aria-label="경기 정보와 전술 지도"></canvas>
  <section id="frontIntro">
   <header class="fr-head">
-   <div><strong>BREACH</strong><i></i> FRONTLINE <em>64</em></div>
+   <div class="fr-logo"><svg viewBox="0 0 40 36" aria-hidden="true"><path d="M1 1h36L21 17H10L17 10H1zm0 18h20l-16 16H1zm25 0h12L22 35H10z"/></svg>BREACH</div>
+   <div class="fr-tabs fr-nav" role="tablist" aria-label="출격 준비">
+    <button type="button" id="frNav0" role="tab" aria-controls="frDeploy" aria-selected="true" tabindex="0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16m6 2V5"/></svg>작전 지도</button>
+    <button type="button" id="frNav1" role="tab" aria-controls="frDrive" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16v-5l2-2 2-5h10l2 5 2 2v5h-2v3h-3v-3H8v3H5v-3zM5 9h14M6 12h3m6 0h3"/></svg>차량</button>
+    <button type="button" id="frNav2" role="tab" aria-controls="frGear" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6V3h8v3M2 6h20v14H2zM2 11h20M6 9v5m12-5v5"/></svg>장비</button>
+    <button type="button" id="frNav3" role="tab" aria-controls="frTuning" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11M7 4h4v4H7zm6 6h4v4h-4zm-7 6h4v4H6z"/></svg>설정</button>
+   </div>
    <nav>
-    <button type="button" data-fr-full aria-label="전체 화면 전환">⛶</button>
+    <button type="button" data-fr-full aria-label="전체 화면 전환" title="전체 화면"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
     <button type="button" id="frontGuide">조작법</button>
-    <a href="?mode=classic">로비로 돌아가기 <span>↗</span></a>
+    <a href="?mode=classic">로비 <span>↗</span></a>
    </nav>
   </header>
-  <div class="fr-load">
-   <div class="fr-kicker"><i></i> 대형 점령전　 /　 32 vs 32</div>
-   <h1>SALTWIND</h1>
-   <h2>솔트윈드 <span>1.6 × 1.2 km</span> <span>거점 7곳</span></h2>
-   <p class="fr-copy">아군 봇 31명과 함께 상대 봇 32명에 맞서세요. 거점을 더 많이 확보하면 상대 전력이 줄어듭니다.</p>
+  <div class="fr-stage" id="frStage">
+   <section role="tabpanel" id="frDeploy" aria-labelledby="frNav0" class="fr-pane">
+    <div class="fr-brief">
+     <div class="fr-kicker"><i></i>FRONTLINE &nbsp; / &nbsp; 32 vs 32</div>
+     <h1>SALTWIND</h1>
+     <h2>솔트윈드 <span>대형 점령전</span><span>1.6 × 1.2 km</span></h2>
+     <p class="fr-copy">거점 7곳 중 더 많은 곳을 확보해 상대의 전력을 줄이세요. 아군 봇 31명과 함께 상대 봇 32명에 맞섭니다.</p>
    <div class="fr-field"><b>출격 거점</b>
     <div id="frontSites">
      <button type="button" data-site="0" aria-pressed="false"><em>A</em>풍력 단지</button>
@@ -87,43 +95,109 @@
      <button type="button" data-site="2" aria-pressed="false"><em>C</em>컨테이너 항</button>
     </div>
    </div>
-   <div class="fr-field fr-vehicles"><b>출격 방식</b><output id="frontPerk">2인승 · 고속 질주</output>
-    <div id="frontFleet">
-     <button type="button" data-ride="scout" aria-pressed="true">
-      <svg viewBox="0 0 92 40" aria-hidden="true"><path d="M5 22h9l6-11 9-4h26l10 11 18 4 4 8H6zm23-11-6 10h12V11zm11 0v10h20l-8-10z" fill-rule="evenodd"/><circle cx="21" cy="29" r="8"/><circle cx="72" cy="29" r="8"/><path d="M17 28h8m43 0h8" class="trim"/></svg>
-      정찰 버기
-     </button>
-     <button type="button" data-ride="carrier" aria-pressed="false">
-      <svg viewBox="0 0 92 40" aria-hidden="true"><path d="M4 12h7V7h43v4h12l18 9 4 8H4z"/><path d="M12 15h31m12 0h10l8 4H55z" class="trim"/><circle cx="18" cy="29" r="8"/><circle cx="39" cy="29" r="8"/><circle cx="72" cy="29" r="8"/></svg>
-      장갑 수송차
-     </button>
-     <button type="button" data-ride="medic" aria-pressed="false">
-      <svg viewBox="0 0 92 40" aria-hidden="true"><path d="M6 6h40V3h8v5h11l11 12 9 2v8H6zm50 6v8h15l-9-8z" fill-rule="evenodd"/><path d="M29 10v14m-7-7h14" class="trim"/><circle cx="19" cy="30" r="7"/><circle cx="71" cy="30" r="7"/></svg>
-      구급차
-     </button>
-     <button type="button" data-ride="vector" aria-pressed="false">
-      <svg viewBox="0 0 92 40" aria-hidden="true"><path d="M7 24l10-9h12l5-7h24l6 7h10l12 9-6 11H12z"/><path class="trim" d="M17 24h59l-5 5H21zM37 15l8-4 8 4-8 4z"/></svg>
-      벡터 전차
-     </button>
-     <button type="button" data-ride="foot" aria-pressed="false">
-      <svg viewBox="0 0 92 40" aria-hidden="true"><path d="M25 6h24l4 11 7 4 12 3 4 10H24l1-14zm6 4v12h3V10z" fill-rule="evenodd"/><path class="trim" d="M23 30h52M43 12h11m-10 5h12m-9 5h12"/></svg>
-      도보
-     </button>
+     <div class="fr-mission"><strong id="frSector"></strong><span id="frTerrain"></span></div>
     </div>
-   </div>
-   <div class="fr-options">
-    <label>주무기<select id="frontPrimary"></select></label>
-    <label>보조무기<select id="frontSide"></select></label>
-    <label>CPU 난이도<select id="frontDifficulty"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label>
-   </div>
-   <button type="button" class="fr-main" id="frontPlay">출격하기 <span>ENTER　▶</span></button>
-  </div>
   <aside id="frontCard">
-   <div><b>작전 지도</b><span>SW – 07</span></div>
+   <div><b>작전 지도</b><button type="button" id="frFlyover">전장 둘러보기 <svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/></svg></button></div>
    <canvas id="frontChart" width="640" height="480" aria-label="작전 지도에서 출격 거점 선택"></canvas>
    <footer><span><i></i>아군</span><span><i></i>중립</span><span><i></i>상대</span><b>12분</b></footer>
   </aside>
-  <small id="frontBackend"></small>
+   </section>
+   <section role="tabpanel" id="frDrive" aria-labelledby="frNav1" class="fr-pane" hidden>
+    <div class="fr-kicker"><i></i>MOBILITY</div>
+    <h2>출격 방식</h2>
+   <div class="fr-field fr-vehicles">
+    <div id="frontFleet">
+     <button type="button" data-ride="scout" aria-pressed="true">
+      <svg viewBox="0 0 92 40" aria-hidden="true"><path d="M5 22h9l6-11 9-4h26l10 11 18 4 4 8H6zm23-11-6 10h12V11zm11 0v10h20l-8-10z" fill-rule="evenodd"/><circle cx="21" cy="29" r="8"/><circle cx="72" cy="29" r="8"/><path d="M17 28h8m43 0h8" class="trim"/></svg>
+      <b>정찰 버기</b><small>2인승</small>
+     </button>
+     <button type="button" data-ride="carrier" aria-pressed="false">
+      <svg viewBox="0 0 92 40" aria-hidden="true"><path d="M4 12h7V7h43v4h12l18 9 4 8H4z"/><path d="M12 15h31m12 0h10l8 4H55z" class="trim"/><circle cx="18" cy="29" r="8"/><circle cx="39" cy="29" r="8"/><circle cx="72" cy="29" r="8"/></svg>
+      <b>장갑 수송차</b><small>5인승</small>
+     </button>
+     <button type="button" data-ride="medic" aria-pressed="false">
+      <svg viewBox="0 0 92 40" aria-hidden="true"><path d="M6 6h40V3h8v5h11l11 12 9 2v8H6zm50 6v8h15l-9-8z" fill-rule="evenodd"/><path d="M29 10v14m-7-7h14" class="trim"/><circle cx="19" cy="30" r="7"/><circle cx="71" cy="30" r="7"/></svg>
+      <b>구급차</b><small>3인승</small>
+     </button>
+     <button type="button" data-ride="vector" aria-pressed="false">
+      <svg viewBox="0 0 92 40" aria-hidden="true"><path d="M7 24l10-9h12l5-7h24l6 7h10l12 9-6 11H12z"/><path class="trim" d="M17 24h59l-5 5H21zM37 15l8-4 8 4-8 4z"/></svg>
+      <b>벡터 전차</b><small>3인승</small>
+     </button>
+     <button type="button" data-ride="foot" aria-pressed="false">
+      <svg viewBox="0 0 92 40" aria-hidden="true"><path d="M25 6h24l4 11 7 4 12 3 4 10H24l1-14zm6 4v12h3V10z" fill-rule="evenodd"/><path class="trim" d="M23 30h52M43 12h11m-10 5h12m-9 5h12"/></svg>
+      <b>도보</b><small>개인 장비</small>
+     </button>
+    </div>
+   </div>
+    <output id="frontPerk"></output>
+   </section>
+   <section role="tabpanel" id="frGear" aria-labelledby="frNav2" class="fr-pane" hidden>
+    <div class="fr-kicker"><i></i>LOADOUT</div>
+    <h2>개인 장비</h2>
+    <div class="fr-options">
+    <label>주무기<select id="frontPrimary"></select></label>
+    <label>보조무기<select id="frontSide"></select></label>
+    </div>
+    <div class="fr-slots" role="group" aria-label="장비 미리보기">
+     <button type="button" id="frInspect0" aria-pressed="true">주무기</button>
+     <button type="button" id="frInspect1" aria-pressed="false">보조무기</button>
+     <button type="button" id="frInspect2" aria-pressed="false">의료 가방</button>
+     <button type="button" id="frInspect3" aria-pressed="false">펄스</button>
+    </div>
+    <div id="frFinishes">
+     <div class="fr-options">
+      <label>선택 장비 도색<select id="frPrint"></select></label>
+      <label>장갑<select id="frGlove"></select></label>
+     </div>
+     <p>도색과 장갑은 기존 모드에도 적용됩니다.</p>
+    </div>
+    <p id="frExtra" class="fr-copy" hidden>의료 가방과 펄스는 기본 지급됩니다. 아군 보급소에서 다시 채울 수 있습니다.</p>
+   </section>
+   <section role="tabpanel" id="frTuning" aria-labelledby="frNav3" class="fr-pane" hidden>
+    <div class="fr-kicker"><i></i>PREFERENCES</div>
+    <h2>경기 설정</h2>
+    <div class="fr-options">
+    <label>CPU 난이도<select id="frontDifficulty"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label>
+    </div>
+    <div id="frHost">
+    <div class="fr-config" id="frConfig">
+     <label><span>음량<output id="frVolume"></output></span><input id="frontVol" type="range" min="0" max="1" step=".05" value=".6"></label>
+     <label><span>마우스 감도<output id="frSensitivity"></output></span><input id="frontSense" type="range" min=".15" max="3" step=".05" value="1"></label>
+     <label>화질 <select id="frontQuality"><option value="auto">자동</option><option value="low">성능</option><option value="high">높음</option><option value="ultra">최고</option></select></label>
+     <label>성능 표시<select id="frMeter"><option value="off">끄기</option><option value="on">켜기</option></select></label>
+    </div>
+    </div>
+    <small id="frontBackend"></small>
+   </section>
+   <aside id="frShowcase" hidden>
+    <div class="fr-display-head"><span id="frPart"></span><div><button id="frWorn" aria-pressed="false" type="button" hidden>착용 보기</button><button id="frAngle" type="button">반대편 보기</button></div></div>
+    <canvas width="1024" height="566" id="frModel" aria-label="선택한 3D 모델"></canvas>
+    <div class="fr-caption"><strong id="frCaption" aria-live="polite"></strong><span id="frSpec"></span></div>
+   </aside>
+  </div>
+  <footer class="fr-launch">
+   <div class="fr-selection">
+    <button id="frQuick0" type="button">거점<b id="frSite"></b></button>
+    <button id="frQuick1" type="button">출격 방식<b id="frRide"></b></button>
+    <button id="frQuick2" type="button">개인 장비<b id="frLoad"></b></button>
+    <button id="frQuick3" type="button">CPU 난이도<b id="frLevel"></b></button>
+   </div>
+   <button type="button" class="fr-main" id="frontPlay">출격하기 <span>ENTER　▶</span></button>
+  </footer>
+ </section>
+ <section id="frontTour" hidden aria-label="전장 둘러보기">
+  <div id="frOrbit" aria-hidden="true"></div>
+  <div class="fr-compass">
+   <button type="button" id="frTourBack">‹　작전 지도</button>
+   <div><button type="button" id="frZoomOut" aria-label="축소">−</button><button type="button" id="frRecenter">시점 초기화</button><button type="button" id="frZoomIn" aria-label="확대">+</button></div>
+  </div>
+  <div class="fr-tour-bottom">
+   <header aria-live="polite"><span id="frTourCode"></span><h2 id="frTourName"></h2><span id="frTourTeam"></span></header>
+   <div><div class="fr-views" role="group" aria-label="둘러볼 거점"><button type="button" id="frZone0">A</button><button type="button" id="frZone1">B</button><button type="button" id="frZone2">C</button><button type="button" id="frZone3">D</button><button type="button" id="frZone4">E</button><button type="button" id="frZone5">F</button><button type="button" id="frZone6">G</button></div>
+    <p>드래그로 회전　·　휠로 확대　·　← → 거점 이동</p>
+   </div>
+  </div>
  </section>
  <div id="frontHint" hidden aria-live="polite"></div>
  <div id="frontModal" hidden>
@@ -132,7 +206,12 @@
    <h2 id="frontTitle">일시 정지</h2>
    <div id="frontResult" hidden></div>
    <div id="frontHelp">
-    <div class="fr-grid">
+    <div class="fr-tabs fr-sub" role="tablist" aria-label="메뉴">
+    <button type="button" id="frSub0" role="tab" aria-controls="frKeys" aria-selected="true" tabindex="0">조작법</button>
+    <button type="button" id="frSub1" role="tab" aria-controls="frRules" aria-selected="false" tabindex="-1">경기 규칙</button>
+    <button type="button" id="frSub2" role="tab" aria-controls="frMenuSettings" aria-selected="false" tabindex="-1">설정</button>
+   </div>
+    <div class="fr-grid" id="frKeys" role="tabpanel" aria-labelledby="frSub0">
      <div><b>이동 · 시점</b><span>WASD · 마우스 / 방향키</span></div>
      <div><b>차량 승하차</b><span>E</span></div>
      <div><b>가속 · 달리기</b><span>Shift</span></div>
@@ -150,15 +229,13 @@
      <div><b>차량 시점</b><span>마우스 회전</span></div>
      <div><b>메뉴 · 성능 표시</b><span>Esc / P · I</span></div>
     </div>
+    <div id="frRules" role="tabpanel" aria-labelledby="frSub1" hidden>
     <p>거점 안에 아군만 남으면 점령을 시작합니다. 전력 520으로 출발해 대원 한 명이 탈락하면 1씩 줄고, 거점 수가 밀리면 추가로 줄어듭니다. 먼저 0이 되면 패배하며, 12분이 지나면 남은 전력으로 승부를 가립니다.</p>
     <p>아크 브레이커는 상대 차량과 건물에 사용할 수 있습니다. 도보에서는 3회 충전되며 벡터 전차에서는 자동 충전됩니다. 전차는 좌클릭으로도 작동합니다.</p>
     <p>충격 수류탄과 아크, 차량 충돌로 건물 일부를 부수거나 무너뜨릴 수 있습니다. 정면 충돌 시 65 km/h부터 파손되고 108 km/h부터 한 번에 붕괴합니다. 다리와 암석은 유지됩니다.</p>
     <p>의료 가방은 10m 안의 아군을 치료합니다. 펄스는 상대의 이동을 4초간 늦춥니다. 아군 보급소에서 장비와 차량 내구도를 회복하세요. 탈락 후 6초 동안 숫자 키로 안전한 출격지를 고를 수 있습니다.</p>
-    <div class="fr-config">
-     <label>음량 <input id="frontVol" type="range" min="0" max="1" step=".05" value=".6"></label>
-     <label>감도 <input id="frontSense" type="range" min=".15" max="3" step=".05" value="1"></label>
-     <label>화질 <select id="frontQuality"><option value="auto">자동</option><option value="low">성능</option><option value="high">높음</option><option value="ultra">최고</option></select></label>
     </div>
+    <div id="frMenuSettings" role="tabpanel" aria-labelledby="frSub2" hidden></div>
    </div>
    <button type="button" class="fr-main" id="frontResume">계속하기</button>
    <button type="button" id="frontLeave" class="fr-return">출격 화면으로 돌아가기</button>
@@ -541,7 +618,7 @@
 <script type="importmap" id="breachModules">{
  "imports": {
   "./acoustic.js": "./acoustic.js?v=d4a0fbcbfe22",
-  "./actors.js": "./actors.js?v=aaaaf487bd54",
+  "./actors.js": "./actors.js?v=2f370c28e2c4",
   "./aftermath.js": "./aftermath.js?v=1a20e620b75e",
   "./ai.js": "./ai.js?v=191e222f2c4d",
   "./archive.js": "./archive.js?v=30eedd951fb1",
@@ -567,21 +644,28 @@
   "./flair.js": "./flair.js?v=559d1dd6b318",
   "./foley.js": "./foley.js?v=344b2bf2f90f",
   "./footfalls.js": "./footfalls.js?v=25bd43af37d4",
-  "./front-art.js": "./front-art.js?v=15ff711481d2",
+  "./front-art.js": "./front-art.js?v=21df716e48b3",
   "./front-audio.js": "./front-audio.js?v=be610cf59535",
   "./front-bursts.js": "./front-bursts.js?v=448158f93557",
   "./front-cast.js": "./front-cast.js?v=c944978e95ce",
-  "./front-coast.js": "./front-coast.js?v=582dd9210ff6",
-  "./front-hud.js": "./front-hud.js?v=37b1b369d7f8",
+  "./front-coast.js": "./front-coast.js?v=8c3c7ab0f6d0",
+  "./front-desk.js": "./front-desk.js?v=50fe8e38f222",
+  "./front-grove.js": "./front-grove.js?v=286d203274a7",
+  "./front-harbour.js": "./front-harbour.js?v=7d39892f5bff",
+  "./front-hud.js": "./front-hud.js?v=0995e310ec92",
   "./front-match.js": "./front-match.js?v=ae067ff2fa09",
   "./front-motion.js": "./front-motion.js?v=17375545932c",
-  "./front-ruins.js": "./front-ruins.js?v=456dd2f8c99b",
+  "./front-outfit.js": "./front-outfit.js?v=d020943bc240",
+  "./front-ruins.js": "./front-ruins.js?v=ab322d76156b",
   "./front-shadows.js": "./front-shadows.js?v=1ed98ead0e83",
-  "./front-sight.js": "./front-sight.js?v=8177a0ed140d",
-  "./front-software.js": "./front-software.js?v=5cf1acff4a91",
+  "./front-sight.js": "./front-sight.js?v=e4ac4c21618a",
+  "./front-software.js": "./front-software.js?v=d8ed4a5de1c4",
   "./front-structures.js": "./front-structures.js?v=fb9f3eba3a27",
-  "./front-view.js": "./front-view.js?v=aa3ec7672b9e",
-  "./front.js": "./front.js?v=cf64a1664094",
+  "./front-studio.js": "./front-studio.js?v=a0a37487b7fd",
+  "./front-surface.js": "./front-surface.js?v=779576cbeef8",
+  "./front-tour.js": "./front-tour.js?v=ba17569659b9",
+  "./front-view.js": "./front-view.js?v=d129a81fb9bf",
+  "./front.js": "./front.js?v=a645ccccbdd2",
   "./game.js": "./game.js?v=8a0e02aff5b4",
   "./gloves.js": "./gloves.js?v=fdc2cd477abb",
   "./halo.js": "./halo.js?v=f9fac46786e9",
@@ -612,7 +696,7 @@
   "./scars.js": "./scars.js?v=7d1358a3505d",
   "./sculpt.js": "./sculpt.js?v=99ddc20bd3d1",
   "./sideline.js": "./sideline.js?v=8f1a84953e4f",
-  "./skins.js": "./skins.js?v=4922826fe544",
+  "./skins.js": "./skins.js?v=b833704f32ed",
   "./sound.js": "./sound.js?v=c365c52d7c84",
   "./station.js": "./station.js?v=5ea29d416417",
   "./stride.js": "./stride.js?v=42c12083249c",

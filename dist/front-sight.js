@@ -123,12 +123,18 @@ export class SaltDeck {
 
 export function saltScenery(map,tiles,bridge,software){
   const sight=new SaltSight(),terrain=[],props=[];
+  const frontToBack=(a,b)=>a.range-b.range;
+  let eye;
   const visible=(batch,list)=>{
     if(!batch?.xyz.length)return;
     batch.bounds??=saltBox(batch.xyz);
     const result=sight.check(batch.bounds);
     if(result<0)return;
     batch.inside=result===1;
+    if(software){
+      const b=batch.bounds;
+      batch.range=(eye.x-b.x)**2+(eye.y-b.y)**2+(eye.z-b.z)**2;
+    }
     if(software&&!batch.inside&&!batch.clusters&&batch.xyz.length>=9*72){
       batch.clusters=[];
       for(let i=0;i<batch.xyz.length;i+=9*48){
@@ -162,7 +168,7 @@ export function saltScenery(map,tiles,bridge,software){
           w:b.landmark?30:b.w*.5+3,h:b.h*.5+(b.landmark?46:8),d:b.d*.5+3}
       }));
     }
-    const radius=(quality==='low'?74:quality==='ultra'?151:109)*Math.max(1,1.04/cam.fov);
+    const radius=(quality==='low'?51:quality==='ultra'?119:76)*Math.max(1,1.04/cam.fov);
     for(const item of t.local){
       const {b,box}=item;
       if(sight.check(box)<0)continue;
@@ -180,37 +186,54 @@ export function saltScenery(map,tiles,bridge,software){
     }
   }
   function select(cam,quality){
-    sight.turn(cam);
+    sight.turn(cam);eye=cam;
     terrain.length=props.length=0;
     const limited=software&&quality==='low';
-    const range=limited?615:software?860:1100;
+    const range=limited?590:software?(quality==='ultra'?860:747):1100;
     const limit=limited?124:software?154:quality==='low'?180:305;
-    const horizon=limited?214:310;
-    visible(bridge,props);
+    const horizon=limited?192:quality==='ultra'?310:244;
+    const bridgeRange=Math.max(1,1.14/cam.fov)*(software?185:345);
+    const dz=Math.max(0,Math.abs(cam.z)-285);
+    const farDeck=bridge?.distant&&cam.x*cam.x+dz*dz>bridgeRange*bridgeRange;
+    visible(farDeck?bridge.distant:bridge,props);
     for(const t of tiles){
       const dx=t.x-cam.x,dz=t.z-cam.z,r2=dx*dx+dz*dz;
       if(t.version!==map.tileVersions[t.index]){
-        t.version=map.tileVersions[t.index];t.fine=t.coarse=null;
+        t.version=map.tileVersions[t.index];t.fine=t.coarse=t.sparse=t.distant=null;
       }
       if(r2>395*395){
         if(t.fine)t.fine=null;
+        t.verge=null;
         if(t.local)t.local=t.groves=null;
       }
       const far=software&&r2>horizon*horizon;
       if(far)t.horizon??=saltHorizon(map,t);
       visible(far?t.horizon:t.land,terrain);
       if(r2>range*range||sight.check(t.shell)<0)continue;
+      if(t.quay&&Math.abs(t.x)===50&&r2<(software&&!cam.overview?219:410)**2){
+        t.dock??=t.quay();visible(t.dock,props);
+      }
       if(t.paint&&r2<Math.max(limit,222)**2)visible(t.paint,props);
+      if(quality!=='low'&&t.understory&&!cam.overview&&r2<(software?83:quality==='ultra'?192:146)**2){
+        t.verge??=t.understory();
+        visible(t.verge,props);
+      }
       if(software&&r2<limit*limit&&t.make){
         closeTile(t,cam,quality);
       }else if(r2<limit*limit){
         t.fine??=t.make(true);
         visible(t.fine,props);
+      }else if(software&&r2>357*357&&t.trees?.length>4){
+        if(limited)visible(t.sparse??=t.make(false,t.blocks,t.trees,6),props);
+        else visible(t.distant??=t.make(false,t.blocks,t.trees,4),props);
       }else{
         t.coarse??=t.make(false);
         visible(t.coarse,props);
       }
     }
+    // Write near scenery first to reject hidden texels before sampling.
+    // Keep WebGL submission order stable for the indexed deck cache.
+    if(software){props.sort(frontToBack);terrain.sort(frontToBack);}
     return result;
   }
   const result={select,terrain,props,sight};

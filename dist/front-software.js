@@ -1,3 +1,5 @@
+import {saltGrain} from './front-surface.js';
+import {saltBake} from './front-studio.js';
 // Small, opaque triangle backend for machines with WebGL disabled. Uses a
 // reciprocal depth buffer, perspective-correct ground coordinates and near
 // clipping. Both paths consume the same mesh and the same camera.
@@ -5,6 +7,7 @@ export class SaltRaster {
   constructor(canvas,ground,sheet){
     this.canvas=canvas;this.ctx=canvas.getContext('2d');
     if(ground){
+      this.grain=saltGrain();
       const img=ground.getContext('2d').getImageData(0,0,ground.width,ground.height);
       this.tex=new Uint32Array(img.data.buffer);this.tw=ground.width;this.th=ground.height;
     }
@@ -82,49 +85,70 @@ export class SaltRaster {
   }
   triangle(a,b,c,r,g,blue,textured){
     const w=this.w,h=this.h,f=this.f,depth=this.depth,pix=this.pixels;
+    // Sort in projected Y once. One edge spans the whole triangle,
+    // the opposing edge changes slope at most once.
+    if(a[1]*b[2]<b[1]*a[2]){const t=b;b=a;a=t;}
+    if(b[1]*c[2]<c[1]*b[2]){const t=c;c=b;b=t;}
+    if(a[1]*b[2]<b[1]*a[2]){const t=b;b=a;a=t;}
     const ia=1/a[2],ib=1/b[2],ic=1/c[2];
-    const x0=a[0]*f*ia+w*.5,y0=h*.5-a[1]*f*ia;
-    const x1=b[0]*f*ib+w*.5,y1=h*.5-b[1]*f*ib;
-    const x2=c[0]*f*ic+w*.5,y2=h*.5-c[1]*f*ic;
-    if((x0<.5&&x1<.5&&x2<.5)||(x0>w-.5&&x1>w-.5&&x2>w-.5))return;
-    const minY=Math.max(0,Math.ceil(Math.min(y0,y1,y2)-.5)),maxY=Math.min(h-1,Math.floor(Math.max(y0,y1,y2)-.5));
+    const y0=h*.5-a[1]*f*ia,y2=h*.5-c[1]*f*ic;
+    const minY=Math.max(0,Math.ceil(y0-.5)),maxY=Math.min(h-1,Math.floor(y2-.5));
     if(maxY<minY)return;
-    const ax=x1-x0,ay=y1-y0,bx=x2-x0,by=y2-y0,area=ax*by-bx*ay;
-    if(Math.abs(area)<.00001)return;
-    const du=by/area,dv=-ay/area,eu=-bx/area,ev=ax/area;
+    const x0=a[0]*f*ia+w*.5,x1=b[0]*f*ib+w*.5,x2=c[0]*f*ic+w*.5;
+    if(Math.floor(Math.min(x0,x1,x2)+.5)===Math.floor(Math.max(x0,x1,x2)+.5))return;
+    const y1=h*.5-b[1]*f*ib,ax=x1-x0,ay=y1-y0,bx=x2-x0,by=y2-y0,area=ax*by-bx*ay;
+    if(Math.abs(area)<(textured===1||this.layer ? .00001 : .42))return;
+    const du=by/area,dv=-ay/area;
     const dz=(ib-ia)*du+(ic-ia)*dv;
-    const au=a[3]*ia,bu=b[3]*ib-au,cu=c[3]*ic-au,av=a[4]*ia,bv=b[4]*ib-av,cv=c[4]*ic-av;
-    const tx=bu*du+cu*dv,ty=bv*du+cv*dv;
-    const ab=ay?ax/ay:0,ac=by?bx/by:0,bc=y1===y2?0:(x2-x1)/(y2-y1);
+    const ab=ay?ax/ay:0,ac=bx/by,bc=y1===y2?0:(x2-x1)/(y2-y1);
+    const az=(ic-ia)/by;
+    let au=0,av=0,tx=0,ty=0,zu=0,zv=0;
+    if(textured){
+      au=a[3]*ia;av=a[4]*ia;
+      const cu=c[3]*ic-au,cv=c[4]*ic-av;
+      tx=(b[3]*ib-au)*du+cu*dv;ty=(b[4]*ib-av)*du+cv*dv;
+      zu=cu/by;zv=cv/by;
+    }
     const distance=(a[2]+b[2]+c[2])/1620;
     const haze=this.layer?0:1-Math.exp(-distance*distance);
     const color=(255<<24)|((blue+(210-blue)*haze)<<16)|((g+(203-g)*haze)<<8)|((r+(178-r)*haze)|0);
     const tex=textured===2?this.atlas:this.tex,tw=textured===2?this.aw:this.tw,br=r*(1-haze)/255;
+    // Fixed-point red and blue occupy independent 16-bit lanes. Fog
+    // stays in the same colour space as the palette and atlas.
+    const intensity=Math.min(255,Math.round(br*256));
+    const micro=this.grain;
+    const leaves=textured===2&&a[4]>=1536;
     const rc=178*haze,gc=203*haze,bcFog=210*haze;
+    const rbBias=((bcFog*256|0)<<16)+(rc*256|0),gBias=gc*256|0;
+    const close=textured===1&&micro&&Math.min(a[2],b[2],c[2])<31;
     for(let y=minY;y<=maxY;y++){
-      const py=y+.5;
-      let l=Infinity,m=-Infinity;
-      if((py>=y0)!==(py>=y1))l=m=x0+(py-y0)*ab;
-      if((py>=y0)!==(py>=y2)){const q=x0+(py-y0)*ac;l=Math.min(q,l);m=Math.max(q,m);}
-      if((py>=y1)!==(py>=y2)){const q=x1+(py-y1)*bc;l=Math.min(q,l);m=Math.max(q,m);}
-      const start=Math.max(0,Math.ceil(l-.50001)),end=Math.min(w-1,Math.floor(m-.49999));
+      const py=y+.5,v=py-y0;
+      const long=x0+v*ac,short=py<y1?x0+v*ab:x1+(py-y1)*bc;
+      const start=Math.max(0,Math.ceil(Math.min(long,short)-.50001)),end=Math.min(w-1,Math.floor(Math.max(long,short)-.49999));
       if(start>end)continue;
-      const px=start+.5-x0,u=du*px+eu*(py-y0),v=dv*px+ev*(py-y0);
-      let iz=ia+(ib-ia)*u+(ic-ia)*v,tu=au+bu*u+cu*v,tv=av+bv*u+cv*v;
+      const dx=start+.5-long;
+      let iz=ia+az*v+dx*dz;
       if(!textured){
         for(let k=start+y*w,last=end+y*w;k<=last;k++,iz+=dz){
           if(iz<=depth[k])continue;
           depth[k]=iz;pix[k]=color;
         }
       }else{
+        let tu=au+zu*v+dx*tx,tv=av+zv*v+dx*ty;
         for(let k=start+y*w,last=end+y*w;k<=last;k++,iz+=dz,tu+=tx,tv+=ty){
           if(iz<=depth[k])continue;
-          const inv=1/iz,t=tex[((tv*inv)|0)*tw+((tu*inv)|0)];
-          const noise=(Math.imul(k,1597334677)>>>29)-4;
-          // Preserve the hue of the brightest window and signage texels.
-          const rr=(t&255)*br+rc,gg=((t>>8)&255)*br+gc,bb=((t>>16)&255)*br+bcFog;
-          const grain=textured===1?noise:0;
-          depth[k]=iz;pix[k]=(255<<24)|((bb+grain)<<16)|((gg+grain)<<8)|((rr+grain)|0);
+          const inv=1/iz,X=tu*inv,Y=tv*inv,t=tex[(Y|0)*tw+(X|0)];
+          if(leaves&&(t>>>24)<113)continue;
+          const rb=((Math.imul(t&0xff00ff,intensity)+rbBias)>>>8)&0xff00ff;
+          const green=((t>>>8&255)*intensity+gBias)&0xff00;
+          let value=rb|green;
+          if(close&&iz>.032){
+            const amount=micro[((X*23)&255)+(((Y*23)&255)<<8)];
+            // Reserve 32 code levels at either end so adding a signed
+            // speckle can never carry into a neighbouring colour lane.
+            if(((value&255)-32>>>0)<192&&(green-8192>>>0)<49152&&((rb>>16)-32>>>0)<192)value+=amount*65793;
+          }
+          depth[k]=iz;pix[k]=0xff000000|value;
         }
       }
     }
@@ -133,44 +157,6 @@ export class SaltRaster {
 
 // Bake a local view model once per loadout and zoom. The rig remains animated
 // in WebGL, while software compositing uses a light-weight camera-space copy.
-export function saltSnapshot(T,model,width,height,zoom,left){
-  const out=document.createElement('canvas'),raster=new SaltRaster(out);
-  const origin={x:0,y:0,z:0,yaw:-Math.PI/2,pitch:0,fov:58*Math.PI/180};
-  raster.begin(width,height,origin,true);
-  const v=new T.Vector3(),col=new T.Color();
-  model.g.updateMatrixWorld(true);
-  model.g.traverseVisible(m=>{
-    if(!m.isMesh||!m.geometry?.attributes.position||m.material?.opacity<.1)return;
-    const {position,color}=m.geometry.attributes,index=m.geometry.index;
-    const n=index?index.count:position.count,xyz=new Float32Array(n*3),rgb=new Uint8Array(n);
-    const base=m.material?.color||new T.Color(.18,.23,.26);
-    for(let i=0;i<n;i++){
-      const k=index?index.getX(i):i;
-      v.fromBufferAttribute(position,k).applyMatrix4(m.matrixWorld);v.toArray(xyz,i*3);
-      if(i%3===2){
-        const j=(i-2)*3,ax=xyz[j+3]-xyz[j],ay=xyz[j+4]-xyz[j+1],az=xyz[j+5]-xyz[j+2];
-        const bx=xyz[j+6]-xyz[j],by=xyz[j+7]-xyz[j+1],bz=xyz[j+8]-xyz[j+2];
-        const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;
-        const shade=.49+.93*Math.max(0,(ny-.52*nx+.37*nz)/(Math.hypot(nx,ny,nz)||1));
-        if(color)col.fromBufferAttribute(color,k).multiply(base);
-        else col.copy(base);
-        col.multiplyScalar(shade).convertLinearToSRGB();
-        rgb[i-2]=Math.min(255,col.r*255);rgb[i-1]=Math.min(255,col.g*255);rgb[i]=Math.min(255,col.b*255);
-      }
-    }
-    raster.draw({xyz,rgb});
-  });
-  // Retain only the nonempty rectangle of each cached pose. Transparent
-  // screen-sized copies used to dominate the overlay at high resolutions.
-  let x0=width,x1=0,y0=height,y1=0;
-  for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-    if(!raster.depth[y*width+x])continue;
-    if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;
-  }
-  x0=Math.max(0,x0-1);y0=Math.max(0,y0-1);
-  out.width=Math.max(1,Math.min(width,x1+2)-x0);
-  out.height=Math.max(1,Math.min(height,y1+2)-y0);
-  raster.ctx.putImageData(raster.img,-x0,-y0);
-  return {out,x:x0/width,y:y0/height,w:out.width/width,h:out.height/height};
+export function saltSnapshot(T,model,width,height,look){
+  return saltBake(T,model.g,width,height,look);
 }
-

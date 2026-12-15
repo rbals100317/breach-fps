@@ -10,7 +10,7 @@ import {SaltShade} from '../dist/front-shadows.js';
 import {SaltCast} from '../dist/front-cast.js';
 import {adaptiveResolution} from '../dist/resolution.js';
 import {SaltMotion,SaltCadence,SaltBudget} from '../dist/front-motion.js';
-import {coastMaterial} from '../dist/front-coast.js';
+import {coastMaterial,COAST_W,COAST_H} from '../dist/front-coast.js';
 import {SaltRaster} from '../dist/front-software.js';
 
 const map=new Saltwind();
@@ -86,7 +86,9 @@ test('Every district facade stays inside the shared atlas on both detail levels'
       if(!b.uv[j])continue;
       const tile=(b.uv[j]>>9)+4*(b.uv[j+1]>>8);
       for(let k=j;k<j+6;k+=2){
-        assert.ok(b.uv[k]<2048&&b.uv[k+1]<1536);
+        assert.ok(b.uv[k]<COAST_W&&b.uv[k+1]<COAST_H);
+        if(tile<24)assert.ok(b.uv[k+1]<1536);
+        else assert.equal(b.uv[k]>>8,b.uv[j]>>8,'one canopy per alpha tile');
         assert.equal((b.uv[k]>>9)+4*(b.uv[k+1]>>8),tile);
       }
       seen.add(tile);
@@ -94,7 +96,7 @@ test('Every district facade stays inside the shared atlas on both detail levels'
   }
   check(bridge);
   for(const t of tiles){check(t.coarse);check(t.make(true));}
-  for(const panel of [0,1,2,4,5,6,7,16,17,18,19,20,21,22,23])assert.ok(seen.has(panel));
+  for(const panel of [0,1,2,3,4,5,6,7,16,17,18,19,20,21,22,23,24,25,26,27])assert.ok(seen.has(panel));
   const tex=coastMaterial(T);
   assert.equal(tex.image.data.length,4*256*256);
   assert.equal(tex.wrapS,T.RepeatWrapping);

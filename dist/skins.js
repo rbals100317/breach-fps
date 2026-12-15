@@ -347,7 +347,7 @@ export function createSkinRack(T,keys){
    uniforms.coatTime.value=fx?time:0;
    uniforms.coatCharge.value=fx?Math.min(1,Math.max(0,charge)):0;
   }
-  bindings.set(key,{apply,animate,mirror(obj){targets.add(obj);sync(obj);}});apply();
+  bindings.set(key,{uniforms,apply,animate,mirror(obj){targets.add(obj);sync(obj);}});apply();
  }
  function choose(key,id,all=false,v){
   if(v===undefined&&id===get(key))v=dye(key);
@@ -360,5 +360,13 @@ export function createSkinRack(T,keys){
  function frame(key,time,charge=0,inspect=false,level=0){
   bindings.get(key)?.animate(time,charge,inspect,Number.isInteger(level)&&level>=1&&level<=3?level:0);
  }
- return {bind,choose,mirror,frame,get,dye,preview,cancelTrial,effects:prefs.effects,swatch};
+ // Share the active paint masks with the software preview without creating
+ // a second copy of the artwork or recompiling the material.
+ function surface(key){
+  const u=bindings.get(key)?.uniforms;
+  if(!u?.coatMap.value)return null;
+  return {map:u.coatMap.value,transform:u.coatTransform.value,
+   inks:[u.coatInk.value,u.coatBase.value,u.coatMetal.value,u.coatGlow.value]};
+ }
+ return {bind,choose,mirror,frame,get,dye,preview,cancelTrial,effects:prefs.effects,swatch,surface};
 }

@@ -9,7 +9,7 @@ import {saltCanvas} from './front-art.js';
 // Map and crosshair share the same projection as the world camera. The full
 // chart is also the deployment picker and squad command surface.
 export function saltHUD(map,canvas,chart){
-  const cyan='#69efe5',orange='#ff8155',gold='#ffd16a',white='#f2fbfc',muted='#b3c8d2',ink='#091924',panel='#081825dc';
+  const cyan='#69efe5',orange='#ff8155',gold='#ffd16a',white='#f2fbfc',muted='#b3c8d2',ink='#091924',panel='#081925ce';
   const team=t=>t===0?cyan:t===1?orange:gold;
   const board=saltCanvas(1600,1200);
   const front=canvas.getContext('2d'),fire=saltFireCloud(saltCanvas,saltProject);
@@ -304,14 +304,22 @@ export function saltHUD(map,canvas,chart){
     if(p.atDepot)warnings.push('보급 구역');
     if(game.time-p.healed<.42)warnings.push('치료 중 +');
     if(p.shield>game.time)warnings.push('출격 보호');
-    if(warnings.length)plate(w*.5,p.car?Math.max(151,h*.278):h*.66,warnings.join('    /    '),cyan,12);
+    if(warnings.length){
+      const x=small?w*.5:26,y=small?h*.67:91;
+      if(small)plate(x,y,warnings.join('   ·   '),cyan,11);
+      else{
+        const count=warnings.length,width=count*69+11;
+        rect(x,y-12,width,25,panel);rect(x,y-12,2,25,cyan);
+        for(let i=0;i<count;i++)text(warnings[i],x+37+i*69,y,11,cyan);
+      }
+    }
     if(game.alertUntil>game.time)plate(w*.5,p.car?Math.max(184,h*.341):h*.732,game.alert,gold,13);
     if(Math.abs(p.x)>774||Math.abs(p.z)>574)plate(w*.5,h*.365,'작전 구역 경계   ·   안쪽으로 이동하세요',orange);
   }
   function status(game,small,view){
     const p=game.player,c=p.car,scale=small?.78:1;
     const margin=small?13:26,low=h-margin;
-    const width=Math.min(small?156:220,w*.235),height=width*.76;
+    const width=Math.min(small?151:202,w*.224),height=width*.76;
     radarBounds={x:margin,y:low-height-29,width,height};
     rect(margin-2,radarBounds.y-2,width+4,height+33,panel);
     layout(game,radarBounds,'mini');
@@ -333,28 +341,34 @@ export function saltHUD(map,canvas,chart){
       text(WEAPONS[p.slot].name,-wide+17,-92,14,muted,'left');
       text(ammo.mag,-wide+17,-55,36,ammo.mag<5?gold:white,'left');
       text('/ '+ammo.stock,-wide+70,-52,19,muted,'left');
-      if(w>620)text('1  /  2',-15,-55,11,gold,'right');
+      if(w>620)text(p.slot===game.loadout?'주무기':'보조무기',-15,-55,11,gold,'right');
     }
     const fraction=c?c.hp/c.max:p.health/100;
     rect(-wide+17,-24,wide-105,6,'#4e626c');rect(-wide+17,-24,(wide-105)*fraction,6,fraction<.35?orange:cyan);
     text(c?Math.ceil(c.hp)+' HP':Math.ceil(p.health)+' HP',-15,-21,14,fraction<.35?orange:cyan,'right');
     if(!c){
-      rect(-wide,-149,wide,33,panel);
-      text('Q  펄스 '+(p.dropAt>game.time?Math.ceil(p.dropAt-game.time)+'s':p.pulse),-wide+15,-132,12,p.pulse?gold:muted,'left');
-      text('F  의료 '+(p.medicAt>game.time?Math.ceil(p.medicAt-game.time)+'s':p.pack),-15,-132,12,p.pack?cyan:muted,'right');
-    }
-    if(!c){
-      rect(-wide,-218,wide,29,panel);
-      text('G  충격 수류탄',-wide+15,-203,12,p.grenades?white:muted,'left');
-      text(p.throwAt>game.time?(p.throwAt-game.time).toFixed(1)+' s':p.grenades+' / 2',-15,-203,12,gold,'right');
-    }
-    if(!c||c.type==='vector'){
-      const y=c?-133:-169,delay=(c||p).arcAt-game.time;
-      const label=delay>0?delay.toFixed(1)+' s':c?'준비':p.charges+' / 3';
-      rect(-wide,y-14,wide,28,panel);
-      const color=delay>0||!c&&!p.charges?muted:'#7eeeff';
-      text('X  아크 브레이커',-wide+15,y,12,color,'left');
-      text(label,-15,y,12,color,'right');
+      const delay=p.arcAt-game.time;
+      const slots=[
+        ['Q','펄스',p.pulse,p.dropAt-game.time],
+        ['F','의료',p.pack,p.medicAt-game.time],
+        ['G','충격',p.grenades,p.throwAt-game.time],
+        ['X','아크',p.charges,delay]
+      ];
+      // Four equally sized cells preserve the centre and right-hand view.
+      const gap=3,cell=(wide-3*gap)*.25;
+      for(let i=0;i<slots.length;i++){
+        const [key,name,amount,wait]=slots[i],x=-wide+i*(cell+gap);
+        const ink=wait>0||!amount?muted:i%2?cyan:gold;
+        rect(x,-168,cell,51,panel);
+        text(key+' '+name,x+cell*.5,-154,11,muted);
+        text(wait>0?Math.ceil(wait)+'s':amount,x+cell*.5,-132,16,ink);
+        rect(x,-119,cell,2,ink);
+      }
+    }else if(c.type==='vector'){
+      const delay=c.arcAt-game.time,color=delay>0?muted:cyan;
+      rect(-wide,-148,wide,31,panel);
+      text('X  아크 브레이커',-wide+15,-132,12,color,'left');
+      text(delay>0?delay.toFixed(1)+' s':'준비',-15,-132,12,color,'right');
     }
     g.restore();
     if(w>727){
@@ -362,17 +376,17 @@ export function saltHUD(map,canvas,chart){
       const nearest=c?null:game.nearby(p);
       if(nearest)line1='E  '+nearest.name+' 탑승';
       if(c?.type==='vector')line1='좌클릭  아크     E  하차     Shift  가속';
-      plate(w/2,h-(small?34:45),line1,nearest?cyan:white,small?11:13);
+      if(nearest||game.time<7)plate(w/2,h-(small?34:45),line1,nearest?cyan:white,small?11:13);
     }
     if(!small){
       rect(23,21,180,50,panel);text('TIDE    /    A 분대',35,37,13,cyan,'left');
       text('32 vs 32    ·    '+p.kills+' 처치   '+p.captures+' 점령',35,56,12,white,'left');
-      rect(w-202,17,185,28,panel);text('TAB   점수판     /     ESC   메뉴',w-26,31,12,white,'right');
+      if(game.time<9){rect(w-202,17,185,28,panel);text('TAB   점수판     /     ESC   메뉴',w-26,31,12,white,'right');}
     }
     let n=0;
     for(const msg of view.feed){
       if(game.time-msg.time>5||small&&n>=2)continue;
-      const y=(small?115:65)+n*26;
+      const y=(small?115:game.time<9?65:32)+n*26;
       const wid=small?142:178;
       rect(w-margin-wid,y-11,wid,23,'#0a1928cf');rect(w-margin-3,y-11,3,23,msg.color);
       text(msg.label,w-margin-10,y,small?10:12,msg.color,'right',700,wid-16);n++;
@@ -499,7 +513,7 @@ export function saltHUD(map,canvas,chart){
     top(game,Math.min(1,w/480,small?.74:1));
     guide(game,cam,small);status(game,small,view);
     if(view.stats&&graphics.metrics){
-      const m=graphics.metrics,x=small?10:23,y=small?15:76;
+      const m=graphics.metrics,x=small?10:23,y=small?15:111;
       rect(x,y,180,60,panel);
       text(view.fps+' FPS   ·   P95 '+(view.p95||0).toFixed(1)+' ms',x+10,y+13,12,gold,'left',700,161);
       text((graphics.gpu?'WebGL 2':'CPU')+'   '+m.width+' × '+m.height,x+10,y+30,11,muted,'left');

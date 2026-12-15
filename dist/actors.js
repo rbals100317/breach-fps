@@ -1718,13 +1718,33 @@ export function modelFactory(T,audit){
    link([radius*.445*signed(cos(a)),.098,radius*.423*signed(sin(a))],
     [radius*.445*signed(cos(b)),.098,radius*.423*signed(sin(b))],.00135,.00135,0x929889);
   }
-  // Small brass twin slashes on the dorsal strap.
+  // Raised, stitched travel dial on the support wrist. It follows the
+  // sleeve frame, sharing the same fabric batch and motion constraint.
   const top=radius*.402;
-  shell(0,.091,top,.052,.071,.012,.005,leather);
-  shell(0,.09,top+.006,.043,.055,.006,.003,slate);
-  for(const k of [-1,1]){
-   box(.007*k,.091,top+.01,.006,.033,.002,ochre,[0,0,-.32]);
-   box(.022*k,.091,top+.006,.003,.044,.003,0x6a7679);
+  if(side<0){
+   const dial=top+.011;
+   shell(0,.091,top,.058,.072,.013,.005,leather);
+   shell(0,.091,top+.007,.053,.059,.009,.004,0x87918c);
+   shell(0,.091,dial,.049,.056,.006,.003,0x16212a);
+   shell(0,.091,dial+.003,.041,.046,.002,.001,0x123a43);
+   for(let j=0;j<12;j++){
+    const a=j*pi/6;
+    box(.017*sin(a),.091+.018*cos(a),dial+.0049,.0017,j%3?.003:.006,.0012,j%3?0x9dbfbe:0xf9c56e,[0,0,-a]);
+   }
+   link([0,.091,dial+.006],[.012,.082,dial+.006],.0018,.0016,0x7be6ed);
+   link([0,.091,dial+.006],[-.009,.085,dial+.006],.002,.0018,0xfff2d1);
+   for(const k of [-1,1]){
+    box(k*.027,.101,dial,.004,.009,.005,ochre);
+    box(k*.024,.065,dial+.004,.003,.003,.002,0xbfc6bc);
+    box(k*.024,.117,dial+.004,.003,.003,.002,0xbfc6bc);
+   }
+  }else{
+   shell(0,.091,top,.052,.071,.012,.005,leather);
+   shell(0,.09,top+.006,.043,.055,.006,.003,slate);
+   for(const k of [-1,1]){
+    box(.007*k,.091,top+.01,.006,.033,.002,ochre,[0,0,-.32]);
+    box(.022*k,.091,top+.006,.003,.044,.003,0x6a7679);
+   }
   }
   // Two raised ribs, a woven return and an inset badge in the same mesh.
   for(let j=0;j<2;j++){

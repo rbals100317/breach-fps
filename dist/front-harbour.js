@@ -1,0 +1,127 @@
+import {saltRandom} from './saltwind.js';
+
+// Last two cells of the art sheet are coastal concrete and a steel service
+// bay. Their UVs have a three-pixel gutter for the distant mip levels.
+export function saltQuayAtlas(c){
+  const rnd=saltRandom(34411);
+  for(let id=0;id<2;id++){
+    c.save();c.translate(1536+256*id,1792);c.beginPath();c.rect(0,0,256,256);c.clip();
+    const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h);};
+    const grad=c.createLinearGradient(0,0,0,256);
+    for(const [t,color] of [[0,'#87857a'],[.17,'#b8b7ad'],[.51,'#999b8e'],[.83,'#626c65'],[.93,'#344e46'],[1,'#192e34']])grad.addColorStop(t,color);
+    rect(0,0,256,256,grad);
+    for(let x=0;x<=256;x+=64){
+      rect(x,0,2,256,'#424c4d');rect(x+2,0,1,256,'#e8ddbb74');
+      for(let y=0;y<256;y+=32){
+        rect(x,y,64,1.5,'#424b4b74');
+        rect(x,y+1.5,64,1,'#f1e5ca90');
+        for(const k of [6,55])rect(x+k,y+6,2,2,'#273338aa');
+      }
+    }
+    for(let i=0;i<156;i++){
+      const x=rnd()*256;
+      rect(x,9+rnd()*47,rnd()*5,rnd()*166,'#553e2816');
+      rect(x,249,rnd()*7,-rnd()*63,'#152e3234');
+    }
+    rect(0,0,256,14,'#3f4e55');rect(0,13,256,4,'#f7ead6');
+    rect(0,17,256,7,'#18282c66');
+    if(!id){
+      for(const x of [14,206]){
+        rect(x,25,32,159,'#111d257f');rect(x+2,24,21,156,'#212a2f');
+        for(let i=0;i<15;i++)rect(x+2,25+i*10,21,2.4,'#515654');
+        rect(x+5,24,8,156,'#3955624d');
+        for(let i=0;i<4;i++)rect(x+3,28+7*i,19,3,'#ecc469');
+      }
+      c.fillStyle='#eee5caaa';c.font='900 27px sans-serif';c.fillText('S W',80,92);
+      rect(57,108,113,3,'#e4e4d7a1');
+      for(let y=42;y<205;y+=13)rect(181,y,y%2?9:16,2.5,'#cbc9af');
+    }else{
+      rect(15,23,228,197,'#27333c');rect(22,29,209,179,'#59636a');
+      for(let j=0;j<14;j++){
+        rect(24,31+12*j,203,7,'#354853');
+        rect(24,30+12*j,203,2,'#95a4a2');
+      }
+      for(const x of [35,216]){
+        rect(x,21,7,201,'#26353b');rect(x+2,23,3,195,'#95abae');
+      }
+      rect(4,209,247,17,'#edb046');
+      for(let i=0;i<14;i++)for(let j=0;j<16;j++)rect(i*19-j*.44,210+j,9,1.1,'#24363a');
+    }
+    for(let i=0;i<3800;i++)rect(rnd()*256,rnd()*256,1+rnd(),.8+rnd(),i%2?'#16223529':'#fbeed926');
+    c.restore();
+  }
+}
+export function saltQuayFace(m,panel,left,bottom,right,top,z,brightness=1){
+  const u=1539+panel*256;
+  m.prints??=[];
+  m.prints.push({first:m.xyz.length/3,u:u/2048,v:1795/2048,R:(u+250)/2048,B:2045/2048});
+  m.quad(m.pos(left,bottom,z),m.pos(right,bottom,z),m.pos(right,top,z),m.pos(left,top,z),0xffffff,brightness);
+}
+
+function saltTug(m,colour){
+  const deck=0x3c525b,rust=0xaf4f35,ivory=0xe2e5db,rim=0xe6bc66;
+  const ring=(x,y,z)=>[[-.98,-.64],[-.88,-1],[.59,-1],[.94,-.57],[1.08,0],[.94,.57],[.59,1],[-.88,1],[-.98,.64]]
+    .map(([u,v])=>m.pos(x*u,y+Math.max(0,u-.61)*.72,z*v));
+  const base=ring(7.41,.011,2.76),line=ring(7.91,.55,2.984),top=ring(8.19,1.976,3.194);
+  for(let i=0;i<9;i++){
+    const j=(i+1)%9;
+    m.quad(base[i],base[j],line[j],line[i],rust);
+    m.quad(line[i],line[j],top[j],top[i],colour,.77+.17*Math.cos(i));
+    m.tri(m.pos(0,2,0),top[i],top[j],deck,1.11);
+  }
+  m.box(.13,2.55,0,6.57,1.196,4.31,ivory);
+  m.box(.52,3.304,0,5.49,.495,3.98,colour);
+  m.box(1.2,4.123,0,4.17,1.29,3.84,0x223944);
+  m.box(1.2,4.834,0,4.76,.241,4.46,ivory,true);
+  m.box(-1.895,4.56,0,1.27,2.39,1.92,colour);
+  m.box(-1.895,5.79,0,1.37,.37,2.02,0x26363b);
+  m.box(.38,6.47,0,.136,3.18,.135,ivory);
+  m.box(.38,7.16,0,.13,.114,2.31,ivory);
+  m.box(.38,8.23,0,.18,.312,.174,0xffb636);
+  for(const s of [-1,1]){
+    m.box(.98,4.314,s*1.931,3.673,.29,.043,0x5c8393);
+    for(let i=-1;i<3;i++)m.box(i*.998+.734,4.166,s*1.946,.106,1.277,.088,ivory);
+    m.box(-.13,2.611,s*2.218,4.976,.115,.051,deck);
+    m.box(-.714,2.622,s*2.798,11.755,.09,.077,rim);
+    for(let i=0;i<8;i++)m.beam([-6.43+i*1.64,2,s*2.79],[-6.43+i*1.64,2.61,s*2.79],.041,ivory);
+    for(const x of [-5.26,-2.723,0,2.72]){
+      m.cone(x,.865,s*3.16,.347,.346,.913,0x19292c,6);
+      m.cone(x,1.54,s*3.16,.365,.365,.11,0x788381,6,false);
+    }
+    m.box(3.292,4.17,s*.849,.031,.904,1.435,0x527786);
+    m.box(3.333,4.446,s*.849,.033,.18,1.427,0xaccace);
+    m.box(5.69,2.3,s*.649,.98,.376,.943,ivory);
+  }
+  m.box(-5.246,2.491,0,2.689,.999,3.09,0x536b73);
+  m.box(-5.246,3.021,0,2.765,.158,3.164,rim);
+}
+
+// Render-only additions stay on the non-traversable water. A tile owns
+// its own section of sea wall, so frustum culling works along the channel.
+export function saltQuays(t,Mesh){
+  if(Math.abs(t.x)!==50)return;
+  const m=new Mesh(),s=Math.sign(t.x);
+  m.setOrigin(s*49.96,0,t.z,s*Math.PI*.5);
+  for(let i=0;i<5;i++){
+    const x=i*20-50;
+    saltQuayFace(m,0,x,-.05,x+20,8,0,s===1?.86:1);
+    m.box(x,3.74,.145,.54,8.26,.47,0x647074);
+    m.box(x,7.913,.099,.91,.289,.58,0xb1b8ad);
+  }
+  const z=t.z;
+  const harbour=s===1?[-350,-150,150,350]:[-450,-150,150,450];
+  if(harbour.includes(z)){
+    m.setOrigin(42*s,0,z+s*11,z>0?1.55:-1.59);
+    saltTug(m,z<0?0x337688:0xc16131);
+  }
+  return m.pack();
+}
+
+export function saltBeacon(m,side){
+  const grey=0x384f58;
+  m.box(0,.37,0,.31,.741,.315,grey);
+  m.box(0,3.94,0,.127,7.78,.125,grey);
+  m.beam([0,7.72,0],[0,8.24,-side*1.842],.097,grey);
+  m.box(0,8.237,-side*1.93,.383,.154,1.245,0x495d66,true);
+  m.box(0,8.142,-side*1.93,.327,.041,1.181,0xffeca2,true);
+}

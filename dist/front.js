@@ -1,3 +1,5 @@
+import {saltTour,saltTourCamera} from './front-tour.js';
+import {saltDesk} from './front-desk.js';
 import {SaltMotion,SaltCadence,SaltBudget} from './front-motion.js';
 import {WEAPONS,PRIMARY,SIDEARMS,clamp} from './core.js';
 import {Saltwind} from './saltwind.js';
@@ -65,12 +67,18 @@ export function openFront(){
       side:side.value,difficulty:difficulty.value,volume:settings.volume,
       sensitivity:settings.sensitivity,quality:settings.quality,stats:view.stats}));}catch{}
   }
+  const desk=saltDesk(el,()=>({
+    site:game.zones[spawn],ride,vehicle:FRONT.rides[ride],level:difficulty.value,
+    gear:[primary.value,side.value,'pack','pulse'],
+    labels:[WEAPONS[primary.value].name,WEAPONS[side.value].name,'의료 가방','펄스'],
+    summary:el('frontPerk').textContent
+  }),(...args)=>graphics.portrait(...args),(...args)=>graphics.finish(...args));
   function select(){
     for(const b of el('frontSites').querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.site)===spawn));
     for(const b of el('frontFleet').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.ride===ride));
     const v=FRONT.rides[ride];
     el('frontPerk').textContent=v?v.seats+'인승 · '+v.perk:'의료 가방 · 펄스 · 아크';
-    hud.preview(game,spawn);
+    hud.preview(game,spawn);desk.update();
   }
   function setList(node,list,choice){
     for(const code of list)node.add(new Option(WEAPONS[code].name,code));
@@ -78,11 +86,16 @@ export function openFront(){
   }
   setList(primary,PRIMARY,saved.weapon);setList(side,SIDEARMS,saved.side);
   if(['easy','normal','hard'].includes(saved.difficulty))difficulty.value=saved.difficulty;
-  el('frontSites').querySelectorAll('button').forEach(b=>b.onclick=()=>{spawn=Number(b.dataset.site);select();});
-  el('frontFleet').querySelectorAll('button').forEach(b=>b.onclick=()=>{ride=b.dataset.ride;select();});
+  el('frontSites').querySelectorAll('button').forEach(b=>b.onclick=()=>{spawn=Number(b.dataset.site);select();save();});
+  el('frontFleet').querySelectorAll('button').forEach(b=>b.onclick=()=>{ride=b.dataset.ride;select();save();});
+  const tour=saltTour(el,view,()=>game,
+    ()=>{state='tour';intro.hidden=true;},
+    ()=>{state='intro';intro.hidden=false;warm();},
+    ()=>{lastDraw=0;});
   chart.onclick=e=>{
     const b=chart.getBoundingClientRect(),i=hud.startAt((e.clientX-b.left)*chart.width/b.width,(e.clientY-b.top)*chart.height/b.height);
-    if(i!==null&&i<3){spawn=i;select();}
+    if(i!==null&&i<3){spawn=i;select();save();}
+    else if(i!==null&&i>=3)tour.open(i);
   };
   select();
   // Only spend idle time on the chosen loadout, never all combinations.
@@ -100,13 +113,18 @@ export function openFront(){
     }
     schedule(one);
   }
-  primary.onchange=side.onchange=warm;
+  [primary,side].forEach((item,i)=>item.onchange=()=>{
+    desk.update();desk.inspect(i);save();warm();
+  });
+  difficulty.onchange=()=>{desk.update();save();};
+  desk.values(settings,view);
+  desk.meter.onchange=()=>{view.stats=desk.meter.value==='on';save();};
   quality.value=settings.quality;
   quality.onchange=()=>{settings.quality=quality.value;adaptive.reset();save();};
   const vol=el('frontVol'),sense=el('frontSense');
   vol.value=settings.volume;sense.value=settings.sensitivity;
-  vol.oninput=()=>{settings.volume=+vol.value;audio.volume(settings.volume);save();};
-  sense.oninput=()=>{settings.sensitivity=+sense.value;save();};
+  vol.oninput=()=>{settings.volume=+vol.value;desk.values(settings,view);audio.volume(settings.volume);save();};
+  sense.oninput=()=>{settings.sensitivity=+sense.value;desk.values(settings,view);save();};
   root.querySelector('[data-fr-full]').onclick=async()=>{
     try{if(document.fullscreenElement)await document.exitFullscreen();else await root.requestFullscreen();}
     catch{el('frontBackend').textContent='브라우저의 전체 화면 기능을 사용해 주세요.';}
@@ -147,7 +165,7 @@ export function openFront(){
     el('frontResult').hidden=!done;el('frontHelp').hidden=done;
     el('frontLeave').hidden=help;
     el('frontResume').textContent=done?'같은 설정으로 다시 출격':help?'닫기':'계속하기';
-    modal.hidden=false;el('frontResume').focus({preventScroll:true});
+    desk.dialog(true);desk.values(settings,view);modal.hidden=false;el('frontResume').focus({preventScroll:true});
     if(done){
       const p=game.player,b=el('frontResult'),sec=Math.ceil(game.time);
       const rank=game.actors.filter(a=>a.team===0&&a.points>p.points).length+1;
@@ -164,13 +182,13 @@ export function openFront(){
   }
   function pause(){if(playing()){view.map=false;showDialog('pause');}}
   function home(){
-    state='intro';intro.hidden=false;modal.hidden=true;
+    state='intro';intro.hidden=false;modal.hidden=true;desk.dialog(false);desk.choose(0);
     view.overview=true;view.fly=0;view.map=false;view.feed.length=0;
     game=new FrontMatch(map,{spawn,ride});resetInput();release();cameraReset();select();
     lastDraw=0;warm();el('frontPlay').focus({preventScroll:true});
   }
   function resume(){
-    state='play';intro.hidden=true;modal.hidden=true;view.overview=false;
+    state='play';intro.hidden=true;modal.hidden=true;desk.dialog(false);view.overview=false;
     document.activeElement?.blur();now=performance.now();acc=0;cadence.reset();motion.reset(game);view.work=view.world=0;
     audio.start(primary.value);capture();cursor();
   }
@@ -183,7 +201,7 @@ export function openFront(){
     game.note('거점 7곳   /   M으로 분대 집결지 선택',3);
   }
   function resumeButton(){
-    if(state==='guide'){state='intro';warm();modal.hidden=true;el('frontGuide').focus();return;}
+    if(state==='guide'){state='intro';desk.dialog(false);warm();modal.hidden=true;el('frontGuide').focus();return;}
     if(state==='end')start();else if(state==='pause')resume();
   }
   el('frontGuide').onclick=()=>showDialog('guide');
@@ -199,8 +217,10 @@ export function openFront(){
   document.addEventListener('keydown',e=>{
     const code=e.code,p=game.player;
     if(e.metaKey||e.altKey)return;
+    if(state==='tour'){tour.key(e);return;}
     if(!playing()){
       if(!e.repeat&&code==='Escape'&&(state==='guide'||state==='pause'))resumeButton();
+      else if(!e.repeat&&state==='intro'&&code==='Escape'&&desk.page)desk.choose(0,true);
       else if(!e.repeat&&state==='pause'&&code==='KeyP')resume();
       else if(!e.repeat&&state==='intro'&&code==='Enter'&&!['A','SELECT','BUTTON'].includes(e.target.tagName))start();
       return;
@@ -212,7 +232,7 @@ export function openFront(){
       return;
     }
     if(code==='Tab'){lastDraw=0;view.board=true;fire=aim=tap=false;return;}
-    if(code==='KeyI'){view.stats=!view.stats;save();return;}
+    if(code==='KeyI'){view.stats=!view.stats;desk.values(settings,view);save();return;}
     if(code==='KeyM'&&p.alive){strategy(!view.map);return;}
     if(!p.alive||view.map){
       if(/^Digit[0-7]$/.test(code))pick(+code.slice(-1)-1);
@@ -309,7 +329,7 @@ export function openFront(){
     const w=Math.max(1,innerWidth),h=Math.max(1,innerHeight);
     const render=playing()&&!view.board&&!view.map&&game.player.alive;
     const scene=render?motion.sample(game,acc/FRONT.step,FRONT.step):game;
-    const cam=saltCamera(scene,view,dt);
+    const cam=state==='tour'?saltTourCamera(scene,view):saltCamera(scene,view,dt);
     view.poses=scene.actors;
     if(!view.board&&!view.map&&game.player.alive)graphics.render(scene,cam,view,w,h);
     const afterWorld=view.stats?performance.now():0;
@@ -338,7 +358,8 @@ export function openFront(){
         if(view.stats)view.drawing=performance.now();
         draw(dt,true);lastDraw=stamp;
       }
-    }else if(state==='intro'&&(!lastDraw||view.motion&&stamp-lastDraw>(graphics.gpu?65:180))){
+    }else if((state==='intro'||state==='tour')&&(!lastDraw||
+             desk.page===0&&view.motion&&(state!=='tour'||!view.touched)&&stamp-lastDraw>(graphics.gpu?65:180))){
       view.fly+=lastDraw?Math.min(.35,(stamp-lastDraw)*.001):0;
       lastDraw=stamp;draw(dt);
     }
@@ -347,7 +368,7 @@ export function openFront(){
   addEventListener('resize',()=>{lastDraw=0;if(!playing())draw(.04);});
   // Read-only status for the same diagnostics surface as classic modes.
   window.breachDiagnostics=()=>({
-    ready:true,mode:'frontline',state,renderer:graphics.gpu?'webgl2':'software',
+    ready:true,mode:'frontline',state,tour:view.tour,panel:desk.page,renderer:graphics.gpu?'webgl2':'software',
     fps:view.fps,p95:view.p95,cpuMs:view.work,worldMs:view.world,metrics:{...graphics.metrics},renderScale:view.scale,frames:graphics.frames,seconds:game.time,
     actors:game.actors.length,bots:game.actors.filter(a=>a.bot).length,
     fleet:game.cars.length,ride:game.player.car?.type||'foot',points:Math.round(game.player.points),
@@ -355,7 +376,7 @@ export function openFront(){
     command:game.command,spawnId:game.spawnId,map:view.map,scoreboard:view.board,
     damaged:map.modified.size,grenades:game.player.grenades,charges:game.player.charges,boxes:game.boxes.length,mines:game.mines.length,stats:{...game.stats}
   });
-  document.title='BREACH 6.7.1 — FRONTLINE 64';
+  document.title='BREACH 6.8 — FRONTLINE 64';
   el('game').classList.add('hidden');el('loading').classList.add('hidden');
   root.hidden=false;
   now=performance.now();draw(.03);lastDraw=now;

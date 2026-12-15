@@ -1,6 +1,8 @@
+import {saltQuayAtlas,saltQuayFace} from './front-harbour.js';
+import {saltNursery} from './front-grove.js';
 // Original Saltwind district finishes. Each projection stays on its own
 // rectangular face. The same texels feed both 3D renderers.
-export const COAST_W=2048,COAST_H=1536;
+export const COAST_W=2048,COAST_H=2048;
 const coastStyles=[
   ['WINDWORKS','A','#d3d3c5','#276966','#f3b739'],
   ['NORTH RIDGE','B','#cfd5cf','#325a72','#e19251'],
@@ -151,6 +153,7 @@ export function coastAtlas(make){
     v[i]+=n;v[i+1]+=n;v[i+2]+=n;
   }
   c.putImageData(im,0,0);
+  saltNursery(c);saltQuayAtlas(c);
   return image;
 }
 
@@ -192,6 +195,16 @@ export function coastHall(m,b,fine,paint){
       quad(-W*.47,W*.47,y-.1,y,Z+.54,0x253442);
       roof(-W*.45,W*.45,Z,Z+.22,h*.435,trim);
       for(let k=-1;k<=1;k++)m.beam([W*k*.32,y-.26,Z],[W*k*.32,y,Z+.52],.041,steel);
+      const band=Z+.084;
+      // Projecting lintels and shadowed reveals give the continuous ribbon
+      // windows depth without a draw per pane.
+      const panes=dock?13:9;
+      for(let k=0;k<=panes;k++){
+        const x0=W*(k/ panes-.5)*.874;
+        quad(x0-.039,x0+.039,h*.475,h*.714,band,0x34434a);
+      }
+      quad(-W*.449,W*.449,h*.451,h*.479,Z+.2,steel);
+      quad(-W*.449,W*.449,h*.443,h*.452,Z+.213,trim);
       if(site===4||site===6){
         m.beam([-side,.86,Z+.31],[side,.86,Z+.31],.131,0xcca456);
         m.beam([-side,1.18,Z+.31],[side,1.18,Z+.31],.098,0x8d9fa2);
@@ -206,6 +219,14 @@ export function coastHall(m,b,fine,paint){
         m.beam([W*k*.234,Y-.61,Z+.08],[W*k*.234,Y-.05,Z+length],.054,steel);
         m.box(W*k*.201,Y+.1,Z+.09,.59,.15,.17,0xffdf94);
       }
+      // Thick jambs, rubber curtain and a separate pedestrian light.
+      for(const k of [-1,1]){
+        const u=W*k*.233;
+        quad(u-.078,u+.078,.062,h*.699,Z+.119,0x33424d);
+        quad(u-.047,u+.047,h*.06,h*.246,Z+.136,0xffb750);
+        quad(u-.021,u+.021,h*.38,h*.537,Z+.129,0xc9c7ba);
+      }
+      quad(-W*.224,W*.224,.062,.178,Z+.07,0x243840);
       if(!dock){
         m.box(W*.36,h*.54,Z+.18,W*.18,.14,.61,metal,true);
         m.box(W*.361,h*.51,Z+.09,.65,.12,.27,0xfff4dc);
@@ -217,6 +238,23 @@ export function coastHall(m,b,fine,paint){
   m.box(0,h+.24,0,w+.28,.16,d+.28,metal);
   m.box(0,h+.34,0,w-.52,.08,d-.52,0x848b87);
   if(!fine)return;
+  // Roof seams, a service strip and an access hatch are also visible
+  // from the aerial deployment camera.
+  const Z=d*.5-.38;
+  for(let j=-3;j<=3;j++){
+    const X=j*w*.131;
+    m.quad(m.pos(X,h+.391,-Z),m.pos(X+.036,h+.391,-Z),m.pos(X+.036,h+.391,Z),m.pos(X,h+.391,Z),0x596c70);
+  }
+  if(!dock&&!b.landmark){
+    m.box(w*.319,h+.427,-d*.258,1.637,.16,1.482,0x364950);
+    m.box(w*.319,h+.535,-d*.258,1.39,.073,1.246,0xb4beb8);
+    for(const j of [-1,1])m.box(w*.319+.54*j,h+.609,-d*.258,.071,.088,.996,steel);
+    for(const side of [-1,1]){
+      const at=d*.455*side;
+      m.beam([-.436*w,h+.977,at],[.436*w,h+.977,at],.038,trim);
+      for(const j of [-1,0,1])m.beam([.436*w*j,h+.39,at],[.436*w*j,h+.978,at],.042,steel);
+    }
+  }
   if(dock&&!b.landmark){
     const r=Math.min(h*.24,1.36);
     for(const s of [-1,1]){
@@ -233,7 +271,11 @@ export function coastHall(m,b,fine,paint){
     m.box(X,h+1.51,Z,3.24,.16,2.51,steel);
     for(const s of [-1,1]){
       m.cone(X+s*.74,h+1.59,Z,.62,.61,.12,0x49555a,9);
-      m.box(X,h+.9,Z+s*1.19,2.55,.65,.096,0x43535a);
+      saltQuayFace(m,1,X-1.388,h+.47,X+1.388,h+1.393,Z+s*1.21,s===1?.96:.72);
+      for(let j=0;j<4;j++){
+        const dx=.46*Math.cos(1.57*j),dz=.46*Math.sin(1.57*j);
+        m.beam([X+s*.74,h+1.723,Z],[X+s*.74+dx,h+1.723,Z+dz],.085,0x84979b);
+      }
     }
     m.beam([X,h+.53,Z],[w*.44,h+.53,Z],.124,0xdbdbca);
     if(site===0&&b.paint%2===0){
@@ -273,7 +315,7 @@ export function coastField(make){
   const img=g.createImageData(w,h),data=img.data,base=coastNoise(w,h,19703,64,1,.64);
   for(let i=0,k=0;i<base.length;i++,k+=4){
     const n=base[i],green=Math.max(0,Math.min(1,n*1.9+.48));
-    data[k]=164-green*76+24*n;data[k+1]=154-green*38+17*n;data[k+2]=97-green*27+15*n;data[k+3]=255;
+    data[k]=179-green*104+27*n;data[k+1]=160-green*51+23*n;data[k+2]=96-green*29+17*n;data[k+3]=255;
   }
   g.putImageData(img,0,0);return layer;
 }
@@ -281,58 +323,71 @@ export function coastField(make){
 export function coastSky(make){
   const w=4096,h=896,canvas=make(w,h),ctx=canvas.getContext('2d');
   const clamp=v=>Math.max(0,Math.min(1,v));
-  const far=ctx.createLinearGradient(0,0,0,h*.8);
-  for(const [at,c] of [[0,'#214b72'],[.31,'#3f79a5'],[.66,'#7faec6'],[.86,'#c4d6db'],[1,'#f4dec1']])far.addColorStop(at,c);
+  const far=ctx.createLinearGradient(0,0,0,h*.807);
+  for(const [at,c] of [[0,'#1e4369'],[.2,'#255a84'],[.51,'#5088ac'],[.72,'#89b4c9'],[.871,'#d1dfe0'],[1,'#f8c890']])far.addColorStop(at,c);
   ctx.fillStyle=far;ctx.fillRect(0,0,w,h);
-  const field=coastNoise(2048,512,64128,128,1,.62),light=make(2048,384),g=light.getContext('2d');
-  const cloud=g.createImageData(2048,384),d=cloud.data;
-  for(let y=0,o=0;y<384;y++)for(let x=0;x<2048;x++,o+=4){
-    const i=x+2048*y;
-    const cover=clamp((field[i]-.012+.066*Math.sin(y*.062))*3.1);
-    const rim=clamp(.54+2.7*(field[i]-field[((x+9)&2047)+(y+14)*2048]));
-    const warm=clamp(1-Math.abs(x-214)/445)*clamp(y/250);
-    const value=162+60*rim+23*cover;
-    d[o]=value+12*warm;d[o+1]=value+6;d[o+2]=value+14-warm*24;
-    d[o+3]=cover*clamp((384-y)*.018)*clamp(y*.012)*212;
+  // Cirrus above a second, billowing cloud bank. Advect the noise along
+  // the coast, fading towards the zenith and the horizon.
+  const field=coastNoise(2048,512,26122,128,1,.625),light=make(2048,480),g=light.getContext('2d');
+  const cloud=g.createImageData(2048,480),d=cloud.data,sun=310;
+  for(let y=0,o=0;y<480;y++)for(let x=0;x<2048;x++,o+=4){
+    const i=x+y*2048,t=y/480;
+    const billow=field[i],sx=(x+(billow*31|0)+Math.floor(53*t))&2047;
+    const ridge=field[sx+2048*((y+177)&511)],fine=field[((x*2)&2047)+2048*((y*3+124)&511)];
+    const low=clamp((t-.15)*2.45),fade=clamp((1-t)*9)*clamp(t*8);
+    const wave=billow+.48*ridge+.126*fine-.078+.088*Math.sin(.027*y+ridge*3);
+    const upper=clamp((fine+.85*ridge-.16)*1.69);
+    const cloudiness=clamp(wave*3.73)*low;
+    const rim=clamp(.5+(billow-field[((sx+11)&2047)+2048*(y+12)])*2.06+fine*.35);
+    const gap=Math.abs(x-sun),warm=clamp(1-Math.min(gap,2048-gap)/414)*clamp(t*1.83);
+    const shadow=clamp(.53+ridge*.86+.55*(1-rim)-t*.28);
+    const value=227-57*shadow+42*rim;
+    d[o]=value+24*warm;d[o+1]=value+7;d[o+2]=value+15-warm*42;
+    d[o+3]=fade*clamp(cloudiness+upper*.23)*242;
   }
-  g.putImageData(cloud,0,0);ctx.drawImage(light,0,28,w,657);
-  for(const x of [430,w+430]){
-    const glow=ctx.createRadialGradient(x,457,0,x,457,653);
-    glow.addColorStop(0,'#ffffec');glow.addColorStop(.023,'#ffffed');
-    glow.addColorStop(.03,'#fffbdde8');glow.addColorStop(.1,'#ffebc681');
-    glow.addColorStop(.46,'#ffdda835');glow.addColorStop(1,'#ffdeba00');
+  g.putImageData(cloud,0,0);ctx.drawImage(light,0,9,w,668);
+  for(const x of [sun*2,w+sun*2]){
+    const glow=ctx.createRadialGradient(x,484,0,x,484,812);
+    for(const [at,c] of [[0,'#ffffff'],[.015,'#fffeee'],[.018,'#fffadfec'],[.048,'#fff7d8aa'],[.15,'#ffe2ac76'],[.45,'#ffd19838'],[1,'#ffdaaa00']])glow.addColorStop(at,c);
     ctx.fillStyle=glow;ctx.fillRect(0,0,w,h);
   }
-  const cliffs=ctx.createImageData(w,388),pixels=cliffs.data;
-  const noise=coastNoise(w,256,4457,128,1,.58);
+  // Slopes are sampled on a displaced ridge. Different frequencies on
+  // each side of a crest keep the silhouettes out of phase at every yaw.
+  const cliffs=ctx.createImageData(w,384),pixels=cliffs.data;
+  const noise=coastNoise(w,256,66451,128,1,.612),sunX=sun*2;
   for(let j=0;j<4;j++){
-    const line=new Float32Array(w),src=j*50*w;
+    const line=new Float32Array(w),src=j*59*w;
+    const sample=(k,m=0)=>noise[((src+m*w)&1048575)+(k&4095)];
     for(let x=0;x<w;x++){
       const t=x*Math.PI*2/w;
-      line[x]=109+42*j+37*Math.sin(5*t+j*7)+12*Math.sin(19*t-j*5)+
-        76*noise[src+x]+5*Math.abs(Math.sin(67*t+.3*j))+4*noise[src+((x*8)&4095)];
+      const bank=sample(x)+.24*sample(x*2,38)+.073*sample(x*5,11);
+      const valley=1-(Math.cos(3*t-j*1.42)+.44*Math.sin(7*t-1.2*j))*.45;
+      line[x]=161+j*29-valley*(61-10*j)+(j<2?86:42)*bank+11*Math.sin(11*t+1.24*j);
     }
-    const base=[[155,175,187],[121,149,168],[90,122,141],[61,96,114]][j];
+    const base=[[108,141,162],[83,116,135],[56,93,104],[35,74,78]][j];
     for(let x=0;x<w;x++){
       const y0=Math.max(0,line[x]|0);
-      for(let y=y0;y<388;y++){
+      const bearing=Math.min(Math.abs(x-sunX),w-Math.abs(x-sunX));
+      const warm=clamp(1-bearing/817);
+      const direction=x<sunX||x>sunX+w*.5?1:-1;
+      for(let y=y0;y<384;y++){
         const at=(x+y*w)*4,k=y-y0;
-        const q=(x+(k*.46|0))&4095,sl=(line[(q+5)&4095]-line[(q-4)&4095])*.101;
-        const grain=noise[(q+41*j)&4095 | (((y+j*31)&255)<<12)];
-        const edge=clamp(.45+sl*.66+grain);
-        const snow=j<2?clamp((110+j*22-y+grain*38)*.077)*clamp(.26+edge-.017*k):0;
-        const tint=(edge-.5)*20+28*snow+20*grain+Math.min(38,k*.39);
-        const mist=clamp(.14+.53*clamp((y-96)/132)+grain*.09);
-        pixels[at]=(base[0]+tint+18*snow)*(1-mist)+198*mist;
-        pixels[at+1]=(base[1]+tint+11*snow)*(1-mist)+213*mist;
-        pixels[at+2]=(base[2]+tint*.96)*(1-mist)+222*mist;pixels[at+3]=255;
+        const n=noise[x+(((y+j*31)&255)<<12)];
+        const q=(x+Math.floor(k*(.25*direction+.69*n)))&4095;
+        const sl=(line[(q+7)&4095]-line[(q-7)&4095])*.071*direction;
+        const grain=noise[((q*3+2*y)&4095)+(((y+j*31)&255)<<12)];
+        const edge=clamp(.42+sl*.7+grain*.33+n*.55);
+        const snow=j<2?clamp((106-y+j*9+n*37+grain*25)*.129)*clamp(.34+edge-.012*k):0;
+        const tint=(edge-.5)*42+87*snow+18*grain+Math.min(21,k*.19),sunlit=warm*edge;
+        const mist=clamp(.17+.66*clamp((y-87-13*j)/114)+n*.127+warm*.144);
+        pixels[at]=(base[0]+tint+22*sunlit)*(1-mist)+(192+39*warm)*mist;
+        pixels[at+1]=(base[1]+tint+10*sunlit)*(1-mist)+(211+9*warm)*mist;
+        pixels[at+2]=(base[2]+tint*.93)*(1-mist)+(222-24*warm)*mist;pixels[at+3]=255;
       }
     }
   }
-  const ranges=make(w,388);ranges.getContext('2d').putImageData(cliffs,0,0);
-  ctx.drawImage(ranges,0,h-388);
-  // Make the panorama immutable before the first pan. Canvas recorders can
-  // otherwise replay both sky layers and the radial glows on every scroll.
+  const ranges=make(w,384);ranges.getContext('2d').putImageData(cliffs,0,0);
+  ctx.drawImage(ranges,0,h-384);
   ctx.putImageData(ctx.getImageData(0,0,w,h),0,0);
   return canvas;
 }
@@ -371,24 +426,6 @@ export function coastLanes(map,tiles,Mesh){
     for(const s of [-1,1])mark(s*(r.width/2-.8),.085,0xdedfd4,false);
   }
   for(const tile of tiles)if(tile.paint)tile.paint=tile.paint.pack();
-}
-
-export function coastPine(m,x,z,h,r,tone){
-  const angle=x*.821+z*1.27;
-  m.cone(0,-.7,0,.245,.12,h*.56,0x584532,5,false);
-  for(let j=0;j<4;j++){
-    const y=h*(.16+j*.176),width=r*(1.06-j*.174);
-    const high=m.pos(.09*j,y+h*(.398-j*.033),-.04*j);
-    const color=(tone>.56?[0x204238,0x305442,0x3f6244,0x55724b]:[0x193835,0x234b40,0x315c4d,0x41705b])[j];
-    let start;
-    for(let k=0;k<=10;k++){
-      const i=k%10,a=i*Math.PI*.2+angle+j*2.1;
-      const size=width*(.88+.156*Math.cos(3*a)+(i%2?-.21:.135));
-      const point=m.pos(size*Math.cos(a),y+h*(i%2?.069:-.037)+.187*Math.sin(x+i*4),size*Math.sin(a));
-      if(k)m.tri(start,point,high,color,.94+.26*Math.cos(a-1.21)+(k%2?-.11:0));
-      start=point;
-    }
-  }
 }
 
 export function coastRock(m,b){

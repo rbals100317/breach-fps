@@ -1,5 +1,61 @@
 import {saltRandom} from './saltwind.js';
 
+// Keep each surviving wall in its original UV space. Stretching an entire
+// facade over one bay would move the lettering and windows after damage.
+export function saltWreckSkin(m,b,part,rnd){
+  const {x,y,z,w,d,h}=part,site=b.area<0?7:b.area;
+  const steel=0x313c42;
+  for(let j=0;j<4;j++){
+    const u=j%2?d:w,v=(j%2?w:d)*.5,W=j%2?b.d:b.w,D=j%2?b.w:b.d;
+    const dx=x-b.x,dz=z-b.z,ax=[1,0,-1,0][j],az=[0,1,0,-1][j];
+    const intact=Math.abs(v+dz*ax-dx*az-D*.5)<.012;
+    const center=dx*ax+dz*az;
+    m.setOrigin(x,y,z,j*Math.PI*.5);
+    if(intact){
+      const panel=b.type==='cargo'?16+b.paint:site+(j%2?8:0);
+      const l=panel%4*512+5+(.5+(center-u/2)/W)*502;
+      const V=(panel>>2)*256+5;
+      m.prints??=[];
+      m.prints.push({first:m.xyz.length/3,u:l/2048,v:V/2048,R:(l+u/W*502)/2048,B:(V+246)/2048});
+      m.quad(m.pos(-u/2,.023,v+.114),m.pos(u/2,.023,v+.114),
+        m.pos(u/2,h-.228,v+.114),m.pos(-u/2,h-.228,v+.114),0xffffff,[.824,.72,.55,.641][j]);
+      for(const sign of [-1,1]){
+        if(Math.abs(center+sign*u/2)<W*.5-.02){
+          const edge=sign*u*.5;
+          let last=m.pos(edge,.01,v+.136);
+          for(let i=0;i<12;i++){
+            const y0=i*h/12,y1=(i+1)*h/12;
+            const tip=m.pos(edge-sign*(.089+rnd()*Math.min(.72,u*.18)),y1,v+.136);
+            m.quad(last,m.pos(edge,y0,v+.136),m.pos(edge,y1,v+.136),tip,i%3?0x35322c:0x544b40,.73);
+            last=tip;
+          }
+        }
+      }
+    }else{
+      const a=v+.141;
+      m.quad(m.pos(-u*.5,0,a),m.pos(u*.5,0,a),m.pos(u*.5,h-.1,a),m.pos(-u*.5,h-.1,a),0x26292a);
+      for(const H of [.16,h*.448,h-.35])m.box(0,H,a+.074,u,.154,.142,0x716c62);
+      for(let k=0;k<7;k++){
+        const left=u*(k/7-.5),right=left+u/7;
+        const top=h-rnd()*.606;
+        m.beam([left,.23,a+.15],[left+rnd()*.33,top,a+.18],.087,steel);
+        const A=m.pos(left,top,a+.16),B=m.pos(right,h-.195,a+.16);
+        const mid=m.pos(left+(right-left)*rnd(),h*(.54+rnd()*.34),a+.19);
+        m.tri(A,B,mid,k%3?0x786a57:0x5d5c57);
+        m.tri(m.pos(left,.03,a+.21),m.pos(right,.03,a+.21),m.pos(left+.16,h*(.09+rnd()*.32),a+.26),0x68635c);
+        if(k%2)continue;
+        m.beam([left,top-.42,a+.14],[left+.15,top+.28,a+.14],.039,0x825f45);
+        m.beam([left+.15,top+.28,a+.14],[left+.38,top+.49,a+.237],.032,0x795337);
+      }
+      for(const t of [-1,1]){
+        m.beam([t*u*.38,1.49,a+.19],[t*u*.31,h*.57,a+.28],.1,0x928b7f);
+        m.beam([t*u*.31,h*.57,a+.28],[t*u*.19,h*.862,a+.26],.083,0x54483a);
+      }
+    }
+  }
+  m.setOrigin(x,y,z);
+}
+
 // Leftover building sections are only as wide as their collision footprint.
 // A dark edge, exposed beams and a strip of original paint make them readable.
 export function saltRemains(m,map,b,fine){
@@ -17,6 +73,11 @@ export function saltRemains(m,map,b,fine){
     }
     m.box(0,(h-2.04)*.5,0,w,h+1.9,d,type==='cargo'?accent:0xb3aa94);
     m.box(0,h-.17,0,w+.04,.34,d+.04,steel,true);
+    if(type==='hall'||type==='cargo'){
+      if(fine)saltWreckSkin(m,b,part,rnd);
+      else m.box(0,h*.714,0,w+.021,.399,d+.021,accent);
+      continue;
+    }
     if(!fine)continue;
     m.box(0,h*.72,0,w+.07,.43,d+.07,accent);
     for(const side of [-1,1]){
@@ -44,7 +105,13 @@ export function saltRemains(m,map,b,fine){
   for(let i=0;i<count;i++){
     const x=b.x+(rnd()-.5)*(b.w+.8),z=b.z+(rnd()-.5)*(b.d+.8),r=.13+rnd()*.39;
     m.setOrigin(x,map.height(x,z),z,rnd()*Math.PI,.14*rnd(),.12*rnd());
-    m.box(0,r*.14,0,r*(i%6?1.9:3.4),r*.44,r*1.05,i%6===0?steel:i%3===0?concrete:i%2?0x74726a:0x837c6d,true);
+    if(i%3){
+      const a=m.pos(-r,.038,-r*.34),b=m.pos(r*.58,.031,-r*.65),c=m.pos(r,.067,r*.46),d=m.pos(-r*.6,.091,.62*r);
+      const tip=m.pos(.077,.48*r,.024),u=m.pos(-.58*r,.32*r,-r*.28);
+      const shade=i%2?0x858071:0x65635a;
+      m.tri(a,b,u,shade,.78);m.tri(u,b,tip,shade,.94);m.tri(tip,b,c,shade,1.1);
+      m.tri(d,tip,c,shade,1.13);m.tri(d,u,tip,shade);m.tri(d,a,u,shade,.72);
+    }else m.box(0,r*.14,0,r*(i%6?1.9:3.4),r*.44,r*1.05,i%6===0?steel:concrete,true);
     if(i%7===0)m.beam([0,.08,0],[.54,.39,-r],.034,beam);
   }
 }
