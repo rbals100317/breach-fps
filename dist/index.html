@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="32대32 대형 점령전 솔트윈드와 기존 전장 5개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 6.7.1 — FRONTLINE 64</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css"><link rel="stylesheet" href="./front.css"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="32대32 대형 점령전 솔트윈드와 기존 전장 5개, 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 6.7.1 — FRONTLINE 64</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=1171e2ed1aa9"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
@@ -538,5 +538,94 @@
  <button id="graphicsRetry" type="button" class="secondary" hidden>새로고침</button>
 </dialog>
 <div id="error" class="overlay hidden"><section class="panel"><h2>전장을 불러오지 못했어요</h2><p id="errorText"></p><a href="?mode=frontline" id="frontFallback">32 대 32 대형 점령전 열기 ↗</a><button onclick="location.reload()" class="primary">다시 시도</button></section></div>
-<script type="module" src="./entry.js"></script><script>addEventListener('pageshow',event=>{if(event.persisted)window.dispatchEvent(new Event('resize'));});</script>
+<script type="importmap" id="breachModules">{
+ "imports": {
+  "./acoustic.js": "./acoustic.js?v=d4a0fbcbfe22",
+  "./actors.js": "./actors.js?v=aaaaf487bd54",
+  "./aftermath.js": "./aftermath.js?v=1a20e620b75e",
+  "./ai.js": "./ai.js?v=191e222f2c4d",
+  "./archive.js": "./archive.js?v=30eedd951fb1",
+  "./armory.js": "./armory.js?v=358c595478d4",
+  "./atlas.js": "./atlas.js?v=76e5f6f4cdeb",
+  "./awakening.js": "./awakening.js?v=7ad63e808644",
+  "./beacons.js": "./beacons.js?v=799e89cf7d14",
+  "./blades.js": "./blades.js?v=fa77d969cb67",
+  "./cache.js": "./cache.js?v=77d870867cd9",
+  "./cartography.js": "./cartography.js?v=a488fce3b410",
+  "./casings.js": "./casings.js?v=2adfa24ed9a0",
+  "./chart.js": "./chart.js?v=58cc4569f2bc",
+  "./cinema.js": "./cinema.js?v=acd92fc5775b",
+  "./core.js": "./core.js?v=8ec1ee01c234",
+  "./court.js": "./court.js?v=cb916fc23be0",
+  "./crests.js": "./crests.js?v=6d9c46b5b2da",
+  "./crew.js": "./crew.js?v=9c79c39db2b5",
+  "./districts.js": "./districts.js?v=619b7e6ef818",
+  "./effects.js": "./effects.js?v=78aee7c8454f",
+  "./environment.js": "./environment.js?v=5ba35ac11b58",
+  "./feedback.js": "./feedback.js?v=dd29050e33fd",
+  "./finish.js": "./finish.js?v=310435949ef3",
+  "./flair.js": "./flair.js?v=559d1dd6b318",
+  "./foley.js": "./foley.js?v=344b2bf2f90f",
+  "./footfalls.js": "./footfalls.js?v=25bd43af37d4",
+  "./front-art.js": "./front-art.js?v=15ff711481d2",
+  "./front-audio.js": "./front-audio.js?v=be610cf59535",
+  "./front-bursts.js": "./front-bursts.js?v=448158f93557",
+  "./front-cast.js": "./front-cast.js?v=c944978e95ce",
+  "./front-coast.js": "./front-coast.js?v=582dd9210ff6",
+  "./front-hud.js": "./front-hud.js?v=37b1b369d7f8",
+  "./front-match.js": "./front-match.js?v=ae067ff2fa09",
+  "./front-motion.js": "./front-motion.js?v=17375545932c",
+  "./front-ruins.js": "./front-ruins.js?v=456dd2f8c99b",
+  "./front-shadows.js": "./front-shadows.js?v=1ed98ead0e83",
+  "./front-sight.js": "./front-sight.js?v=8177a0ed140d",
+  "./front-software.js": "./front-software.js?v=5cf1acff4a91",
+  "./front-structures.js": "./front-structures.js?v=fb9f3eba3a27",
+  "./front-view.js": "./front-view.js?v=aa3ec7672b9e",
+  "./front.js": "./front.js?v=cf64a1664094",
+  "./game.js": "./game.js?v=8a0e02aff5b4",
+  "./gloves.js": "./gloves.js?v=fdc2cd477abb",
+  "./halo.js": "./halo.js?v=f9fac46786e9",
+  "./hands.js": "./hands.js?v=c21a5763a7ac",
+  "./imprints.js": "./imprints.js?v=0113dd45ca91",
+  "./inlays.js": "./inlays.js?v=ae830e758734",
+  "./landmarks.js": "./landmarks.js?v=3201c835ebf7",
+  "./locomotion.js": "./locomotion.js?v=119f5480d590",
+  "./maps.js": "./maps.js?v=a6285934e27b",
+  "./moments.js": "./moments.js?v=27d2e4254e2f",
+  "./motion.js": "./motion.js?v=5d308a8eac75",
+  "./navigation.js": "./navigation.js?v=ed5788d30e2d",
+  "./observer.js": "./observer.js?v=ce872644dc3e",
+  "./orbit.js": "./orbit.js?v=27e12d2210e3",
+  "./palm.js": "./palm.js?v=a9bf6bc56a31",
+  "./patina.js": "./patina.js?v=3e7a2331d701",
+  "./posters.js": "./posters.js?v=fa72a344df0a",
+  "./practice.js": "./practice.js?v=a349f77f4313",
+  "./props.js": "./props.js?v=befd80078d64",
+  "./range.js": "./range.js?v=68810065e4f4",
+  "./record.js": "./record.js?v=705a90ab47fc",
+  "./relay.js": "./relay.js?v=dc5f1df2d525",
+  "./relief.js": "./relief.js?v=29ac45cb296c",
+  "./resolution.js": "./resolution.js?v=273556834af2",
+  "./review.js": "./review.js?v=ab74b601995c",
+  "./rewind.js": "./rewind.js?v=193b44ccb96e",
+  "./saltwind.js": "./saltwind.js?v=c0079f69db61",
+  "./scars.js": "./scars.js?v=7d1358a3505d",
+  "./sculpt.js": "./sculpt.js?v=99ddc20bd3d1",
+  "./sideline.js": "./sideline.js?v=8f1a84953e4f",
+  "./skins.js": "./skins.js?v=4922826fe544",
+  "./sound.js": "./sound.js?v=c365c52d7c84",
+  "./station.js": "./station.js?v=5ea29d416417",
+  "./stride.js": "./stride.js?v=42c12083249c",
+  "./tape-file.js": "./tape-file.js?v=96221d0d4143",
+  "./terrain.js": "./terrain.js?v=fc456dfe1b1a",
+  "./textiles.js": "./textiles.js?v=d410a4927f67",
+  "./tour.js": "./tour.js?v=bc2f0b772556",
+  "./track.js": "./track.js?v=4e777a67201b",
+  "./trials.js": "./trials.js?v=676a40af55f0",
+  "./utility.js": "./utility.js?v=7ffa50aaea4b",
+  "./vendor/three.module.js": "./vendor/three.module.js?v=ce1fa418de16",
+  "./visibility.js": "./visibility.js?v=ee57d6ab2f51"
+ }
+}</script>
+<script type="module" src="./entry.js?v=426ee17972c2"></script><script>addEventListener('pageshow',event=>{if(event.persisted)window.dispatchEvent(new Event('resize'));});</script>
 </body></html>

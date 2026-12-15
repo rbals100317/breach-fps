@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 const read=file=>fs.readFileSync(new URL(file,import.meta.url),'utf8');
 const source=read('./dist/vendor/three.module.js');
 const exportMatch=source.match(/export\s*\{([^}]+)\};?\s*$/);
@@ -13,7 +14,29 @@ const entry=read('./dist/entry.js')
   .replace("await import('./front.js')","{openFront}")
   .replace("return import('./game.js');",()=>"{\n"+classic+"\n}");
 const code='(()=>{\n'+three+'\n'+bundle+'\n'+entry+'\n})();';
-const html=read('./dist/index.html')
+// Pages can retain old dependencies even after index.html is refreshed.
+// Resolve every module (including dynamic imports) by its own content hash.
+// Strip the previous generated block before building either output, so the
+// hosted build remains byte-for-byte repeatable across local and CI runs.
+const indexFile=new URL('./dist/index.html',import.meta.url);
+const original=read('./dist/index.html');
+const page=original
+  .replace(/<script type="importmap" id="breachModules">[\s\S]*?<\/script>\n?/,'')
+  .replace(/((?:src|href)="\.\/(?:entry\.js|front\.css|style\.css))\?v=[a-f0-9]+"/g,'$1"');
+const versioned=file=>file+'?v='+createHash('sha256').update(read('./dist/'+file)).digest('hex').slice(0,12);
+const imports={};
+for(const file of fs.readdirSync(new URL('./dist/',import.meta.url),{recursive:true}).sort()){
+  if(file.endsWith('.js')&&file!=='entry.js'){
+    const path='./'+file.replaceAll('\\','/');
+    imports[path]=versioned(path);
+  }
+}
+const mapTag='<script type="importmap" id="breachModules">'+JSON.stringify({imports},null,1)+'</script>\n';
+const hosted=page
+  .replace('<script type="module" src="./entry.js"></script>',()=>mapTag+'<script type="module" src="'+versioned('./entry.js')+'"></script>')
+  .replace(/href="(\.\/(?:front|style)\.css)"/g,(_,file)=>'href="'+versioned(file)+'"');
+if(original!==hosted)fs.writeFileSync(indexFile,hosted);
+const html=page
  .replace(/<link rel="stylesheet" href="\.\/(style|front)\.css">/g,(_,key)=>'<style>'+read('./dist/'+key+'.css')+'</style>')
  .replace('<script type="module" src="./entry.js"></script>',()=>'<script>'+code.replace(/<\/script/gi,'<\\/script')+'</script>');
 fs.writeFileSync(new URL('./dist/BREACH.html',import.meta.url),html);
