@@ -80,8 +80,58 @@ try{
     await page.waitForFunction(()=>window.breachDiagnostics().state==='pause');
     await page.close();
   }
+  await checkLighting(browser);
   assert.deepEqual(errors,[]);
   console.log('Browser and shader checks passed');
 }finally{
   await browser?.close();host.kill();
+}
+// Compare the actual composite at a fixed time and pose. Keep sky pixels
+// out of the measurements so a panorama swap alone cannot pass the test.
+async function checkLighting(browser){
+  const page=await browser.newPage();
+  page.on('pageerror',e=>errors.push(String(e)));
+  page.on('console',e=>{
+    if(e.type()==='error'&&!e.text().includes('Failed to load resource'))errors.push(e.text());
+  });
+  await page.goto('http://127.0.0.1:4173/front.css');
+  const {jpeg,rows}=await page.evaluate(async()=>{
+    const {Saltwind}=await import('/saltwind.js'),{FrontMatch}=await import('/front-match.js');
+    const {saltView}=await import('/front-view.js');
+    const map=new Saltwind(),game=new FrontMatch(map,{seed:8170});
+    const settings={light:'day',quality:'high'},view={scale:1,motion:0};
+    const make=()=>document.createElement('canvas');
+    const world=make(),sky=make(),sheet=make(),w=448,h=252;
+    const graphics=saltView(map,world,sky,settings);
+    if(!graphics.gpu)throw Error('Lighting review requires WebGL2');
+    const cameras=[
+      {x:-29,y:3,z:94,yaw:.74,pitch:-.09,fov:1.06,overview:true},
+      {x:-44,y:map.height(-44,0)+2.4,z:0,yaw:0,pitch:-.14,fov:1.06,overview:true}
+    ];
+    sheet.width=w*2;sheet.height=h*4;
+    const ctx=sheet.getContext('2d',{willReadFrequently:true}),rows=[];
+    for(const light of ['day','cloud','moon','sunset']){
+      settings.light=light;graphics.setLight(light);
+      const row={light};
+      for(const [i,cam] of cameras.entries()){
+        graphics.render(game,cam,view,w,h);
+        const x=i*w,y=rows.length*h;
+        ctx.drawImage(sky,x,y);ctx.drawImage(world,x,y);
+        const pixels=ctx.getImageData(x,y+168,w,84).data;
+        let r=0,g=0,b=0;
+        for(let k=0;k<pixels.length;k+=4){r+=pixels[k];g+=pixels[k+1];b+=pixels[k+2];}
+        row[i?'road':'water']=[r,g,b].map(v=>Math.round(v/(w*84)));
+      }
+      rows.push(row);
+    }
+    return {jpeg:sheet.toDataURL('image/jpeg',.84).split(',')[1],rows};
+  });
+  await page.close();
+  console.log('LIGHTING RGB',JSON.stringify(rows));
+  fs.writeFileSync('frames/lighting.jpg',Buffer.from(jpeg,'base64'));
+  for(const field of ['road','water']){
+    const [day,rain,moon,sunset]=rows.map(row=>row[field]);
+    assert.ok(moon[2]>moon[0]&&moon[1]<day[1],field+' moonlight');
+    assert.ok(rain[2]-rain[0]>sunset[2]-sunset[0],field+' rain vs sunset');
+  }
 }
