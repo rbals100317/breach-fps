@@ -123,6 +123,7 @@ export class FrontTreads{
   constructor(limit=224){
     this.pieces=Array.from({length:limit},()=>({at:-100,corners:Array.from({length:8},()=>[0,0,0])}));
     this.head=0;this.origins=[];
+    this.faded=Array.from({length:8},()=>[0,0,0]);
   }
   draw(m,g,cam,low=false){
     const {map,time}=g;
@@ -182,8 +183,17 @@ export class FrontTreads{
       if(!q.show)continue;
       const color=q.road?map.desert?0x584c43:0x434444:map.desert?0x977552:map.trench?0x584837:0x685d45;
       const value=(q.dark?.88:.98)+Math.min(1,age/6.8)*.19;
-      m.quad(a[0],a[1],a[2],a[3],color,value);
-      m.quad(a[4],a[5],a[6],a[7],color,value);
+      // The shared opaque stream has no alpha. Narrow each strip around
+      // its centreline in the final seconds without altering stored corners.
+      const fade=Math.max(0,(age-4.8)*.5);
+      const points=fade?this.faded:a;
+      if(fade){
+        const f=fade*fade*(3-2*fade)*.5;
+        for(let j=0;j<8;j++)for(let k=0;k<3;k++)
+          points[j][k]=a[j][k]+(a[j^1][k]-a[j][k])*f;
+      }
+      m.quad(points[0],points[1],points[2],points[3],color,value);
+      m.quad(points[4],points[5],points[6],points[7],color,value);
     }
   }
 }

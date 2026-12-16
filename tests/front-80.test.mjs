@@ -410,3 +410,15 @@ test('Dust stays hidden if the car is visible but its wake is behind cover',()=>
   draw(ctx,game,cam,view,100,100);assert.equal(count,0);
   game.map.clear=()=>true;draw(ctx,game,cam,view,100,100);assert.equal(count,4);
 });
+
+test('Tyre traces narrow smoothly without changing the cached edge or emitting expired geometry',()=>{
+  const tracks=new FrontTreads(4),cam={x:0,z:0},c={driver:{},id:0,r:2,yaw:0,x:0,z:0,odometer:0,speed:15,hp:1};
+  const g={map:{...flat,revision:0,roadDistance:()=>1},stats:{},cars:[c],time:0};
+  const widths=[],m={quad(a,b){widths.push(Math.abs(a[2]-b[2]));}};
+  tracks.draw(m,g,cam);c.odometer=c.x=2;g.time=.1;tracks.draw(m,g,cam);
+  const copy=structuredClone(tracks.pieces[0].corners);c.speed=0;
+  for(const t of [4.9,5.9,6.8,7]){g.time=t;tracks.draw(m,g,cam);}
+  assert.equal(widths.length,8);near(widths[0],widths[2]);
+  near(widths[4],widths[0]/2);assert.ok(widths[6]<widths[4]&&widths[6]>0);
+  assert.deepEqual(tracks.pieces[0].corners,copy);
+});

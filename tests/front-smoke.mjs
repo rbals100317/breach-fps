@@ -221,7 +221,11 @@ async function checkFrontAudio(browser){
       const at={...p,id:1,z};
       const map={near:()=>[],clear:()=>!blocked,roadDistance:()=>-1};
       const game={map,player:p,actors:[p],fx:[],events:[],time:1,distance:(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)};
-      if(kind==='land')p.justLanded=1;
+      if(kind==='traffic'||kind==='parked'||kind==='pair'||kind==='convoy'){
+        game.cars=Array.from({length:kind==='pair'?2:kind==='convoy'?60:1},(_,i)=>({
+          ...at,id:i,z:z+i*.68,driver:at,hp:100,top:30,speed:kind==='parked'?0:19,type:'scout'
+        }));
+      }else if(kind==='land')p.justLanded=1;
       else if(kind==='slide'){p.slideLeft=.5;p.move=10;}
       else game.events.push({kind,who:at,other:at,value:1});
       audio.start('ar');audio.update(game);
@@ -237,6 +241,9 @@ async function checkFrontAudio(browser){
     for(const kind of ['toss','board','exit','reload','bump','fall','burst','arc','pack','mine']){
       data[kind]=await render(kind,7);
     }
+    data.traffic=await render('traffic',7);data.parked=await render('parked',7);
+    data.behindWall=await render('traffic',7,true);
+    data.pair=await render('pair',7);data.convoy=await render('convoy',7);
     data.left=await render('toss',-7);data.blocked=await render('toss',7,true);
     data.paused=await render('toss',7,false,true);
     data.slide=await render('slide',0);data.land=await render('land',0);
@@ -245,11 +252,13 @@ async function checkFrontAudio(browser){
   console.log('AUDIO CHECK',JSON.stringify(result));
   for(const [kind,[left,right]] of Object.entries(result)){
     assert.ok(Number.isFinite(left+right),kind);
-    if(kind==='paused')assert.equal(left+right,0);
+    if(kind==='paused'||kind==='parked')assert.equal(left+right,0);
     else if(kind==='left')assert.ok(left>right*2,kind);
     else if(kind==='slide'||kind==='land')assert.ok(left+right>.01,kind);
     else assert.ok(right>left*2,kind);
   }
   assert.ok(result.blocked[1]<result.toss[1]*.5);
+  assert.ok(result.behindWall[1]<result.traffic[1]*.25);
+  assert.deepEqual(result.pair,result.convoy);
   await page.close();
 }

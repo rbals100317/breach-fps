@@ -32,10 +32,70 @@ export function frontFootMaterial(map,a,light){
   if(map.rules?.water&&Math.abs(a.x)<map.rules.water&&!map.wet(a.x,a.z))return 'deck';
   return map.roadDistance(a.x,a.z)<0?'stone':'powder';
 }
-// One motor loop per local driver. Distant convoys share the regular
-// positional effects budget and never allocate their own looping audio.
+// Two reusable voices serve the whole convoy. Integer harmonics join
+// across a one-second loop without repeated buffer creation or a seam.
+function frontTrafficAudio(ctx,master){
+  const slots=[],selected=[null,null];
+  let loop;
+  function make(){
+    if(!loop){
+      loop=ctx.createBuffer(1,24000,24000);
+      const pcm=loop.getChannelData(0);
+      for(let i=0;i<pcm.length;i++){
+        const a=i*2*Math.PI/pcm.length,phase=56*a+.16*Math.sin(3*a);
+        const body=.53*Math.sin(phase)+.24*Math.sin(2*phase)+.13*Math.sin(5*phase);
+        pcm[i]=body*(.85+.15*Math.sin(14*a))+.067*Math.sin(11*phase+Math.sin(23*a));
+      }
+    }
+    const source=ctx.createBufferSource(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
+    const pan=ctx.createStereoPanner?.();
+    gain.gain.value=0;filter.type='lowpass';filter.Q.value=-2;
+    source.buffer=loop;source.loop=true;source.connect(filter);filter.connect(gain);
+    if(pan){gain.connect(pan);pan.connect(master);}else gain.connect(master);
+    source.start(0,slots.length*.37);
+    return {source,gain,filter,pan,car:null};
+  }
+  function quiet(slot){
+    if(slot.car)slot.gain.gain.setTargetAtTime(0,ctx.currentTime,.04);
+    slot.car=null;
+  }
+  function update(game,listener,heading){
+    let first=54*54,second=first;
+    selected[0]=selected[1]=null;
+    for(const c of game.cars){
+      if(!c.driver||c.fixed||c===game.player.car||c.hp<=0||Math.abs(c.speed)<2.5)continue;
+      const d=(c.x-listener.x)**2+(c.z-listener.z)**2;
+      if(d>=54*54)continue;
+      // Prefer retained emitters at almost equal distances.
+      const retained=slots[0]?.car===c||slots[1]?.car===c;
+      const score=d*(retained?.78:1);
+      if(score<first){
+        second=first;selected[1]=selected[0];first=score;selected[0]=c;
+      }else if(score<second){second=score;selected[1]=c;}
+    }
+    for(const slot of slots)if(!selected.includes(slot.car))quiet(slot);
+    const t=ctx.currentTime;
+    for(const c of selected){
+      if(!c)break;
+      let slot=slots.find(s=>s.car===c)||slots.find(s=>!s.car);
+      if(!slot){slot=make();slots.push(slot);}
+      const clip=frontAudioClip(game.map,c,listener,heading,false,1.2);
+      const speed=Math.min(1.2,Math.abs(c.speed)/Math.max(1,c.top));
+      const approach=slot.car===c&&game.time>slot.time?
+        Math.max(-.09,Math.min(.09,(slot.distance-clip.distance)/((game.time-slot.time)*340))):0;
+      const pitch=c.type==='vector'?.71:c.type==='scout'?1.19:.91;
+      const level=(.042+.045*speed)*(1-clip.distance/54)**2*(clip.blocked?.29:1)*(game.player.car?.57:1);
+      slot.source.playbackRate.setTargetAtTime(pitch*(1+speed*.82+approach),t,.065);
+      slot.pan?.pan.setTargetAtTime(clip.pan*.91,t,.033);
+      slot.filter.frequency.setTargetAtTime((clip.blocked?235:1200+490*speed)*(clip.front<0?.72:1),t,.055);
+      slot.gain.gain.setTargetAtTime(clip.distance>=54?0:level,t,.056);
+      slot.car=c;slot.distance=clip.distance;slot.time=game.time;
+    }
+  }
+  return {update,pause(){for(const slot of slots)quiet(slot);}};
+}
 export function frontAudio(settings,offline=null){
-  let ctx,master,rack,motor,purr,hum,beat=0,lastHurt=-100;
+  let ctx,master,rack,motor,purr,hum,traffic,beat=0,lastHurt=-100;
   let airBuffer,lastPass=-1,nextFoot=0;
   let sliding=false;
   const tones=new Set();
@@ -78,6 +138,7 @@ export function frontAudio(settings,offline=null){
       rack=soundRack(ctx,master);rack.stage.mode(settings.spatial);
       rack.mix(settings.shotVolume);rack.foley.mix(settings.stepVolume,0);
       if(!offline)rack.warm(FRONT_SERIES[weapon]?.rig||weapon);
+      traffic=frontTrafficAudio(ctx,master);
       motor=ctx.createGain();motor.gain.value=0;motor.connect(master);
       purr=ctx.createOscillator();purr.type='triangle';purr.connect(motor);purr.start();
       hum=ctx.createOscillator();hum.type='sine';hum.connect(motor);hum.start();
@@ -110,6 +171,7 @@ export function frontAudio(settings,offline=null){
     const heading=c?.turret??p.yaw;
     const listener={x:p.x,y:p.y+p.jump+(c?1.75:p.crouch?1.1:1.59),z:p.z};
     rack.stage.view(listener,-Math.PI*.5-heading);
+    if(game.cars)traffic.update(game,listener,heading);
     if(game.time>=lastPass+.155&&p.alive&&settings.shotVolume>0){
       for(const f of game.fx){
         if(f.type!=='line'||f.start!==game.time||f.team===p.team)continue;
@@ -230,10 +292,14 @@ export function frontAudio(settings,offline=null){
       if(!ctx)return;
       motor.gain.setTargetAtTime(0,ctx.currentTime,.035);
       for(const finish of tones)finish(true);
-      rack.clear();
+      traffic.pause();rack.clear();
       for(const s of passes)s.stop();
       passes.clear();
     },
-    volume(v){if(ctx)master.gain.setTargetAtTime(v,ctx.currentTime,.02);}
+    volume(v){
+      if(!ctx)return;
+      if(!v)traffic.pause();
+      master.gain.setTargetAtTime(v,ctx.currentTime,.02);
+    }
   };
 }
