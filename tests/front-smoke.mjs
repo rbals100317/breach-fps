@@ -104,6 +104,7 @@ try{
     await page.waitForFunction(()=>window.breachDiagnostics().state==='pause');
     await page.close();
   }
+  await checkControls(browser);
   await checkLighting(browser);
   await checkFrontAudio(browser);
   assert.deepEqual(errors,[]);
@@ -111,6 +112,104 @@ try{
 }finally{
   await browser?.close();host.kill();
 }
+// Cross real page loads without the per-scene fixture resetting preferences.
+async function checkControls(browser){
+  const page=await browser.newPage();
+  page.setDefaultTimeout(60000);
+  page.on('pageerror',e=>{errors.push(String(e));console.error(String(e));});
+  page.on('dialog',d=>d.accept());
+  await page.setViewport({width:1104,height:680});
+  const origin='http://127.0.0.1:4173/';
+  const state=()=>page.evaluate(()=>window.breachDiagnostics());
+  const read=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('breach-front-1')));
+  const ready=()=>page.waitForFunction(()=>window.breachDiagnostics?.().frames>0);
+  async function navigate(selector){
+    await Promise.all([page.waitForNavigation(),page.click(selector)]);
+    await ready();
+  }
+  async function slider(selector,value){
+    await page.$eval(selector,(el,v)=>{
+      el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();
+    },value);
+  }
+  await page.goto(origin+'front.css');
+  await page.evaluate(()=>{
+    localStorage.setItem('breach-front-1',JSON.stringify({field:'ashfall',spawn:0,ride:'foot',quality:'low'}));
+    localStorage.setItem('breach-settings',JSON.stringify({stepVolume:.35,shotVolume:.5,spatial:'stereo'}));
+  });
+  await page.goto(origin+'?mode=frontline&render=cpu&tab=settings');
+  await ready();
+  assert.equal((await state()).mix.stepVolume,.35);
+  await page.focus('[data-tune="image"]');
+  await page.keyboard.press('ArrowRight');
+  await page.waitForSelector('#frStepVolume',{visible:true});
+  await slider('#frStepVolume',.25);
+  await page.keyboard.press('Enter');
+  assert.equal((await state()).state,'intro');
+  await slider('#frShotVolume',.7);
+  await slider('#frontVol',.4);
+  const mix={volume:.4,stepVolume:.25,shotVolume:.7,spatial:'stereo'};
+  await page.click('[data-tune="image"]');
+  await page.click('#frDefaults');
+  assert.deepEqual((await state()).mix,mix);
+  await page.select('#frontQuality','low');
+  await page.click('#frNav0');
+  await navigate('[data-battle="saltwind"]');
+  assert.equal((await state()).field,'saltwind');
+  await page.click('#frontSites [data-site="2"]');
+  await page.click('#frNav1');
+  await page.click('[data-ride="medic"]');
+  await page.click('#frNav0');
+  await navigate('[data-battle="mirage"]');
+  await navigate('[data-role="defend"]');
+  assert.equal((await read()).mirageRole,'defend');
+  assert.equal((await state()).siege.role,'defend');
+  await navigate('[data-battle="ashfall"]');
+  assert.equal(new URL(page.url()).searchParams.has('role'),false);
+  assert.deepEqual((await read()).saltwind,{spawn:2,ride:'medic'});
+  assert.deepEqual((await read()).ashfall,{spawn:0,ride:'foot'});
+  assert.equal(await page.$eval('#frontSites [aria-pressed="true"]',b=>b.dataset.site),'0');
+  assert.equal(await page.$eval('#frontFleet [aria-pressed="true"]',b=>b.dataset.ride),'foot');
+  assert.deepEqual((await state()).mix,mix);
+  await page.click('#frontPlay');
+  await page.waitForFunction(()=>window.breachDiagnostics().seconds>.16);
+  await page.keyboard.down('w');
+  await page.waitForFunction(()=>window.breachDiagnostics().travel.speed>1);
+  await page.keyboard.press('p');
+  await page.keyboard.up('w');
+  await page.waitForSelector('#frSub2',{visible:true});
+  await page.click('#frSub2');
+  await page.click('[data-tune="audio"]');
+  await page.focus('#frSpatial');
+  await page.keyboard.press('b');
+  await page.keyboard.press('p');
+  assert.equal((await state()).state,'pause');
+  await page.select('#frSpatial','headphones');
+  await page.screenshot({path:'frames/pause-audio.jpg',quality:82});
+  await page.click('#frDefaults');
+  assert.deepEqual((await state()).mix,{volume:.6,stepVolume:.85,shotVolume:1,spatial:'headphones'});
+  assert.equal((await read()).quality,'low');
+  await slider('#frStepVolume',.15);
+  const paused=(await state()).seconds;
+  await page.click('#frontResume');
+  await page.waitForFunction(t=>window.breachDiagnostics().seconds>t+.8,{},paused);
+  assert.ok((await state()).travel.speed<.2,'movement latched during pause');
+  await page.keyboard.press('p');
+  await page.waitForSelector('#frontLeave',{visible:true});
+  await page.click('#frontLeave');
+  assert.equal((await state()).state,'intro');
+  await navigate('[data-battle="mirage"]');
+  assert.equal((await state()).siege.role,'defend');
+  await Promise.all([page.waitForNavigation(),page.click('#frontIntro a[href="?mode=classic"]')]);
+  await page.waitForSelector('#frontGate',{visible:true});
+  await navigate('#frontGate');
+  assert.equal((await state()).siege.role,'defend');
+  assert.equal((await state()).mix.stepVolume,.15);
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('breach-settings')).stepVolume),.35);
+  console.log('CONTROL CHECK passed: settings, movement, pause, deployment, Mirage side, classic round trip');
+  await page.close();
+}
+
 // Compare the actual composite at a fixed time and pose. Keep sky pixels
 // out of the measurements so a panorama swap alone cannot pass the test.
 async function checkLighting(browser){
@@ -228,6 +327,10 @@ async function checkFrontAudio(browser){
       }else if(kind==='land')p.justLanded=1;
       else if(kind==='slide'){p.slideLeft=.5;p.move=10;}
       else game.events.push({kind,who:at,other:at,value:1});
+      if(kind==='land'){
+        settings.stepVolume=0;audio.start('ar');audio.pause();
+        settings.stepVolume=.85;
+      }
       audio.start('ar');audio.update(game);
       if(paused)audio.pause();
       const out=await ctx.startRendering();

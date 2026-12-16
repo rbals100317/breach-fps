@@ -42,6 +42,18 @@ export class FrontKeys{
   }
 }
 
+// Older profiles used a single spawn/ride for both conquest maps. If the
+// last map was Mirage the old conquest map is unknown, so keep that choice
+// available on both until they are saved separately.
+export function frontDeployments(saved){
+  const legacy={spawn:saved.spawn,ride:saved.ride};
+  return {
+    ashfall:saved.ashfall??(saved.field==='saltwind'?{}:{...legacy}),
+    saltwind:saved.saltwind??(saved.field==='ashfall'?{}:{...legacy}),
+    attack:saved.attack??{},defend:saved.defend??{}
+  };
+}
+
 // Match screen displacement to the focal length of the current optics.
 // Never filter mouse deltas through character or camera inertia.
 export function frontLookRate(options,car,zoom,scope){

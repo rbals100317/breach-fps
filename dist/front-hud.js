@@ -539,6 +539,11 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       if(nearest)line1='E  '+nearest.name+' 탑승';
       if(c?.fixed)line1='고정 포대    좌클릭 아크 포    우클릭 확대    E 하차';
       else if(c?.type==='vector')line1='좌클릭 주포   우클릭 확대   X 아크   Z 정면   E 하차';
+      // Give new players the movement keys first, then the nearby action.
+      if(game.time<3.5&&!c?.fixed){
+        if(c)line1='WASD  운전    Shift  가속    Space  제동    E  하차';
+        else line1='WASD  이동    Shift  '+(view.runToggle?'달리기 전환':'길게 달리기')+(nearest?'    E  탑승':'    Space  점프');
+      }
       if(p.launcher)line1='좌클릭   발사      X   장비 넣기';
       if(nearest||game.time<7||p.launcher)plate(w/2,h-(small?34:45),line1,nearest||p.launcher?cyan:white,small?11:13);
     }

@@ -395,6 +395,15 @@
 #frTuning>h2{margin:5px 0 15px;font-size:clamp(25px,3.7vh,38px)}
 .fr-tune-tabs,.fr-tune-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .fr-tune-tabs{margin-top:15px;border-bottom:1px solid var(--line)}
+#frontIntro:has(#frTuning:not([hidden])) #frLaunchHint{display:none}
+#front .fr-tune-tabs button:focus-visible{outline:2px solid var(--aqua);outline-offset:-2px}
+@media(max-width:520px){
+ #front #frConfig .fr-tune-tabs{gap:3px}
+ #front #frConfig .fr-tune-tabs button{font-size:12px;word-break:keep-all}
+ #front #frConfig .fr-tune-tabs button:nth-child(-n+2){flex:.68}
+ #front #frConfig .fr-config{gap:10px}
+ #front #frConfig .fr-config label{font-size:12px}
+}
 #front .fr-tune-tabs button{background:none;color:#b2c6cd;padding:10px 2px 11px;font-size:14px;border:none;border-bottom:2px solid transparent;font-weight:750;flex:1}
 #front .fr-tune-tabs button:hover,#front .fr-tune-tabs button[aria-pressed="true"]{color:var(--aqua);border-bottom-color:var(--aqua);background:linear-gradient(transparent,#65ede612)}
 #front #frConfig .fr-config{margin:12px 0 10px;gap:12px 22px;border:0;padding:0;align-items:center}

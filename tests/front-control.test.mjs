@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.module.js';
-import {FrontKeys,frontStride,frontStrideReset,frontSteering,frontLookRate} from '../dist/front-control.js';
+import {FrontKeys,frontStride,frontStrideReset,frontSteering,frontLookRate,frontDeployments} from '../dist/front-control.js';
 import {FrontMatch,FRONT} from '../dist/front-match.js';
 import {Mirage} from '../dist/mirage.js';
 import {Ashfall} from '../dist/ashfall.js';
@@ -11,6 +11,30 @@ import {saltTiles,saltGround,SaltMesh,saltRide} from '../dist/front-art.js';
 import {useFrontFinish} from '../dist/front-finish.js';
 import {FrontNight} from '../dist/front-night.js';
 import {frontShadowTiles} from '../dist/front-sun.js';
+
+test('legacy vehicle and site choices migrate only to their original conquest map',()=>{
+  for(const [field,other] of [['ashfall','saltwind'],['saltwind','ashfall']]){
+    const choice={spawn:0,ride:'carrier'};
+    const slots=frontDeployments({field,...choice,defend:{spawn:3,ride:'spire'}});
+    assert.deepEqual(slots[field],choice);
+    assert.deepEqual(slots[other],{});
+    assert.deepEqual(slots.defend,{spawn:3,ride:'spire'});
+    assert.deepEqual(slots.attack,{});
+  }
+});
+
+test('returning from Mirage preserves both independent deployments and both sides',()=>{
+  const saved={field:'mirage',spawn:2,ride:'foot'};
+  const slots=frontDeployments(saved);
+  assert.deepEqual(slots.ashfall,slots.saltwind);
+  assert.notEqual(slots.ashfall,slots.saltwind);
+  slots.saltwind={spawn:1,ride:'medic'};
+  slots.attack={spawn:0,ride:'atlas'};
+  slots.defend={spawn:4,ride:'foot'};
+  const next=frontDeployments(JSON.parse(JSON.stringify({...saved,...slots})));
+  assert.deepEqual(next,slots);
+  assert.deepEqual(next.ashfall,{spawn:2,ride:'foot'});
+});
 
 const flat={move(p,x,z){p.x+=x;p.z+=z;return Math.hypot(x,z);}};
 function runner(){

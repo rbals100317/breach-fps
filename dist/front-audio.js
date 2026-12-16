@@ -135,14 +135,16 @@ export function frontAudio(settings,offline=null){
       }
       master=ctx.createGain();master.gain.value=settings.volume;
       master.connect(fxCeiling(ctx)).connect(ctx.destination);
-      rack=soundRack(ctx,master);rack.stage.mode(settings.spatial);
-      rack.mix(settings.shotVolume);rack.foley.mix(settings.stepVolume,0);
+      rack=soundRack(ctx,master);
       if(!offline)rack.warm(FRONT_SERIES[weapon]?.rig||weapon);
       traffic=frontTrafficAudio(ctx,master);
       motor=ctx.createGain();motor.gain.value=0;motor.connect(master);
       purr=ctx.createOscillator();purr.type='triangle';purr.connect(motor);purr.start();
       hum=ctx.createOscillator();hum.type='sine';hum.connect(motor);hum.start();
     }
+    // The pause menu can change the mix while this graph stays alive.
+    rack.stage.mode(settings.spatial);
+    rack.mix(settings.shotVolume);rack.foley.mix(settings.stepVolume,0);
     if(!offline&&ctx.state!=='running'){rack.prime();ctx.resume().catch(()=>{});}
     beat=0;lastHurt=-100;lastPass=-1;nextFoot=0;walking.fill(0);sliding=false;
   }

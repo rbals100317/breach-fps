@@ -1,7 +1,7 @@
 import {FRONT_LIVERIES} from './front-livery.js';
 import {beginInterruption,interruptionGuard,findInterruption} from './front-recover.js';
 import {createPlayGuard,skipPlayShortcut} from './play-guard.js';
-import {FrontKeys,frontLookRate} from './front-control.js';
+import {FrontKeys,frontLookRate,frontDeployments} from './front-control.js';
 import {Mirage} from './mirage.js';
 import {MIRAGE_RIDES,mirageList} from './mirage-siege.js';
 import {frontRanking} from './front-roster.js';
@@ -46,8 +46,8 @@ export function openFront(){
     fx:saved.fx==='off'?'off':'auto',left:classic.handSide==='left',
     sensitivity:num(saved.sensitivity??classic.sensitivity,1,.15,3),
     volume:num(saved.volume??classic.volume,.6,0,1),
-    stepVolume:num(classic.stepVolume,.85,0,1),shotVolume:num(classic.shotVolume,1,0,1),
-    spatial:classic.spatial||'headphones',dim:classic.flare!=='full',
+    stepVolume:num(saved.stepVolume??classic.stepVolume,.85,0,1),shotVolume:num(saved.shotVolume??classic.shotVolume,1,0,1),
+    spatial:(saved.spatial??classic.spatial)==='stereo'?'stereo':'headphones',dim:classic.flare!=='full',
     forceCPU:query.get('render')==='cpu'
   };
   const view={
@@ -56,7 +56,8 @@ export function openFront(){
     motion:reduce.matches?0:settings.motion
   };
   const field=['ashfall','saltwind','mirage'].includes(query.get('map'))?query.get('map'):saved.field;
-  const defend=(query.get('role')||saved.mirageRole)==='defend';
+  const role=field==='mirage'?query.get('role'):null;
+  const defend=(role==='attack'||role==='defend'?role:saved.mirageRole)==='defend';
   const map=field==='mirage'?new Mirage(defend):field==='saltwind'?new Saltwind():new Ashfall();
   const starts=map.starts||[0,1,2];
   const fleet=map.desert?{...FRONT.rides,...MIRAGE_RIDES}:FRONT.rides;
@@ -89,7 +90,8 @@ export function openFront(){
         if((b.dataset.role==='defend')===defend)return;
         const next=new URL(location.href);
         next.searchParams.set('map','mirage');next.searchParams.set('mode','frontline');
-        next.searchParams.set('role',b.dataset.role);next.searchParams.delete('tab');next.hash='';
+        next.searchParams.set('role',b.dataset.role);next.searchParams.delete('tab');next.searchParams.delete('item');next.hash='';
+        save('mirage',b.dataset.role);
         location.assign(next.href);
       };
     }
@@ -116,6 +118,8 @@ export function openFront(){
       const next=new URL(location.href);
       next.searchParams.set('map',b.dataset.battle);next.searchParams.set('mode','frontline');
       next.searchParams.delete('tab');next.searchParams.delete('item');next.hash='';
+      next.searchParams.delete('role');
+      if(b.dataset.battle==='mirage')next.searchParams.set('role',roleKey);
       save(b.dataset.battle);location.assign(next.href);
     };
   }
@@ -140,11 +144,12 @@ export function openFront(){
   scene.addEventListener('webglcontextlost',event=>{
     event.preventDefault();
     if(playing())pause();
-    useSoftware();view.last=null;draw(.03);
+    useSoftware();view.last=null;draw(.03);tuneNote();
   });
   makeView();
   const keys=new FrontKeys();
-  const roleKey=defend?'defend':'attack',prefs=map.desert?saved[roleKey]||{}:saved;
+  const roleKey=defend?'defend':'attack',deployments=frontDeployments(saved);
+  const slotKey=map.desert?roleKey:map.rules.id,prefs=deployments[slotKey];
   let spawn=starts.includes(prefs.spawn)?prefs.spawn:map.desert?starts[0]:1;
   let ride=allowed.includes(prefs.ride)?prefs.ride:map.desert?allowed[0]:map.trench?'foot':'scout';
   let game=new FrontMatch(map,{spawn,ride});
@@ -153,11 +158,11 @@ export function openFront(){
   let now=0,acc=0,lastDraw=0,dropLock=false,lastLook=0,lastWheel=-1e4;
   const playing=()=>state==='play';
   const locked=()=>document.pointerLockElement===screen;
-  function save(selectedField=map.rules.id){
-    try{localStorage.setItem('breach-front-1',JSON.stringify({...(map.desert?{spawn:saved.spawn,ride:saved.ride}:{spawn,ride}),
-      attack:map.desert&&!defend?{spawn,ride}:saved.attack,defend:map.desert&&defend?{spawn,ride}:saved.defend,
-      mirageRole:roleKey,field:selectedField,weapon:primary.value,gadget:gadget.value,
+  function save(selectedField=map.rules.id,selectedRole=roleKey){
+    try{localStorage.setItem('breach-front-1',JSON.stringify({...deployments,[slotKey]:{spawn,ride},
+      mirageRole:selectedRole,field:selectedField,weapon:primary.value,gadget:gadget.value,
       side:side.value,difficulty:difficulty.value,volume:settings.volume,
+      stepVolume:settings.stepVolume,shotVolume:settings.shotVolume,spatial:settings.spatial,
       fov:settings.fov,zoomSense:settings.zoomSense,driveSense:settings.driveSense,motion:settings.motion,
       invert:settings.invert,runToggle:settings.runToggle,crouchToggle:settings.crouchToggle,
       aimToggle:settings.aimToggle,driveMode:settings.driveMode,fx:settings.fx,reflections:settings.reflections,livery:settings.livery,
@@ -258,7 +263,7 @@ export function openFront(){
     lastDraw=0;save();
   };
   quality.value=settings.quality;
-  quality.onchange=()=>{settings.quality=quality.value;adaptive.reset();view.scale=1;save();};
+  quality.onchange=()=>{settings.quality=quality.value;adaptive.reset();view.scale=1;tuneNote();save();};
   const vol=el('frontVol'),sense=el('frontSense');
   vol.value=settings.volume;sense.value=settings.sensitivity;
   vol.oninput=()=>{settings.volume=+vol.value;desk.values(settings,view);audio.volume(settings.volume);save();};
@@ -266,18 +271,39 @@ export function openFront(){
   const tunePages=root.querySelectorAll('[data-options]'),tuneButtons=root.querySelectorAll('[data-tune]');
   const descriptions={
     image:'물과 젖은 노면의 물체 반사는 WebGL 2와 정밀 음영을 켜면 적용돼요. 성능 모드에서는 꺼집니다.',
+    audio:'발소리와 총성은 전체 음량에 맞춰 조절됩니다. 변경한 소리는 경기 시작·재개 시 적용됩니다.',
     look:'확대·차량 감도는 기본 감도에 곱해져요.',
     move:'달리다가 C로 슬라이딩합니다. 차량에서 Z로 정면을 봅니다.'
   };
   let group='image';
+  function tuneNote(){
+    let note=descriptions[group];
+    if(group==='image'){
+      if(!graphics.gpu)note='소프트웨어 3D에서는 정밀 음영과 화면 공간 반사를 지원하지 않습니다.';
+      else if(settings.quality==='low')note='성능 모드에서는 정밀 음영과 화면 공간 반사가 꺼집니다.';
+      else if(settings.fx==='off')note='정밀 음영을 켜면 물과 젖은 노면에 주변 물체를 반사할 수 있습니다.';
+      else if(settings.reflections==='off')note='물과 젖은 노면에 하늘만 반사됩니다.';
+    }
+    el('frTuneNote').textContent=note;
+  }
   function tuneTab(key){
     group=key;
     for(const b of tuneButtons)b.setAttribute('aria-pressed',String(b.dataset.tune===key));
     for(const q of tunePages)q.hidden=q.dataset.options!==key;
-    el('frTuneNote').textContent=descriptions[key];
+    tuneNote();
   }
-  for(const b of tuneButtons)b.onclick=()=>tuneTab(b.dataset.tune);
-  const slides=[['frZoom','zoomSense',v=>v.toFixed(2)+'×'],['frDriveSense','driveSense',v=>v.toFixed(2)+'×'],
+  tuneButtons.forEach((b,i)=>{
+    b.onclick=()=>tuneTab(b.dataset.tune);
+    b.onkeydown=e=>{
+      const n=tuneButtons.length;
+      const j={ArrowRight:(i+1)%n,ArrowLeft:(i+n-1)%n,Home:0,End:n-1}[e.key];
+      if(!Number.isInteger(j)||e.altKey||e.ctrlKey||e.metaKey)return;
+      e.preventDefault();tuneTab(tuneButtons[j].dataset.tune);tuneButtons[j].focus();
+    };
+  });
+  const percent=v=>Math.round(v*100)+'%';
+  const slides=[['frStepVolume','stepVolume',percent],['frShotVolume','shotVolume',percent],
+    ['frZoom','zoomSense',v=>v.toFixed(2)+'×'],['frDriveSense','driveSense',v=>v.toFixed(2)+'×'],
     ['frFov','fov',v=>Math.round(v)+'°'],['frMotion','motion',v=>Math.round(v*100)+'%']];
   const switches=[['frRunMode','runToggle'],['frLowMode','crouchToggle'],['frAimMode','aimToggle'],['frInvert','invert']];
   function tuneValues(){
@@ -285,25 +311,30 @@ export function openFront(){
       el(id).value=settings[k];el(id+'Read').textContent=label(settings[k]);
     }
     for(const [id,k] of switches)el(id).value=settings[k]?'on':'off';
+    el('frSpatial').value=settings.spatial;
     el('frReflections').value=settings.reflections;
     el('frFX').value=settings.fx;el('frDriveMode').value=settings.driveMode;
-    view.fov=settings.fov;view.motion=reduce.matches?0:settings.motion;
+    view.runToggle=settings.runToggle;view.fov=settings.fov;view.motion=reduce.matches?0:settings.motion;
     if(reduce.matches)el('frMotionRead').textContent='동작 줄이기';
     el('frMotion').disabled=reduce.matches;
     vol.value=settings.volume;sense.value=settings.sensitivity;quality.value=settings.quality;
     desk.values(settings,view);
   }
-  function applyTune(){tuneValues();save();lastDraw=0;}
+  function applyTune(){tuneValues();tuneNote();save();lastDraw=0;}
   reduce.addEventListener?.('change',tuneValues);
   for(const [id,k] of slides)el(id).oninput=()=>{settings[k]=+el(id).value;applyTune();};
   for(const [id,k] of switches)el(id).onchange=()=>{settings[k]=el(id).value==='on';applyTune();};
   el('frDriveMode').onchange=()=>{settings.driveMode=el('frDriveMode').value;applyTune();};
   el('frReflections').onchange=()=>{settings.reflections=el('frReflections').value;applyTune();};
+  el('frSpatial').onchange=()=>{settings.spatial=el('frSpatial').value;applyTune();};
   el('frFX').onchange=()=>{settings.fx=el('frFX').value;applyTune();};
   el('frDefaults').onclick=()=>{
     if(group==='image'){
-      Object.assign(settings,{quality:'auto',fx:'auto',reflections:'auto',volume:.6});
-      adaptive.reset();view.scale=1;view.stats=false;audio.volume(.6);
+      Object.assign(settings,{quality:'auto',fx:'auto',reflections:'auto'});
+      adaptive.reset();view.scale=1;view.stats=false;
+    }else if(group==='audio'){
+      Object.assign(settings,{volume:.6,stepVolume:.85,shotVolume:1,spatial:'headphones'});
+      audio.volume(settings.volume);
     }else if(group==='look')Object.assign(settings,{sensitivity:1,zoomSense:1,driveSense:1,fov:75,invert:false,motion:.8});
     else Object.assign(settings,{runToggle:false,crouchToggle:false,aimToggle:false,driveMode:'follow'});
     applyTune();
@@ -506,12 +537,21 @@ export function openFront(){
       }
       return;
     }
+    if(e.isComposing)return;
+    const editing=e.target.matches?.('input,select,textarea,[contenteditable="true"]');
+    if(!playing()&&editing&&code!=='Escape'&&code!=='Tab')return;
+    if(!modal.hidden&&code==='Tab'){
+      const items=Array.from(modal.querySelectorAll('button,select,input,a[href]')).filter(n=>n.tabIndex>=0&&!n.disabled&&n.getClientRects().length);
+      const first=items[0],last=items.at(-1);
+      if(first&&e.target===(e.shiftKey?first:last)){e.preventDefault();(e.shiftKey?last:first).focus();}
+      return;
+    }
     if(!e.repeat&&code==='KeyB'&&(playing()||state==='pause')){e.preventDefault();openLocker();return;}
     if(!playing()){
       if(!e.repeat&&code==='Escape'&&(state==='guide'||state==='pause'))resumeButton();
       else if(!e.repeat&&state==='intro'&&code==='Escape'&&desk.page)desk.choose(0,true);
       else if(!e.repeat&&state==='pause'&&code==='KeyP')resume();
-      else if(!e.repeat&&state==='intro'&&code==='Enter'&&!['A','SELECT','BUTTON'].includes(e.target.tagName)){if(recovery)recover();else start();}
+      else if(!e.repeat&&state==='intro'&&code==='Enter'&&desk.page!==4&&!e.target.closest?.('a,button,select,input,textarea')){if(recovery)recover();else start();}
       return;
     }
     if(['Tab','Space','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(code))e.preventDefault();
@@ -703,7 +743,9 @@ export function openFront(){
   addEventListener('resize',()=>{lastDraw=0;if(!playing())draw(.04);});
   // Read-only status for the same diagnostics surface as classic modes.
   window.breachDiagnostics=()=>({
-    ready:true,mode:'frontline',state,field:map.rules.id,livery:settings.livery,reflections:settings.reflections,
+    ready:true,mode:'frontline',state,field:map.rules.id,
+    mix:{volume:settings.volume,shotVolume:settings.shotVolume,stepVolume:settings.stepVolume,spatial:settings.spatial},
+    livery:settings.livery,reflections:settings.reflections,
     primary:view.overview?primary.value:game.loadout,side:view.overview?side.value:game.sidearm,gadget:view.overview?gadget.value:game.gadget,
     hull:game.player.car?.yaw,turret:game.player.car?.turret,
     travel:{x:game.player.x,z:game.player.z,yaw:game.player.yaw,pitch:game.player.pitch,speed:game.player.car?.speed??game.player.move,
