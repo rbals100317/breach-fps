@@ -8,13 +8,13 @@ export const FRONT_PITS={
 export class FrontEarth{
   constructor(map){
     this.map=map;
-    this.tiles=new Uint32Array(192);
+    this.tiles=new Uint32Array(192);this.versions=new Uint32Array(160*120);
     this.cells=new Map();
     this.count=0;this.stamp=0;
   }
   clear(){
     if(!this.count)return;
-    this.cells.clear();this.count=0;this.tiles.fill(0);this.map.revision++;
+    this.cells.clear();this.versions.fill(0);this.count=0;this.tiles.fill(0);this.map.revision++;
   }
   sample(x,z){
     const i=Math.floor((x+800)*.1),j=Math.floor((z+600)*.1);
@@ -32,6 +32,7 @@ export class FrontEarth{
     const energy=Math.max(.3,1-Math.max(0,altitude-1.25)/recipe[0]);
     const R=recipe[0]*Math.sqrt(energy),D=recipe[1]*energy,angle=x*.74-z*1.32;
     if(!Number.isFinite(D))return false;
+    map.resumeLog?.push([kind,x,y,z]);
     this.stamp++;
     for(let j=Math.max(0,Math.floor((z-R+600)/10));j<=Math.min(119,Math.floor((z+R+600)/10));j++)
       for(let i=Math.max(0,Math.floor((x-R+800)/10));i<=Math.min(159,Math.floor((x+R+800)/10));i++){
@@ -53,7 +54,7 @@ export class FrontEarth{
           const floor=!map.trench&&!map.desert&&Math.abs(X)<=51?-.89:-4.8;
           samples[k]=Math.max(floor,Math.min(.84,h<0?old+h*(old<0?.66:1):old<0?old:Math.max(old,h)));
         }
-        if(samples)this.tiles[(i/10|0)+(j/10|0)*16]=this.stamp;
+        if(samples)this.versions[index]=this.tiles[(i/10|0)+(j/10|0)*16]=this.stamp;
       }
     this.count++;map.revision++;
     return true;
@@ -87,7 +88,44 @@ export function frontRidge(map,t,Mesh){
   }
   return {...m.pack(),ground:true};
 }
-export function frontGroundEdit(map,t,Mesh){
+// The simulation surface remains the exact collision mesh. The GPU
+// interpolates soil colour at the shared corners of each excavation.
+// Software keeps a compact equivalent at each triangle's centroid.
+function earthTone(h,light,desert){
+  const v=Math.max(0,-h),dark=1-1/(1+v*4.36),lip=Math.min(1,Math.max(0,h)*3.8);
+  const r=(255-dark*(desert?88:93))*light;
+  const g=(255-dark*119-lip*24)*light;
+  const b=(255-dark*147-lip*40)*light;
+  return (Math.min(r,255)<<16)|(Math.min(g,255)<<8)|Math.min(b,255);
+}
+function earthChips(m,x,z,h,map){
+  // Scalloped toe buried in the slope. Cant the exposed faces by a fixed
+  // local angle so a rebuilt tile never scatters in a new direction.
+  const seed=Math.sin(x*21.28+z*.724),rot=x*3.57+z*8.65;
+  const ox=x+seed*.22,oz=z+.21*Math.sin(rot*5);
+  const s=.105+Math.abs(Math.sin(x+z*43.661))*.188;
+  const c=Math.cos(rot),d=Math.sin(rot),rise=.061+Math.min(.27,h)*.33+s*.36;
+  const desert=map.desert;
+  m.setOrigin(ox,map.height(ox,oz)-.018,oz);
+  function at(u,w,v){
+    const p=m.pos((u*c-v*d)*s,w*rise,(u*d+v*c)*s);
+    if(w<0)p[1]=Math.min(p[1],map.height(p[0],p[2])-.02);
+    return p;
+  }
+  const A=at(-1.29,-.86,-.53),B=at(.83,-.85,-1.04),C=at(1.47,-.91,.73),D=at(-.85,-.76,1.08);
+  const E=at(-.82,.94+seed*.3,-.25),F=at(.54,1.13,-.45),G=at(.9,.52,.48),H=at(-.29,.59,.77);
+  const color=desert?seed<0?0x90694b:0xb09472:seed<0?0x665747:0x746552;
+  m.quad(A,B,F,E,color,.77-.15*c);
+  m.quad(B,C,G,F,color,.77+.24*d);
+  m.quad(C,D,H,G,color,.76+.24*c);
+  m.quad(D,A,E,H,color,.76-.19*d);
+  m.tri(E,F,H,color,1.06+.2*seed);
+  m.tri(F,G,H,color,.97);
+  if(seed<.73)return;
+  const i=at(1.55,-.55,1.04),j=at(2.08,-.44,1.59),k=at(1.17,-.47,1.71),l=at(1.52,.43,1.37);
+  m.tri(i,k,l,color,.83);m.tri(k,j,l,color,1.22);m.tri(j,i,l,color,.6);
+}
+export function frontGroundEdit(map,t,Mesh,software=false){
   if(!map.earth)return;
   const version=map.earth.tiles[t.index];
   if((t.dig||0)===version)return;
@@ -100,7 +138,7 @@ export function frontGroundEdit(map,t,Mesh){
     t.land=t.cleanLand;t.horizon=t.cleanFar;t.paint=t.cleanPaint;t.rubble=null;
     return;
   }
-  const ground=new Mesh(),rubble=new Mesh(),earth=map.earth;
+  const ground=new Mesh(),rubble=new Mesh(),earth=map.earth,corners=[];
   const p=(x,z,sea)=>[x,sea?.12:map.height(x,z),z];
   function cell(x,z,u,v,fine){
     const mx=(x+u)*.5,mz=(z+v)*.5,wet=map.wet(mx,mz);
@@ -108,15 +146,21 @@ export function frontGroundEdit(map,t,Mesh){
     const h=fine&&!wet?earth.sample(mx,mz):0;
     const tilt=(D[1]-A[1])/(u-x);
     const light=wet?1:Math.min(1.08,Math.max(.5,(map.trench?.96:.94)-tilt*.18));
-    const scorch=Math.max(0,Math.min(1,Math.abs(h)*3.8));
-    const tint=h<0?((255-96*scorch)<<16)|((255-124*scorch)<<8)|(255-139*scorch):
-      h>.018?0xffeacb:0xffffff;
-    ground.tri(A,B,C,tint,light);ground.tri(B,C,D,tint,light);
-    if(h>.08&&Math.abs(Math.sin(x*21.28+z*.724))>.67){
-      const s=.126+Math.abs(Math.sin(x+z*43.661))*.195;
-      rubble.setOrigin(mx,map.height(mx,mz)-.08,mz);
-      rubble.cone(0,-.09,0,s*1.3,.08,s+.17,0x625240,4);
+    if(!fine||wet){
+      ground.tri(A,B,C,0xffffff,light);ground.tri(B,C,D,0xffffff,light);
+      return;
     }
+    const a=earth.sample(x,z),b=earth.sample(u,z),c=earth.sample(x,v),d=earth.sample(u,v);
+    const base=map.trench?.96:.94;
+    if(!software){
+      const ta=earthTone(a,base,map.desert),tb=earthTone(b,base,map.desert);
+      const tc=earthTone(c,base,map.desert),td=earthTone(d,base,map.desert);
+      corners.push(ground.xyz.length,ta,tb,tc,td);
+    }
+    ground.tri(A,B,C,earthTone((a+b+c)/3,light,map.desert));
+    ground.tri(B,C,D,earthTone((b+c+d)/3,light,map.desert));
+    if(h>.065&&Math.abs(Math.sin(x*21.28+z*.724))>.694)
+      earthChips(rubble,mx,mz,h,map);
   }
   for(let j=t.z-50;j<t.z+50;j+=10)for(let i=t.x-50;i<t.x+50;i+=10){
     const idx=(i+800)/10+(j+600)*16,changed=earth.cells.has(idx);
@@ -128,6 +172,18 @@ export function frontGroundEdit(map,t,Mesh){
     }
   }
   t.land={...ground.pack(),ground:true};
+  if(corners.length){
+    // The remaining cells in an edited tile retain their authored light.
+    const {xyz,rgb}=t.land,ink=t.land.ink=new Uint8Array(xyz.length);
+    for(let i=0,k=0;i<rgb.length;i+=3){
+      for(let j=0;j<3;j++){ink[k++]=rgb[i];ink[k++]=rgb[i+1];ink[k++]=rgb[i+2];}
+    }
+    function set(k,tint){ink[k]=tint>>16;ink[k+1]=tint>>8;ink[k+2]=tint;}
+    for(let i=0;i<corners.length;i+=5){
+      const k=corners[i],a=corners[i+1],b=corners[i+2],c=corners[i+3],d=corners[i+4];
+      set(k,a);set(k+3,b);set(k+6,c);set(k+9,b);set(k+12,c);set(k+15,d);
+    }
+  }
   t.horizon=frontRidge(map,t,Mesh);t.rubble=rubble.pack();
   if(t.cleanPaint){
     const m=new Mesh(),{xyz,rgb}=t.cleanPaint;

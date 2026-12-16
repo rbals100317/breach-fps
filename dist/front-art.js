@@ -1,9 +1,10 @@
+import {coachFinish,coachPaint} from './front-coach.js';
 import {mirageSurface,mirageTiles} from './mirage-art.js';
 import {fleetTracks,fleetCrown,fleetTube,fleetWheel,fleetFlanks,fleetScreen,fleetBattery,fleetAtlas} from './front-fleet.js';
 import {frontGadget} from './front-kit.js';
 import {ashTiles,ashGround,ashSurface} from './ash-art.js';
 import {saltRelief,saltCanopies,saltOffshore,saltAprons,saltLightPrint,saltLampposts} from './front-vista.js';
-import {saltQuays,saltQuayFace,saltBeacon,saltTraffic} from './front-harbour.js';
+import {saltQuays,saltQuayFace,saltBeacon,saltTraffic,saltRotor,saltSurvey,saltWindWorks} from './front-harbour.js';
 import {saltYards,saltAsphalt,saltSea,saltWeather} from './front-surface.js';
 import {saltGrove,saltVerge} from './front-grove.js';
 import {saltTyre,saltCoachwork,saltCases,saltRelay,saltLivery} from './front-outfit.js';
@@ -150,9 +151,11 @@ export class SaltMesh {
   beam(a,b,r,color){
     const A=this.pos(...a),B=this.pos(...b);
     const ax=B[0]-A[0],ay=B[1]-A[1],az=B[2]-A[2],flat=Math.hypot(ax,az);
-    const u=flat?-az/flat*r:r,v=flat?ax/flat*r:0;
+    // Vertical trim has no horizontal tangent. Use its parent's basis
+    // to keep both ribbons fixed to the model as it rotates.
+    const u=flat?-az/flat*r:r*this.cos,v=flat?ax/flat*r:r*this.sin;
     this.quad([A[0]+u,A[1],A[2]+v],[B[0]+u,B[1],B[2]+v],[B[0]-u,B[1],B[2]-v],[A[0]-u,A[1],A[2]-v],color);
-    const L=Math.hypot(flat,ay)||1,dx=flat?ax/flat*ay*r/L:0,dz=flat?az/flat*ay*r/L:r,H=-flat*r/L;
+    const L=Math.hypot(flat,ay)||1,dx=flat?ax/flat*ay*r/L:-r*this.sin,dz=flat?az/flat*ay*r/L:r*this.cos,H=-flat*r/L;
     this.quad([A[0]+dx,A[1]+H,A[2]+dz],[B[0]+dx,B[1]+H,B[2]+dz],[B[0]-dx,B[1]-H,B[2]-dz],[A[0]-dx,A[1]-H,A[2]-dz],color,.94);
   }
   pack(){
@@ -177,18 +180,27 @@ export class SaltStream extends SaltMesh {
     super();
     this.xyz=new Float32Array(9*12288);this.rgb=new Uint8Array(3*12288);this.count=0;
   }
+  setOrigin(...args){
+    // Flush the old basis before applying a newly articulated rotation.
+    if(this.layerStart>=0)coachPaint(this);
+    super.setOrigin(...args);
+  }
+  reserve(triangles){
+    if(triangles*9<=this.xyz.length)return;
+    let size=this.xyz.length;
+    while(size<triangles*9)size*=2;
+    const v=new Float32Array(size),t=new Uint8Array(size/3);
+    v.set(this.xyz);t.set(this.rgb);this.xyz=v;this.rgb=t;
+  }
   tri(a,b,c,color,light=1){
     const k=this.count++*9;
-    if(k>=this.xyz.length){
-      const v=new Float32Array(this.xyz.length*2),t=new Uint8Array(this.rgb.length*2);
-      v.set(this.xyz);t.set(this.rgb);this.xyz=v;this.rgb=t;
-    }
+    if(k>=this.xyz.length)this.reserve(this.count);
     const v=this.xyz,t=this.rgb,j=k/3;
     v[k]=a[0];v[k+1]=a[1];v[k+2]=a[2];v[k+3]=b[0];v[k+4]=b[1];v[k+5]=b[2];
     v[k+6]=c[0];v[k+7]=c[1];v[k+8]=c[2];
     t[j]=Math.min(255,(color>>16)*light);t[j+1]=Math.min(255,((color>>8)&255)*light);t[j+2]=Math.min(255,(color&255)*light);
   }
-  pack(){return {xyz:this.xyz.subarray(0,this.count*9),rgb:this.rgb.subarray(0,this.count*3)};}
+  pack(){return {xyz:this.xyz.subarray(0,this.count*9),rgb:this.rgb.subarray(0,this.count*3),paintCount:this.paintCount||0,paintRuns:this.paintRuns};}
 }
 // The horizon mesh keeps all 40 edge samples of a tile. Neighbours of
 // either resolution meet exactly. The coast and road decks stay full size.
@@ -346,15 +358,9 @@ function saltBlock(m,b,fine){
     }
     m.box(0,h,0,5,3.1,3.35,0xfff3d6,true);
     m.box(1,h+1.65,0,1.1,.44,.94,0xff5421);
+    if(fine)saltWindWorks(m,b);
   }else if(type==='mast'){
-    m.box(0,2.5,0,8,7,8,0x91928b);
-    for(let i=0;i<7;i++){
-      const r=3-i*.32;
-      m.cone(0,6+i*3,0,r,r-.32,3,i%2?0xf5e9ce:0xcb6039,4,false);
-    }
-    m.box(0,h,0,1,1,1,0xff9451);
-    m.box(0,19,0,9,1.2,2.6,dark,true);
-    if(fine)for(const z of [-3,3])m.box(0,22,z,.65,4,.65,pale,true);
+    saltSurvey(m,b,fine);
   }else if(type==='rock'&&fine){
     coastRock(m,b);
   }else if(type==='rock'){
@@ -379,15 +385,20 @@ function saltBlock(m,b,fine){
     }
   }else if(type==='cargo'){
     m.box(0,-.46,0,w,1,d,dark);
-    for(let j=0;j<4;j++){
-      m.setOrigin(x,y,z,j*Math.PI*.5);
-      const W=j%2?d:w,Z=(j%2?w:d)*.5;
-      coastFace(m,16+paint,W,h,Z,[1,.9,.65,.78][j]);
-      if(!fine)continue;
-      m.box(-W*.5+.053,h*.5,Z,.11,h,.15,0x404951);
-      if(j%2)for(const sign of [-1,1]){
-        m.beam([sign*W*.21,.14,Z+.04],[sign*W*.21,h-.19,Z+.04],.041,0xbbc0b5);
-        m.box(sign*W*.18,.91,Z+.08,.37,.078,.08,pale);
+    const levels=h>4.5?2:1,H=h/levels;
+    for(let level=0;level<levels;level++){
+      for(let j=0;j<4;j++){
+        m.setOrigin(x,y+level*H,z,j*Math.PI*.5);
+        const W=j%2?d:w,Z=(j%2?w:d)*.5;
+        coastFace(m,16+paint,W,H,Z,[1,.9,.65,.78][j]);
+        m.box(-W*.5+.053,H*.5,Z,.11,H,.15,0x404951);
+        m.box(0,H-.06,Z,W,.09,.102,0x39474e);
+        if(j%2)for(const sign of [-1,1]){
+          const X=sign*W*.21;
+          m.beam([X,.14,Z+.04],[X,H-.19,Z+.04],.041,0xbbc0b5);
+          m.box(sign*W*.18,.91,Z+.08,.37,.078,.08,pale);
+          for(const Y of [.31,H-.32])m.box(X,Y,Z+.066,.155,.114,.095,dark);
+        }
       }
     }
     m.setOrigin(x,y,z);m.box(0,h-.039,0,w+.04,.15,d+.04,painted);
@@ -550,7 +561,7 @@ export function saltTiles(map){
 // vehicle in third person. The medical livery uses a mint-coloured plus.
 function saltVector(m,c,detail,t,close){
   const green=c.model==='atlas'?0xb09968:c.team?0xaf573a:0x375856,trim=c.team?0xff784d:0x60c8c8;
-  if(!c.studio)m.box(0,.038,0,5.94,.026,3.471,0x353938);
+  if(!c.studio&&!m.softContact)m.box(0,.038,0,5.94,.026,3.471,0x353938);
   if(detail){
     saltShell(m,[0,.51,5.433,2.581,.48],[-.134,1.201,5.924,2.827,.26],0x243b42);
     saltShell(m,[-.134,1.185,5.924,2.827,.26],[-.159,1.68,5.086,2.592,.33],green);
@@ -658,7 +669,7 @@ function frontMountArt(m,c,t,detail){
   }
   m.setOrigin(c.x,c.y,c.z,c.yaw);
 }
-export function saltRide(m,c,detail,t,map,close=detail){
+export function saltRide(m,c,detail,t,map,close=detail,finish=0){
   const carrier=c.type==='carrier',aid=c.type==='medic',bug=!carrier&&!aid;
   const orca=c.model==='orca',dart=c.model==='dart',haven=c.model==='haven';
   const paint=c.team?0xf4844f:0x55bfbe,body=orca?0xb99d77:dart?0x4b635d:haven?0xb5bba1:aid?0xe6e8d9:carrier?0x566468:0xcf8839;
@@ -670,12 +681,19 @@ export function saltRide(m,c,detail,t,map,close=detail){
   const incline=s=>Math.max(-.24,Math.min(.24,s));
   const lean=c.type==='vector'||!c.steer?0:.033*c.steer*Math.min(1,Math.abs(c.speed)/24);
   m.setOrigin(c.x,c.y,c.z,c.yaw,incline(rise(2*dx,2*dz)),incline(rise(-2*dz,2*dx))+lean);
-  if(c.fixed){fleetBattery(m,c,detail,close,t);frontMountArt(m,c,t,detail);return;}
-  if(c.type==='vector'){saltVector(m,c,detail,t,close);frontMountArt(m,c,t,detail);return;}
+  const coat=finish&&close&&detail&&m.paintRuns&&!m.software;
+  if(coat)m.layerStart=m.count;
+  if(finish&&close&&detail)coachFinish(m,c,finish);
+  if(c.fixed||c.type==='vector'){
+    if(c.fixed)fleetBattery(m,c,detail,close,t);else saltVector(m,c,detail,t,close);
+    frontMountArt(m,c,t,detail);
+    if(coat)coachPaint(m,true);
+    return;
+  }
   // An octagonal contact patch follows the grade without hiding the tyres.
   const x=w*.51,v=z+.18;
-  if(!c.studio)m.quad(m.pos(-x,.026,-v*.73),m.pos(x,.026,-v*.73),m.pos(x,.026,v*.73),m.pos(-x,.026,v*.73),0x363b39);
-  if(!c.studio)for(const s of [-1,1])m.quad(m.pos(-x,.026,-v*.73*s),m.pos(x,.026,-v*.73*s),m.pos(x-.32,.026,-v*s),m.pos(.32-x,.026,-v*s),0x434848);
+  if(!c.studio&&!m.softContact)m.quad(m.pos(-x,.026,-v*.73),m.pos(x,.026,-v*.73),m.pos(x,.026,v*.73),m.pos(-x,.026,v*.73),0x363b39);
+  if(!c.studio&&!m.softContact)for(const s of [-1,1])m.quad(m.pos(-x,.026,-v*.73*s),m.pos(x,.026,-v*.73*s),m.pos(x-.32,.026,-v*s),m.pos(.32-x,.026,-v*s),0x434848);
   m.box(0,.557,0,w-.18,.33,d*.91,black,true);
   if(!detail){
     m.box(0,1,0,w-.16,.64,d,body);
@@ -803,6 +821,7 @@ export function saltRide(m,c,detail,t,map,close=detail){
   m.box(-w*.31,h+.343,z*.71,.023,.796,.023,black);
   m.box(-w*.31,h+.739,z*.71,.047,.082,.047,paint);
   frontMountArt(m,c,t,true);
+  if(coat)coachPaint(m,true);
 }
 
 // Sort the visible subset by distance once. Upgrading the first few silhouettes
@@ -813,7 +832,10 @@ function saltQueue(q,pool,item,d,own=false){
   row.item=item;row.d=d;row.priority=own?-1:d;q.push(row);
 }
 export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,sight=null,detail='high'){
-  m.count=0;m.eye=software||sight?cam:null;m.setOrigin(0,0,0);
+  m.count=0;m.paintCount=0;m.eye=software||sight?cam:null;
+  m.layerStart=-1;m.software=software;
+  if(!software)m.paintRuns??=[];
+  m.setOrigin(0,0,0);
   const t=game.time,dist=b=>Math.hypot(b.x-cam.x,b.z-cam.z);
   const co=Math.cos(cam.yaw),si=Math.sin(cam.yaw);
   const slope=Math.tan(cam.fov*.5)*(cam.aspect||1.9)+Math.abs(cam.pitch)*.7;
@@ -825,13 +847,7 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
   for(const b of (game.map.rotors??=game.map.blocks.filter(b=>b.type==='turbine'))){
     if(b.type!=='turbine'||b.parts||!visible(b,36)||dist(b)>1410)continue;
     m.setOrigin(b.x+2.76,b.y+b.h,b.z);
-    for(let i=0;i<3;i++){
-      const a=t*.69+b.x*2+i*2*Math.PI/3,r=b.h*.57;
-      const p=(radius,w)=>[0,radius*Math.cos(a)-w*Math.sin(a),radius*Math.sin(a)+w*Math.cos(a)];
-      m.quad(m.pos(...p(0,-.84)),m.pos(...p(r,-.36)),m.pos(...p(r,.3)),m.pos(...p(4,1.85)),0xfff9dc);
-      m.beam(p(r*.87,0),p(r,0),.47,0xf58645);
-    }
-    m.box(.25,0,0,1.54,2.51,2.71,0xe5e4d4,true);
+    saltRotor(m,t,b,dist(b)<(software?148:detail==='ultra'?408:detail==='low'?140:278));
   }
   const swatch=v=>v===0?0x3ee6e2:v===1?0xff7341:0xffdd95;
   for(const z of game.zones){
@@ -877,7 +893,7 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
   for(let i=0;i<nearby.length;i++){
     const {item:a,d}=nearby[i];
     if(i<midActors&&d<(software?52:112)||a.launcher&&d<115){
-      saltOperator(m,a,i<fineActors&&d<(software?18:45));
+      saltOperator(m,a,i<fineActors&&d<(software?25:51),!low&&i<(software?3:ultra?12:6)&&d<(software?17:37));
     }else saltFar(m,a);
   }
   nearby.length=0;
@@ -892,7 +908,8 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
   nearby.sort(saltPriority);
   for(let i=0;i<nearby.length;i++){
     const {item:c,d:near}=nearby[i],own=c===game.player.car;
-    saltRide(m,c,own||i<midRides&&near<(software?32:98),t,game.map,own||i<fineRides&&near<(software?10:38));
+    const coat=low?0:own?2:software?0:i<(ultra?4:2)&&near<(ultra?30:20)?(near<12?2:1):0;
+    saltRide(m,c,own||i<midRides&&near<(software?32:98),t,game.map,own||i<fineRides&&near<(software?10:38),coat);
     if(c.hp<c.max*.34&&dist(c)<135){
       for(let j=0;j<4;j++){
         const k=(t*.96+j*.25)%1;

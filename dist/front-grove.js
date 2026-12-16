@@ -2,7 +2,7 @@ import {SALT,saltRandom} from './saltwind.js';
 
 // Two rows of 256px cut-outs below the building sheet. Drawn once with a
 // seeded brush. The same alpha silhouettes work in both rendering paths.
-export function saltNursery(c){
+export function saltNursery(c,autumn=false){
   const tau=2*Math.PI;
   for(let id=0;id<14;id++){
     const random=saltRandom(77953+id*143);
@@ -17,7 +17,13 @@ export function saltNursery(c){
       ['#182f2f','#2d4c41','#476749','#769553','#b2bc6a'],
       ['#393d2c','#615b30','#958336','#c3a446','#e6d076']
     ];
-    const palette=palettes[id%8];
+    const winter=[
+      ['#292e28','#3d4931','#595f3a','#7f8146','#a5a16b'],
+      ['#222b27','#354332','#4f5c3a','#777442','#9c995e'],
+      ['#302d25','#4c4a31','#77683a','#958448','#b6a575'],
+      ['#342d24','#625335','#8c6931','#ab8c49','#c9ab77']
+    ];
+    const palette=autumn?(fir?winter[id%3]:winter[2+id%2]):palettes[id%8];
     c.save();c.translate((id%8)*256,1536+(id>>3)*256);
     c.beginPath();c.rect(3,3,250,250);c.clip();
     const line=(x,y,X,Y,w,color)=>{

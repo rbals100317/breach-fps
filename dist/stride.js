@@ -59,13 +59,13 @@ export function createStride(){
  }
  function press(key){
   if(key==='Space')queued=STRIDE.buffer;
-  if(key==='ControlLeft'||key==='KeyC')lowEdge=true;
+  if(key==='KeyC')lowEdge=true;
  }
  function tick(a,keys,yaw,dt,world,active=true,zoom=false){
   view.remember(a,f);
   const forward=Number(keys.has('KeyW'))-Number(keys.has('KeyS'));
   const side=Number(keys.has('KeyD'))-Number(keys.has('KeyA'));
-  const hold=keys.has('ControlLeft')||keys.has('KeyC');
+  const hold=keys.has('KeyC');
   const running=keys.has('ShiftLeft')&&forward>0&&!zoom;
   const x=a.x,z=a.z,y=a.y;
   const sn=Math.sin(yaw),cs=Math.cos(yaw);

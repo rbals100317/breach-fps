@@ -1,3 +1,4 @@
+import {paintVehicleUV} from './front-coach.js';
 import {FrontNight,frontNightShader} from './front-night.js';
 import {FrontSun,frontSunShader,frontShadowTiles} from './front-sun.js';
 import {FrontFinish,useFrontFinish} from './front-finish.js';
@@ -9,7 +10,7 @@ import {saltBake,saltDisplayMesh} from './front-studio.js';
 import {saltCases,saltRelay} from './front-outfit.js';
 import {FRONT} from './front-match.js';
 import {SaltShade,SaltContact} from './front-shadows.js';
-import {SaltCast} from './front-cast.js';
+import {SaltCast,stitchCloth} from './front-cast.js';
 import * as THREE from './vendor/three.module.js';
 import {modelFactory} from './actors.js';
 import {placeGun} from './motion.js';
@@ -237,6 +238,17 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
                 c+=vec3(.054,.046,.026)*ripple*sandMask*nearDetail;
               }
             }
+            // Exposed layers displace the original painted road finish.
+            // The warm corner tint exists only in disturbed ground.
+            float cutSoil=smoothstep(.009,.136,tone.r-tone.b);
+            if(cutSoil>0.){
+              vec3 clay=${map.desert?'vec3(.495,.343,.218)':'vec3(.348,.261,.185)'};
+              float bed=sin(13.4*where.y+2.3*rough.r+macro.g*4.3);
+              float vein=.068*bed+.21*grain.r+.23*rough.g+.26*macro.b;
+              vec3 layer=clay*(.85+vein+.34*side)*contactLight;
+              c=mix(c,layer,min(.98,cutSoil*1.12));
+              wetness*=1.-cutSoil*.46;
+            }
             float grass=.139*rough.g+.14*macro.r+.12*grain.r;
             c+=facing*mix(vec3(stone),vec3(1.,1.1,.63)*grass,turf);
             c*=1.+.162*macro.g*facing;
@@ -268,6 +280,8 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
             // the most face-on pair of coordinates for the brushed surface.
             vec3 a=abs(n);
             vec2 uv=a.y>max(a.x,a.z)?where.xz:(a.x>a.z?where.zy:where.xy);
+            bool vehicle=facade.x<0.;
+            if(vehicle)uv=facade*2.+vec2(16.,12.);
             vec3 soft=mix(vec3(.858,.927,1.061),vec3(1.08,1.039,.96),smoothstep(.01,.8,side));
             c*=soft;
             if(depth<180.){
@@ -280,6 +294,19 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
               float worn=dirt.r*.092+flecks.r*.081+flecks.b*.047;
               c+=fine*(worn*(.55+.7*stone)+vec3(.038,.023,.01)*dirt.g);
               c+=amber*(.042*pow(ridge,12.)+.195*pow(ridge,94.))*fine;
+              if(vehicle){
+                // Faded finish on top, darker silt near the ground.
+                vec3 marks=texture2D(grit,uv*vec2(.421,.118)).rgb;
+                float paint=clamp(1.-glass*1.41,0.,1.)*(1.-smoothstep(.231,.51,abs(c.r-c.g)));
+                float band=marks.g+dirt.b*.69+flecks.b*.21;
+                float mottling=smoothstep(.495,.537,band)-.52;
+                float dust=(1.-smoothstep(.27,1.31,uv.y+marks.r*.29+dirt.g*.51))*paint;
+                float seam=smoothstep(.71,.81,marks.b)*smoothstep(.012,.19,flecks.r);
+                c*=1.+fine*paint*(mottling*.167+vec3(.076,.056,.029)*dirt.r-.032);
+                c=mix(c,vec3(.392,.316,.231)*(.742+marks.r*.49),dust*.54*fine);
+                c+=fine*vec3(.219,.2,.17)*seam*paint*(.46+side);
+                c+=fine*vec3(.035,.047,.061)*edge*edge*(1.-dust);
+              }
               if(glass>.025){
                 vec3 reflected=skyMirror(reflect(-v,n));
                 float fresnel=glass*fine*(.102+.325*edge*edge);
@@ -318,8 +345,8 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
             float lit=step(.51,fract(sin(dot(floor(where.xz*.121)+floor(where.y*.49),vec2(17.1,71.2)))*14923.7));
             float glazing=smoothstep(.038,.105,albedo.b-albedo.r)*smoothstep(.1,.27,brightness)*(1.-smoothstep(.44,.66,brightness));
             if(facade.x>.0&&facade.y<.749&&abs(n.y)<.2)c=mix(c,vec3(.981,.634,.284)*(.7+brightness*.55),glazing*lit);
-            if(facade.x==0.&&tone.r>.83&&tone.g>.55&&tone.b<.62)c+=vec3(.54,.29,.072);
-            if(facade.x==0.&&tone.g>.63&&tone.b>.58&&tone.r<.53)c+=vec3(.024,.254,.275);
+            if(facade.x<=0.&&tone.r>.83&&tone.g>.55&&tone.b<.62)c+=vec3(.54,.29,.072);
+            if(facade.x<=0.&&tone.g>.63&&tone.b>.58&&tone.r<.53)c+=vec3(.024,.254,.275);
           }
           c=localLight(c,albedo,n);
         }
@@ -384,10 +411,12 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
       const ink=new T.BufferAttribute(new Uint8Array(pos.array.length),3,true);
       geom.setAttribute('position',pos.setUsage(T.DynamicDrawUsage));
       geom.setAttribute('ink',ink.setUsage(T.DynamicDrawUsage));
+      geom.setAttribute('uv',new T.BufferAttribute(new Int16Array(pos.count*2),2).setUsage(T.DynamicDrawUsage));
       buffer=new T.Mesh(geom,plain);buffer.frustumCulled=false;
       buffer.matrixAutoUpdate=false;buffer.renderOrder=2;world.add(buffer);
     }
-    const {position,ink}=buffer.geometry.attributes,dst=ink.array,src=batch.rgb;
+    const {position,ink,uv}=buffer.geometry.attributes,dst=ink.array,src=batch.rgb;
+    paintVehicleUV(batch,uv);
     for(let i=0,j=0;i<count;i+=3){
       dst[j]=dst[j+3]=dst[j+6]=src[i];dst[j+1]=dst[j+4]=dst[j+7]=src[i+1];
       dst[j+2]=dst[j+5]=dst[j+8]=src[i+2];j+=9;
@@ -468,6 +497,8 @@ export function saltView(map,canvas,back,settings){
   if(raster&&light!=='day')raster.setLight(light,texture,sheet);
   let shadows=new SaltShade(map,raster);
   const gpu=context?saltGL(canvas,context,texture,sheet,map,()=>kit??=modelFactory(THREE,null,FRONT_SERIES,frontEdition),shadows,sky):null;
+  const softFoot=gpu?null:new SaltContact();
+  const closeCast=gpu?null:new SaltCast(new THREE.Group(),map,()=>kit??=modelFactory(THREE,null,FRONT_SERIES,frontEdition));
   gpu?.setLight(light);
   const {tiles,bridge}=saltTiles(map),stream=new SaltStream(),tracks=new FrontTreads();
   saltGround(map,tiles);
@@ -530,13 +561,13 @@ export function saltView(map,canvas,back,settings){
     return {print:key(),glove:kit.textiles.style};
   }
   const people=new Map();
-  function portrait(code,reverse=false,worn=false,turn=0,tilt=0,draft=false){
+  function portrait(code,reverse=false,worn=false,turn=0,tilt=0,draft=false,frame=null){
     if(worn&&code==='arc'){prime('arc',0,true);return arcShot.out;}
     if(worn&&Object.hasOwn(FRONT_ARMS,code)){
       prime(code,0,true);
       return shots.get(code+'0').out;
     }
-    const key=code+(reverse?'-':'+')+turn+':'+tilt;
+    const key=code+(reverse?'-':'+')+turn+':'+tilt+(frame?'/'+frame.zoom+'/'+frame.x+'/'+frame.y:'');
     if(gallery.has(key))return gallery.get(key);
     const width=draft?512:1024;
     const height=draft?283:566;
@@ -545,7 +576,7 @@ export function saltView(map,canvas,back,settings){
       kit??=modelFactory(THREE,null,FRONT_SERIES,frontEdition);
       const model=kit.equip(code);
       kit.skins.frame(code,0,0,false,0);
-      art=saltBake(THREE,model.display,width,draft?251:502,{studio:true,draft,reverse,turn,tilt,...look(code)});
+      art=saltBake(THREE,model.display,width,draft?251:502,{studio:true,draft,reverse,turn,tilt,frame,...look(code)});
     }else if(code==='foot'||/^(unit|bust)[0-5]$/.test(code)){
       kit??=modelFactory(THREE,null,FRONT_SERIES,frontEdition);
       const index=code==='foot'?2:Number(code.at(-1));
@@ -557,7 +588,7 @@ export function saltView(map,canvas,back,settings){
         rig.g.children[3].visible=rig.g.children[4].visible=false;
         people.set(index,rig.g);
       }
-      art=saltBake(THREE,people.get(index),width,height,{studio:true,draft,reverse,actor:true,bust:code.startsWith('bust'),turn,tilt});
+      art=saltBake(THREE,people.get(index),width,height,{studio:true,draft,reverse,actor:true,bust:code.startsWith('bust'),turn,tilt,frame});
     }else{
       const prop=new SaltMesh();
       if(code==='pack')saltCases(prop,false,0x5cc8a2,true,0);
@@ -567,10 +598,10 @@ export function saltView(map,canvas,back,settings){
       else if(Object.hasOwn(FRONT.rides,code)||Object.hasOwn(MIRAGE_RIDES,code)){
         const spec=MIRAGE_RIDES[code]||FRONT.rides[code];
         const c={...spec,x:0,z:0,y:0,yaw:0,type:spec.chassis||code,model:code,team:0,odometer:0,speed:0,arcAt:0,studio:true};
-        saltRide(prop,c,true,0,{height:()=>0});
+        saltRide(prop,c,true,0,{height:()=>0},true,2);
       }else return null;
       const mesh=saltDisplayMesh(THREE,prop.pack());
-      art=saltBake(THREE,mesh,width,height,{studio:true,draft,vehicle:true,reverse,turn,tilt});
+      art=saltBake(THREE,mesh,width,height,{studio:true,draft,vehicle:true,reverse,turn,tilt,frame});
       mesh.geometry.dispose();mesh.material.dispose();
     }
     if(draft)return art;
@@ -630,9 +661,12 @@ export function saltView(map,canvas,back,settings){
     metrics.triangles=0;
     for(const b of batches.terrain)metrics.triangles+=b.xyz.length/9;
     for(const b of batches.props)metrics.triangles+=b.xyz.length/9;
-    const cast=gpu?.cast.draw(game,cam,batches.sight,quality,view.scale);
+    const cast=(gpu?.cast||closeCast).draw(game,cam,batches.sight,quality,view.scale,!gpu);
     metrics.actors=cast?.size||0;metrics.width=rw;metrics.height=rh;
+    stream.softContact=!cam.overview&&detail!=='low'&&(gpu||quality==='high'||quality==='ultra')&&view.scale>=.81;
+    if(stream.softContact&&softFoot)softFoot.update(game,cam,quality,view.scale,light==='sunset'?1:light==='cloud'?2:0);
     saltMoving(game,cam,!gpu,stream,cast,batches.sight,detail);
+    if(closeCast)stitchCloth(closeCast,stream,cam);
     tracks.draw(stream,game,cam,detail==='low');
     const dynamic=stream.pack(),p=game.player,time=game.time;
     dynamic.bodies=stream.bodyCount;
@@ -677,6 +711,7 @@ export function saltView(map,canvas,back,settings){
       }else metrics.reused++;
 
       if(same)raster.draw(dynamic);
+      metrics.contacts=stream.softContact?raster.contacts(softFoot,map):0;
       raster.finish();
     }
   }
@@ -710,6 +745,6 @@ export function saltView(map,canvas,back,settings){
     ctx.drawImage(snapshot.scaled,Math.round((w-sw)*.5+dx+snapshot.x*sw),Math.round(dy+h*.35*reload+snapshot.y*sh));
     ctx.restore();
   }
-  return {render,overlay,prime,portrait,finish,setLight,primeActor:i=>gpu?.cast.prime(i),metrics,get camera(){return camera;},get gpu(){return !!gpu;},get frames(){return frame;}};
+  return {render,overlay,prime,portrait,finish,setLight,primeActor:i=>(gpu?.cast||closeCast).prime(i,!gpu),metrics,get camera(){return camera;},get gpu(){return !!gpu;},get frames(){return frame;}};
 }
 

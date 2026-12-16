@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="64대64 사막 공방전 미라지 91, 대형 점령전 애시폴과 솔트윈드, 기존 전장 5개, FRONTLINE 전용 총기 5종과 공용 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 7.4 — FRONTLINE 128</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=ff79d60deeae"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="64대64 사막 공방전 미라지 91, 대형 점령전 애시폴과 솔트윈드, 기존 전장 5개, FRONTLINE 전용 총기 5종과 공용 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 7.5 — FRONTLINE 128</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=939f3a51308a"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
 <main id="menu" class="hidden">
  <header class="masthead">
   <div class="brand"><svg viewBox="0 0 40 36" aria-hidden="true"><path d="M1 1h36L21 17H10L17 10H1zm0 18h20l-16 16H1zm25 0h12L22 35H10z"/></svg><span>BREACH</span></div>
-  <div class="quick"><button id="record"></button><button id="openRange"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 0v6m0 12v6M0 12h6m12 0h6"/></svg>연습장</button><button id="openLab" aria-label="CPU 관찰" title="CPU 전용 경기에서 이동 경로 관찰"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>CPU 관찰</button><button id="settingsBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11m4 0h3M3 12h4m4 0h10M3 19h9m4 0h5"/><circle cx="16" cy="5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="14" cy="19" r="2"/></svg>설정 · 조작법</button><button id="fullscreen" title="전체 화면" aria-label="전체 화면 전환"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></div>
+  <div class="quick"><button id="record"></button><button id="openRange"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><path d="M12 0v6m0 12v6M0 12h6m12 0h6"/></svg>연습장</button><button id="openLab" aria-label="CPU 관찰" title="CPU 전용 경기에서 이동 경로 관찰"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>CPU 관찰</button><button id="settingsBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h11m4 0h3M3 12h4m4 0h10M3 19h9m4 0h5"/><circle cx="16" cy="5" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="14" cy="19" r="2"/></svg>설정 · 조작법</button><button id="fullscreen" title="전체 화면 · 지원 브라우저에서 경기 중 단축키 보호" aria-label="전체 화면 전환"><svg viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg></button></div>
  </header>
  <a id="frontGate" href="?mode=frontline" aria-label="미라지 91과 애시폴, 솔트윈드 64 대 64 전장 열기">
   <svg viewBox="0 0 532 154" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -78,7 +78,7 @@
     <button type="button" id="frNav4" role="tab" aria-controls="frTuning" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h3m4 0h11M7 4h4v4H7zm6 6h4v4h-4zm-7 6h4v4H6z"/></svg>설정</button>
    </div>
    <nav>
-    <button type="button" data-fr-full aria-label="전체 화면 전환" title="전체 화면"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
+    <button type="button" data-fr-full aria-label="전체 화면 전환" title="전체 화면 · 지원 브라우저에서 경기 중 단축키 보호"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></svg></button>
     <button type="button" id="frontGuide">조작법</button>
     <a href="?mode=classic">로비 <span>↗</span></a>
    </nav>
@@ -86,7 +86,7 @@
   <div class="fr-stage" id="frStage">
    <section role="tabpanel" id="frDeploy" aria-labelledby="frNav0" class="fr-pane">
     <div class="fr-brief">
-     <div class="fr-kicker"><i></i>FRONTLINE 7.4 &nbsp; / &nbsp; 64 vs 64</div>
+     <div class="fr-kicker"><i></i>FRONTLINE 7.5 &nbsp; / &nbsp; 64 vs 64</div>
      <div class="fr-fields" role="group" aria-label="전장 선택">
       <button type="button" data-battle="ashfall"><span>01</span>애시폴 1917</button>
       <button type="button" data-battle="saltwind"><span>02</span>솔트윈드</button>
@@ -220,7 +220,7 @@
      </div>
      <div class="fr-config" data-options="move" hidden>
       <label>달리기 · Shift<select id="frRunMode"><option value="off">누르는 동안</option><option value="on">한 번 눌러 전환</option></select></label>
-      <label>앉기 · C / Ctrl<select id="frLowMode"><option value="off">누르는 동안</option><option value="on">한 번 눌러 전환</option></select></label>
+      <label>앉기 · C<select id="frLowMode"><option value="off">누르는 동안</option><option value="on">한 번 눌러 전환</option></select></label>
       <label>확대 · 우클릭<select id="frAimMode"><option value="off">누르는 동안</option><option value="on">한 번 눌러 전환</option></select></label>
       <label>차량 시점<select id="frDriveMode"><option value="follow">차체 따라가기</option><option value="free">시선 방향 유지</option></select></label>
      </div>
@@ -245,7 +245,8 @@
     <button id="frQuick2" type="button">개인 장비<b id="frLoad"></b></button>
     <button id="frQuick3" type="button">CPU 난이도<b id="frLevel"></b></button>
    </div>
-   <button type="button" class="fr-main" id="frontPlay">출격하기 <span>ENTER　▶</span></button>
+   <button type="button" id="frRecover" hidden><strong>이어하기　↵</strong><small id="frRecoverTime"></small></button>
+   <button type="button" class="fr-main" id="frontPlay"><b id="frLaunchText">출격하기</b><span id="frLaunchHint">ENTER　▶</span></button>
   </footer>
  </section>
  <section id="frStudio" aria-modal="true" role="dialog" aria-labelledby="frStudioName" hidden>
@@ -255,12 +256,17 @@
    </header>
    <canvas id="frSpin" width="1024" height="566" aria-label="모형을 드래그해 회전"></canvas>
    <footer>
-    <span>드래그 또는 방향키로 회전</span>
+    <span>드래그로 회전 · 휠로 확대<br>Shift + 드래그로 이동</span>
     <div><button id="frSpinLeft" type="button" aria-label="왼쪽으로 회전">←</button>
      <output id="frDegrees">0°</output>
      <button id="frSpinRight" type="button" aria-label="오른쪽으로 회전">→</button>
      <button id="frSpinUp" type="button" aria-label="위에서 보기">↑</button>
      <button id="frSpinDown" type="button" aria-label="아래에서 보기">↓</button>
+    </div>
+    <div><button id="frSpinOut" type="button" aria-label="모형 축소">−</button>
+     <output id="frMagnification" aria-label="확대율">100%</output>
+     <button id="frSpinIn" type="button" aria-label="모형 확대">+</button>
+     <button id="frSpinPan" type="button" aria-pressed="false" aria-disabled="true" title="확대 후 드래그로 화면 이동">이동</button>
     </div>
     <button id="frSpinReset" type="button">시점 초기화</button>
    </footer>
@@ -317,7 +323,7 @@
      <div><b>폭발 지뢰</b><span>Q</span></div>
      <div><b>사격 · 조준</b><span>좌클릭 · 우클릭</span></div>
      <div><b>교체 · 재장전</b><span>1 / 2 · R</span></div>
-     <div><b>앉기 · 달릴 때 슬라이딩</b><span>C / Ctrl</span></div>
+     <div><b>앉기 · 달릴 때 슬라이딩</b><span>C</span></div>
      <div><b>아크 런처</b><span>X 장착 · 좌클릭 발사</span></div>
      <div><b>아군 구조</b><span>H 길게</span></div>
      <div><b>시점 고정 · 해제</b><span>V</span></div>
@@ -332,6 +338,8 @@
     </div>
     <div id="frRules" role="tabpanel" aria-labelledby="frSub1" hidden>
     <p>B로 언제든 로드아웃을 바꿀 수 있습니다. T로 C4를 배치하고 다시 T를 누르면 폭발합니다. 다이너마이트는 T를 누른 뒤 2.5초가 지나면 폭발합니다. 폭발로 패인 땅은 경기가 끝날 때까지 남습니다.</p>
+    <p>달릴 때는 Shift, 앉기와 슬라이딩은 C를 누르세요. 일반 탭에서는 브라우저가 Ctrl+W로 창을 닫을 수 있습니다. 게임의 전체 화면 버튼을 누르면 지원하는 브라우저에서 경기 중 단축키 보호를 요청합니다.</p>
+    <p>경기가 중단됐다면 같은 브라우저에서 같은 전장과 진영을 선택하세요. 복구 기록이 있으면 이어하기 버튼이 나타납니다. 기록은 이 기기에 한 경기만 남습니다.</p>
     <p id="frRuleA">거점 안에 아군만 남으면 점령을 시작합니다. 전력 900으로 출발해 대원 한 명이 탈락하면 1씩 줄고, 거점 수가 밀리면 추가로 줄어듭니다. 먼저 0이 되면 패배하며, 12분이 지나면 남은 전력으로 승부를 가립니다.</p>
     <p id="frRuleB">금색으로 표시된 격전지를 점령하고 아군만 12초간 지키면 적 전력이 18 줄고 현장의 아군은 120점을 받습니다. 교전이 시작되거나 아군이 모두 떠나면 시간이 초기화됩니다.</p>
     <p>도보에서 X로 아크 런처를 들고 좌클릭하면 화면 중앙으로 에너지탄이 날아갑니다. 빗나가도 충전 1회를 소모합니다. X 또는 1·2로 돌아갈 수 있습니다. 차량에서는 좌클릭으로 주포, 기관총 또는 긴급 구호를 사용하고 우클릭으로 확대합니다. 전차에서 X를 누르면 보조 아크가 작동합니다.</p>
@@ -373,7 +381,7 @@
  <div id="runHint"><i id="runPointer"></i><b id="runTask"></b><span id="runDistance"></span></div>
  <div class="run-gauge"><div><b id="runSpeed">0.0</b> m/s</div><i></i></div>
  <div id="runIntro"><b>움직이면 기록 측정 시작</b><span>화살표를 따라 모든 게이트를 통과하세요.</span></div>
- <div class="run-keys"><span>WASD 이동　마우스 / 방향키 시점　Shift 달리기　Space 점프　C / Ctrl 슬라이드　M 지도</span><b>R 재시작　Esc 메뉴</b></div>
+ <div class="run-keys"><span>WASD 이동　마우스 / 방향키 시점　Shift 달리기　Space 점프　C 슬라이드　M 지도</span><b>R 재시작　Esc 메뉴</b></div>
  <div id="runDialog" hidden>
   <div role="dialog" aria-modal="true" aria-labelledby="runTitle">
    <small id="runStatus"></small><h2 id="runTitle"></h2><b id="runScore"></b><p id="runNote"></p>
@@ -599,7 +607,7 @@
 <div class="setting"><label for="damageFX">피격 효과</label><select id="damageFX"><option value="full">기본 · 방향과 충격 표시</option><option value="quiet">약하게 · 방향 위주</option></select></div>
 <div class="setting"><label for="flare">사격 · 폭발 · 섬광 밝기</label><select id="flare"><option value="dim">어둡게 · 빛 자극 줄이기</option><option value="soft">밝게 · 부드러운 빛</option></select></div>
 <div class="setting"><label for="stats">성능 표시</label><select id="stats"><option value="off">끄기</option><option value="on">FPS · 해상도</option></select></div>
-<div class="controls-grid"><span><kbd>W A S D</kbd> 이동</span><span><kbd>마우스</kbd> 시점 이동</span><span><kbd>좌클릭</kbd> 사격 / 근접 공격</span><span><kbd>우클릭</kbd> 정조준</span><span><kbd>Space</kbd> 점프</span><span><kbd>Ctrl / C</kbd> 앉기</span><span><kbd>Shift</kbd> 달리기</span><span><kbd>달리며 C</kbd> 슬라이드</span><span><kbd>R</kbd> 재장전</span><span><kbd>1 / 2</kbd> 주무기 / 보조무기</span><span><kbd>E 길게</kbd> 설치 / 해체</span><span><kbd>B</kbd> 구매 메뉴</span><span><kbd>Tab</kbd> 점수판</span><span><kbd>J</kbd> 다시보기 장면 표시</span><span><kbd>M</kbd> 코어 경로 켜기 / 끄기</span><span><kbd>← →</kbd> 탈락 후 아군 관전</span><span><kbd>F</kbd> 무기 살펴보기</span><span><kbd>V</kbd> 총기 ↔ 칼 전환</span><span><kbd>6</kbd> 장착한 칼 꺼내기</span><span><kbd>3 / 4 / 5</kbd> 수류탄 / 섬광탄 / 연막탄</span><span><kbd>좌 / 우클릭</kbd> 투척 / 취소</span><span><kbd>Esc</kbd> 일시정지</span></div><p class="settings-note">투척 장비는 부활하거나 새 라운드를 시작할 때 한 개씩 지급됩니다.<br>폭파전은 준비 시간 12초 · 라운드 105초 · 설치 3초 · 해체 6초 · 폭발 40초.<br>6라운드 이후 공수를 교대합니다. 아군 피해는 없습니다.</p></section></div>
+<div class="controls-grid"><span><kbd>W A S D</kbd> 이동</span><span><kbd>마우스</kbd> 시점 이동</span><span><kbd>좌클릭</kbd> 사격 / 근접 공격</span><span><kbd>우클릭</kbd> 정조준</span><span><kbd>Space</kbd> 점프</span><span><kbd>C</kbd> 앉기</span><span><kbd>Shift</kbd> 달리기</span><span><kbd>달리며 C</kbd> 슬라이드</span><span><kbd>R</kbd> 재장전</span><span><kbd>1 / 2</kbd> 주무기 / 보조무기</span><span><kbd>E 길게</kbd> 설치 / 해체</span><span><kbd>B</kbd> 구매 메뉴</span><span><kbd>Tab</kbd> 점수판</span><span><kbd>J</kbd> 다시보기 장면 표시</span><span><kbd>M</kbd> 코어 경로 켜기 / 끄기</span><span><kbd>← →</kbd> 탈락 후 아군 관전</span><span><kbd>F</kbd> 무기 살펴보기</span><span><kbd>V</kbd> 총기 ↔ 칼 전환</span><span><kbd>6</kbd> 장착한 칼 꺼내기</span><span><kbd>3 / 4 / 5</kbd> 수류탄 / 섬광탄 / 연막탄</span><span><kbd>좌 / 우클릭</kbd> 투척 / 취소</span><span><kbd>Esc</kbd> 일시정지</span></div><p class="settings-note">투척 장비는 부활하거나 새 라운드를 시작할 때 한 개씩 지급됩니다.<br>폭파전은 준비 시간 12초 · 라운드 105초 · 설치 3초 · 해체 6초 · 폭발 40초.<br>6라운드 이후 공수를 교대합니다. 아군 피해는 없습니다.</p></section></div>
 <div id="shop" class="overlay hidden"><section class="panel shop-panel"><div class="panel-heading"><div><div class="eyebrow">ROUND LOADOUT</div><h2>무기 구매</h2></div><button id="closeShop" class="close" aria-label="구매 메뉴 닫기">×</button></div><div class="shop-balance"><span id="shopTimer">준비 시간</span><b id="shopMoney">$4,000</b></div><div id="shopItems"></div><p id="shopMessage">구매한 무기는 생존하면 다음 라운드에도 유지됩니다.</p><button id="shopDone" class="primary">준비 완료</button></section></div>
 <div id="scoreboard" class="overlay hidden"><section class="panel board-panel"><div class="eyebrow">MATCH OVERVIEW</div><h2>스코어보드</h2><table><thead><tr><th>플레이어</th><th>처치</th><th>사망</th><th>K/D</th><th id="metric">피해량</th></tr></thead><tbody id="scoreRows"></tbody></table><p>Tab을 놓으면 닫힙니다.</p></section></div>
 <div id="results" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
@@ -723,12 +731,12 @@
 <script type="importmap" id="breachModules">{
  "imports": {
   "./acoustic.js": "./acoustic.js?v=d4a0fbcbfe22",
-  "./actors.js": "./actors.js?v=7ec3f2b969fe",
+  "./actors.js": "./actors.js?v=3e72c89023dc",
   "./aftermath.js": "./aftermath.js?v=1a20e620b75e",
   "./ai.js": "./ai.js?v=191e222f2c4d",
   "./archive.js": "./archive.js?v=30eedd951fb1",
   "./armory.js": "./armory.js?v=358c595478d4",
-  "./ash-art.js": "./ash-art.js?v=71bc66e66171",
+  "./ash-art.js": "./ash-art.js?v=43ce3986fa6b",
   "./ashfall.js": "./ashfall.js?v=cd90e81647f1",
   "./atlas.js": "./atlas.js?v=76e5f6f4cdeb",
   "./awakening.js": "./awakening.js?v=7ad63e808644",
@@ -752,19 +760,20 @@
   "./flair.js": "./flair.js?v=559d1dd6b318",
   "./foley.js": "./foley.js?v=344b2bf2f90f",
   "./footfalls.js": "./footfalls.js?v=25bd43af37d4",
-  "./front-art.js": "./front-art.js?v=6124649c0d65",
+  "./front-art.js": "./front-art.js?v=5ee89f916529",
   "./front-audio.js": "./front-audio.js?v=162138978d4f",
   "./front-bursts.js": "./front-bursts.js?v=0cf2d9b8d4e1",
-  "./front-cast.js": "./front-cast.js?v=51f8023dc7f0",
+  "./front-cast.js": "./front-cast.js?v=f4825c1b0446",
+  "./front-coach.js": "./front-coach.js?v=7f0e19738bdc",
   "./front-coast.js": "./front-coast.js?v=4d2f4e46d8d1",
-  "./front-control.js": "./front-control.js?v=9c85c16bca3b",
-  "./front-desk.js": "./front-desk.js?v=480a9426121c",
+  "./front-control.js": "./front-control.js?v=400d52fedd16",
+  "./front-desk.js": "./front-desk.js?v=6d55432b3ce4",
   "./front-drive.js": "./front-drive.js?v=0897dd576f41",
-  "./front-earth.js": "./front-earth.js?v=9349b98f14ca",
+  "./front-earth.js": "./front-earth.js?v=1aaca77bfbed",
   "./front-finish.js": "./front-finish.js?v=89b5834e3bb2",
   "./front-fleet.js": "./front-fleet.js?v=836ea8c4e452",
-  "./front-grove.js": "./front-grove.js?v=286d203274a7",
-  "./front-harbour.js": "./front-harbour.js?v=ef1fd3d3b13c",
+  "./front-grove.js": "./front-grove.js?v=321909352947",
+  "./front-harbour.js": "./front-harbour.js?v=e245904251a1",
   "./front-hud.js": "./front-hud.js?v=b88390cbe997",
   "./front-kit.js": "./front-kit.js?v=0fa284ce04b9",
   "./front-launcher.js": "./front-launcher.js?v=6e7666313027",
@@ -772,25 +781,28 @@
   "./front-motion.js": "./front-motion.js?v=da16584b64e5",
   "./front-night.js": "./front-night.js?v=3e834930e354",
   "./front-outfit.js": "./front-outfit.js?v=1e2d7f58638c",
-  "./front-pixels.js": "./front-pixels.js?v=ea82a8cb4ab9",
+  "./front-pixels.js": "./front-pixels.js?v=375b9050b277",
+  "./front-recover.js": "./front-recover.js?v=32dd64759327",
   "./front-relics.js": "./front-relics.js?v=2663c394c9cc",
   "./front-roster.js": "./front-roster.js?v=1674c22de525",
   "./front-ruins.js": "./front-ruins.js?v=5a964b1191ab",
-  "./front-shadows.js": "./front-shadows.js?v=b86aaf4348ab",
-  "./front-sight.js": "./front-sight.js?v=999385916d8a",
-  "./front-software.js": "./front-software.js?v=e14dda07aec6",
+  "./front-shadows.js": "./front-shadows.js?v=8a10e60c6124",
+  "./front-sight.js": "./front-sight.js?v=79561b97857c",
+  "./front-software.js": "./front-software.js?v=a68575c0e98f",
   "./front-structures.js": "./front-structures.js?v=fb9f3eba3a27",
-  "./front-studio.js": "./front-studio.js?v=f7c653ca3092",
+  "./front-studio.js": "./front-studio.js?v=d9b9f1368f48",
   "./front-sun.js": "./front-sun.js?v=c2bdc64a5cd9",
   "./front-surface.js": "./front-surface.js?v=949d09a65860",
   "./front-surge.js": "./front-surge.js?v=3cc31860d91c",
+  "./front-tailor.js": "./front-tailor.js?v=4bc1111579ae",
   "./front-tour.js": "./front-tour.js?v=15023903824f",
-  "./front-view.js": "./front-view.js?v=1655e9a5577c",
+  "./front-view.js": "./front-view.js?v=ee793da0447a",
+  "./front-village.js": "./front-village.js?v=19693d98e15b",
   "./front-vista.js": "./front-vista.js?v=5698fd6a040c",
   "./front-weather.js": "./front-weather.js?v=ab7bc1081f59",
-  "./front.js": "./front.js?v=a3854da0ca4d",
-  "./game.js": "./game.js?v=8a0e02aff5b4",
-  "./gloves.js": "./gloves.js?v=fdc2cd477abb",
+  "./front.js": "./front.js?v=dd71de449de6",
+  "./game.js": "./game.js?v=1042d8acf7ef",
+  "./gloves.js": "./gloves.js?v=73f7374a1167",
   "./halo.js": "./halo.js?v=f9fac46786e9",
   "./hands.js": "./hands.js?v=c21a5763a7ac",
   "./imprints.js": "./imprints.js?v=0113dd45ca91",
@@ -798,7 +810,7 @@
   "./landmarks.js": "./landmarks.js?v=3201c835ebf7",
   "./locomotion.js": "./locomotion.js?v=587f5911f168",
   "./maps.js": "./maps.js?v=a6285934e27b",
-  "./mirage-art.js": "./mirage-art.js?v=9eee9b33ebec",
+  "./mirage-art.js": "./mirage-art.js?v=d4637b59f4a4",
   "./mirage-siege.js": "./mirage-siege.js?v=5387c745feb8",
   "./mirage.js": "./mirage.js?v=c5ffa774fda8",
   "./moments.js": "./moments.js?v=27d2e4254e2f",
@@ -806,12 +818,13 @@
   "./navigation.js": "./navigation.js?v=ed5788d30e2d",
   "./observer.js": "./observer.js?v=ce872644dc3e",
   "./orbit.js": "./orbit.js?v=27e12d2210e3",
-  "./palm.js": "./palm.js?v=a9bf6bc56a31",
+  "./palm.js": "./palm.js?v=e81347e9e535",
   "./patina.js": "./patina.js?v=143967feacb8",
+  "./play-guard.js": "./play-guard.js?v=bfc8d854d1d9",
   "./posters.js": "./posters.js?v=fa72a344df0a",
   "./practice.js": "./practice.js?v=a349f77f4313",
   "./props.js": "./props.js?v=befd80078d64",
-  "./range.js": "./range.js?v=68810065e4f4",
+  "./range.js": "./range.js?v=1d73ad432d5e",
   "./record.js": "./record.js?v=705a90ab47fc",
   "./regalia.js": "./regalia.js?v=0be349d4f2d1",
   "./relay.js": "./relay.js?v=dc5f1df2d525",
@@ -819,19 +832,19 @@
   "./resolution.js": "./resolution.js?v=273556834af2",
   "./review.js": "./review.js?v=ab74b601995c",
   "./rewind.js": "./rewind.js?v=193b44ccb96e",
-  "./saltwind.js": "./saltwind.js?v=ff80a22c9bb0",
+  "./saltwind.js": "./saltwind.js?v=446daa4061b0",
   "./scars.js": "./scars.js?v=7d1358a3505d",
   "./sculpt.js": "./sculpt.js?v=99ddc20bd3d1",
   "./sideline.js": "./sideline.js?v=8f1a84953e4f",
   "./skins.js": "./skins.js?v=b833704f32ed",
   "./sound.js": "./sound.js?v=c365c52d7c84",
   "./station.js": "./station.js?v=5ea29d416417",
-  "./stride.js": "./stride.js?v=42c12083249c",
+  "./stride.js": "./stride.js?v=2ceaa33995fa",
   "./tape-file.js": "./tape-file.js?v=96221d0d4143",
   "./terrain.js": "./terrain.js?v=4e428f8a8741",
   "./textiles.js": "./textiles.js?v=d410a4927f67",
   "./tour.js": "./tour.js?v=bc2f0b772556",
-  "./track.js": "./track.js?v=4e777a67201b",
+  "./track.js": "./track.js?v=18969dd373ad",
   "./trials.js": "./trials.js?v=676a40af55f0",
   "./utility.js": "./utility.js?v=7ffa50aaea4b",
   "./vendor/three.module.js": "./vendor/three.module.js?v=ce1fa418de16",

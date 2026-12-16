@@ -138,8 +138,30 @@ export function saltDesk(el,read,draw,finish){
 // A fast drag replaces the pending view, never queues every intermediate one.
 export function saltTurntable(el,draw,current){
   const modal=el('frStudio'),canvas=el('frSpin'),exit=el('frStudioExit'),launch=el('frExpand');
-  const ctx=canvas.getContext('2d'),focus=[exit,...['Left','Right','Up','Down','Reset'].map(k=>el('frSpin'+k))];
+  const ctx=canvas.getContext('2d'),focus=[exit,...['Left','Right','Up','Down','Out','In','Pan','Reset'].map(k=>el('frSpin'+k))];
   let selection=null,turn=0,tilt=0,drag=null,queued=false;
+  let zoom=1,offsetX=0,offsetY=0,pan=false;
+  function framing(x,y){
+    // Leave at least one complete side of the stage in the viewport.
+    const max=(zoom-1)*.5;
+    offsetX=Math.max(-max,Math.min(max,x));
+    offsetY=Math.max(-max,Math.min(max,y));
+  }
+  function panMode(enabled){
+    pan=enabled&&zoom>1;
+    el('frSpinPan').setAttribute('aria-pressed',String(pan));
+    el('frSpinPan').setAttribute('aria-disabled',String(zoom===1));
+    canvas.setAttribute('data-pan',String(pan));
+  }
+  function magnify(step,x=0,y=0){
+    if(!selection)return;
+    const previous=zoom;
+    zoom=Math.max(1,Math.min(3,zoom+step*.25));
+    if(previous===zoom)return;
+    framing(x+(offsetX-x)*zoom/previous,y+(offsetY-y)*zoom/previous);
+    panMode(pan);
+    update(turn,tilt,true);
+  }
   function update(yaw,height,force=false){
     const angle=(yaw%24+24)%24,elevation=Math.max(-2,Math.min(3,height));
     if(!force&&turn===angle&&tilt===elevation)return;
@@ -151,16 +173,18 @@ export function saltTurntable(el,draw,current){
       if(!selection)return;
       const {code,name,reverse}=selection;
       if(drag)drag.draft=true;
-      const image=draw(code,reverse,false,turn,tilt,!!drag);
+      const image=zoom===1?draw(code,reverse,false,turn,tilt,!!drag):
+        draw(code,reverse,false,turn,tilt,!!drag,{zoom,x:offsetX,y:offsetY});
       if(!image)return;
       ctx.clearRect(0,0,1024,566);
       const h=image.height*1024/image.width;
       ctx.drawImage(image,0,(566-h)*.5,1024,h);
       el('frDegrees').textContent=turn*15+'°';
-      canvas.setAttribute('aria-label',name+' · 회전 '+turn*15+'° · 높이 '+tilt);
+      el('frMagnification').textContent=Math.round(zoom*100)+'%';
+      canvas.setAttribute('aria-label',name+' · 회전 '+turn*15+'° · 높이 '+tilt+' · '+Math.round(zoom*100)+'%');
     });
   }
-  function reset(){update(0,0);}
+  function reset(){zoom=1;framing(0,0);panMode(false);update(0,0,true);}
   launch.onclick=()=>{
     selection=current();turn=-1;
     el('frontIntro').inert=true;modal.hidden=false;
@@ -176,11 +200,15 @@ export function saltTurntable(el,draw,current){
   modal.onclick=e=>{if(e.target===modal)close();};
   canvas.onpointerdown=e=>{
     if(e.button!==0||!selection)return;
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY,turn,tilt,width:Math.max(300,canvas.getBoundingClientRect().width)};
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,turn,tilt,pan:zoom>1&&(pan||e.shiftKey),offsetX,offsetY,width:Math.max(300,canvas.getBoundingClientRect().width)};
     canvas.setPointerCapture(e.pointerId);
   };
   canvas.onpointermove=e=>{
     if(!drag||e.pointerId!==drag.id)return;
+    if(drag.pan){
+      framing(drag.offsetX+(e.clientX-drag.x)/drag.width,drag.offsetY+(e.clientY-drag.y)*1024/(drag.width*566));
+      update(turn,tilt,true);return;
+    }
     update(drag.turn+Math.round((e.clientX-drag.x)*24/drag.width),
       drag.tilt+Math.round((e.clientY-drag.y)*10/drag.width));
   };
@@ -190,11 +218,23 @@ export function saltTurntable(el,draw,current){
     drag=null;
     if(moved&&selection)update(turn,tilt,true);
   };
-  const commands={ArrowLeft:()=>update(turn-1,tilt),ArrowRight:()=>update(turn+1,tilt),
+  canvas.onwheel=e=>{
+    if(!selection||!e.deltaY||e.ctrlKey||e.metaKey||drag)return;
+    e.preventDefault();
+    const r=canvas.getBoundingClientRect();
+    magnify(e.deltaY<0?1:-1,(e.clientX-r.left)/r.width-.5,(e.clientY-r.top)/r.height-.5);
+  };
+  canvas.ondblclick=reset;
+  el('frSpinIn').onclick=()=>magnify(1);
+  el('frSpinOut').onclick=()=>magnify(-1);
+  el('frSpinPan').onclick=()=>panMode(!pan);
+  const commands={Equal:()=>magnify(1),Minus:()=>magnify(-1),NumpadAdd:()=>magnify(1),NumpadSubtract:()=>magnify(-1),
+    ArrowLeft:()=>update(turn-1,tilt),ArrowRight:()=>update(turn+1,tilt),
     ArrowUp:()=>update(turn,tilt+1),ArrowDown:()=>update(turn,tilt-1),Home:reset,Escape:close};
   for(const dir of ['Left','Right','Up','Down'])el('frSpin'+dir).onclick=commands['Arrow'+dir];
   el('frSpinReset').onclick=reset;
   function key(e){
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
     if(e.code==='Tab'){
       e.preventDefault();
       const i=focus.indexOf(document.activeElement);

@@ -4,7 +4,9 @@ import {saltPieces,saltTileIndex,saltOpenRoutes,saltRelax} from './front-structu
 // Three crossings link the two valleys. The physics surface is the same
 // triangular tessellation as the ground mesh, including the deck approaches.
 export function saltRandom(seed) {
-  return () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+  const draw=() => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+  draw.state=()=>seed>>>0;
+  return draw;
 }
 export const SALT = {
   id:'saltwind',title:'SALTWIND',name:'솔트윈드',x:800, z:600, grid:10, water:50, bridges:[-270,0,270], radius:34,
@@ -130,6 +132,7 @@ export class Saltwind {
     this.buildRoutes();
   }
   restore(){
+    this.resumeLog=null;
     this.earth.clear();
     if(!this.modified.size)return;
     for(const b of this.modified){delete b.parts;this.tileVersions[saltTileIndex(b.x,b.z)]++;}
@@ -167,6 +170,7 @@ export class Saltwind {
   breakAt(block,x,z,all=false){
     const b=this.blocks[block?.index];
     if(!b||b.type==='rock'||b.parts&&(!b.parts.length||!b.parts.includes(block)))return null;
+    this.resumeLog?.push(['part',b.index,b.parts?b.parts.indexOf(block):-1,x,z,!!all]);
     const parts=saltPieces(b,x,z,all);
     this.modified.add(b);b.parts=parts;this.revision++;
     this.tileVersions[saltTileIndex(b.x,b.z)]++;
@@ -181,7 +185,7 @@ export class Saltwind {
     return {id:b.index,x:b.x,y:b.y,z:b.z,w:b.w,d:b.d,h:b.h,full:parts.length===0};
   }
   advanceRoutes(){
-    if(this.queue.length)saltRelax(this);
+    if(this.queue.length){this.resumeLog?.push(null);saltRelax(this);}
   }
   col(p,margin){return Math.floor((p+margin)/32)+1;}
   near(x,z){return this.cells[this.col(x,800)+52*this.col(z,600)]||[];}

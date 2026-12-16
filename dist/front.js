@@ -1,3 +1,5 @@
+import {beginInterruption,interruptionGuard,findInterruption} from './front-recover.js';
+import {createPlayGuard,skipPlayShortcut} from './play-guard.js';
 import {FrontKeys,frontLookRate} from './front-control.js';
 import {Mirage} from './mirage.js';
 import {MIRAGE_RIDES,mirageList} from './mirage-siege.js';
@@ -16,6 +18,7 @@ import {frontAudio} from './front-audio.js';
 import {adaptiveResolution} from './resolution.js';
 
 export function openFront(){
+  const playGuard=createPlayGuard(),interruption=interruptionGuard();
   const el=id=>document.getElementById(id);
   const root=el('front'),screen=el('frontHud'),chart=el('frontChart');
   const intro=el('frontIntro'),modal=el('frontModal'),primary=el('frontPrimary'),side=el('frontSide');
@@ -211,7 +214,7 @@ export function openFront(){
       if(version!==warmGeneration||state!=='intro'||document.hidden)return;
       if(items.length)graphics.prime(...items.shift());
       else graphics.primeActor(rig++);
-      if(items.length||graphics.gpu&&rig<6)schedule(one);
+      if(items.length||(graphics.gpu||settings.quality!=='low')&&rig<6)schedule(one);
     }
     schedule(one);
   }
@@ -319,7 +322,7 @@ export function openFront(){
   });
   document.addEventListener('pointerlockerror',cursor);
   function showDialog(kind){
-    state=kind;resetInput();release();audio.pause();
+    state=kind;playGuard.set(kind==='pause',false);resetInput();release();audio.pause();
     const done=kind==='end',help=kind==='guide';
     el('frontTitle').textContent=done?(game.winner<0?'무승부':game.winner===0?'승리':'패배'):help?'조작법과 경기 규칙':'일시 정지';
     el('frontResult').hidden=!done;el('frontHelp').hidden=done;
@@ -365,7 +368,7 @@ export function openFront(){
   });
   function openLocker(){
     if(!playing()&&state!=='pause')return;
-    priorScreen=state;state='loadout';view.map=false;
+    priorScreen=state;state='loadout';playGuard.set(true,false);view.map=false;
     resetInput();release();audio.pause();modal.hidden=true;
     const p=game.player;
     el('frLockerInfo').textContent=map.rules.name+'　/　'+(p.alive?p.car?.name||'도보':'재출격 대기')+'　·　경기 일시 정지';
@@ -386,19 +389,64 @@ export function openFront(){
   el('frPauseLoad').onclick=openLocker;
   function pause(){if(playing()){view.map=false;showDialog('pause');}}
   function home(){
+    interruption.release();playGuard.set(false);
     state='intro';intro.hidden=false;modal.hidden=true;desk.dialog(false);desk.choose(0);
     view.overview=true;view.fly=0;view.map=false;view.feed.length=0;
     game=new FrontMatch(map,{spawn,ride});resetInput();release();cameraReset();select();
     lastDraw=0;warm();el('frontPlay').focus({preventScroll:true});
   }
   function resume(){
+    interruption.release();playGuard.set(true);
     state='play';intro.hidden=true;modal.hidden=true;desk.dialog(false);view.overview=false;
     document.activeElement?.blur();now=performance.now();acc=0;cadence.reset();motion.reset(game);view.work=view.world=0;
     audio.start(primary.value);capture();cursor();
   }
+  // Page dismissal can still be owned by the browser or operating system.
+  // Keep one local return point, scoped to this map and deployment side.
+  let recovery=null;
+  try{recovery=findInterruption(localStorage,map);}catch{}
+  const recoverButton=el('frRecover');
+  if(recovery){
+    const elapsed=recovery.seconds;
+    el('frRecoverTime').textContent=Math.floor(elapsed/60)+'분 '+elapsed%60+'초 진행';
+    recoverButton.hidden=false;
+    el('frLaunchText').textContent='새 경기';
+    el('frLaunchHint').textContent='▶';
+    recoverButton.title='이 브라우저에서 중단한 경기로 돌아갑니다';
+  }
+  function clearRecovery(){
+    if(!recovery)return;
+    recovery.forget();recovery=null;
+    recoverButton.hidden=true;el('frLaunchText').textContent='출격하기';el('frLaunchHint').textContent='ENTER　▶';
+  }
+  function saveInterrupted(closing){
+    if(['play','pause','loadout'].includes(state))interruption.park(game,difficulty.value,view.orbit,view.tilt,closing);
+  }
+  window.addEventListener('pagehide',event=>{if(!event.persisted)saveInterrupted(true);});
+  window.addEventListener('pageshow',()=>{if(!document.hidden)interruption.release();});
+  function recover(){
+    if(!recovery||state!=='intro')return;
+    const checkpoint=recovery.load();
+    clearRecovery();
+    if(!checkpoint){
+      game=new FrontMatch(map,{spawn,ride});cameraReset();select();
+      el('frontPerk').textContent='중단된 경기 정보를 읽지 못했습니다. 새 경기를 시작할 수 있어요.';
+      return;
+    }
+    game=checkpoint.game;
+    if(starts.includes(game.spawnId))spawn=game.spawnId;
+    if(allowed.includes(game.ride))ride=game.ride;
+    difficulty.value=checkpoint.level;primary.value=game.loadout;
+    side.value=game.sidearm;gadget.value=game.gadget;
+    cameraReset();resetInput();view.orbit=checkpoint.orbit;view.tilt=checkpoint.tilt;
+    view.map=false;view.feed.length=0;adaptive.reset();view.scale=1;
+    save();resume();game.note('중단한 경기에서 이어갑니다',2.8);
+  }
+  recoverButton.onclick=recover;
   function start(){
-    save();
+    clearRecovery();save();
     game=new FrontMatch(map,{seed:Math.floor(Math.random()*4294967296),spawn,ride,weapon:primary.value,side:side.value,gadget:gadget.value,difficulty:difficulty.value});
+    beginInterruption(game);
     resetInput();cameraReset();view.map=false;view.feed.length=0;
     adaptive.reset();view.scale=1;
     resume();
@@ -420,7 +468,9 @@ export function openFront(){
   }
   document.addEventListener('keydown',e=>{
     const code=e.code,p=game.player;
-    if(e.metaKey||e.altKey)return;
+    if(skipPlayShortcut(e,playing(),()=>game.note(p.car?
+      p.car.fixed?'E  하차  ·  Z  시점 복귀':'Shift  가속  ·  Space  제동':
+      'C  앉기  ·  달리면서 C  슬라이딩',2)))return;
     if(desk.studio.open){desk.studio.key(e);return;}
     if(state==='tour'){tour.key(e);return;}
     if(state==='loadout'){
@@ -438,10 +488,10 @@ export function openFront(){
       if(!e.repeat&&code==='Escape'&&(state==='guide'||state==='pause'))resumeButton();
       else if(!e.repeat&&state==='intro'&&code==='Escape'&&desk.page)desk.choose(0,true);
       else if(!e.repeat&&state==='pause'&&code==='KeyP')resume();
-      else if(!e.repeat&&state==='intro'&&code==='Enter'&&!['A','SELECT','BUTTON'].includes(e.target.tagName))start();
+      else if(!e.repeat&&state==='intro'&&code==='Enter'&&!['A','SELECT','BUTTON'].includes(e.target.tagName)){if(recovery)recover();else start();}
       return;
     }
-    if(['Tab','Space','ArrowUp','ArrowLeft','ArrowDown','ArrowRight','ControlLeft','ControlRight'].includes(code))e.preventDefault();
+    if(['Tab','Space','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].includes(code))e.preventDefault();
     if(e.repeat)return;
     if(code==='Escape'||code==='KeyP'){
       if(view.map)strategy(false);else pause();
@@ -538,7 +588,10 @@ export function openFront(){
     game.change(game.player.slot===game.loadout?game.sidearm:game.loadout);
   },{passive:false});
   addEventListener('blur',pause);
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause();});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){pause();saveInterrupted(false);}
+    else interruption.release();
+  });
   function feed(label,team){
     view.feed.unshift({label,color:team===0?'#77f3ec':team===1?'#ff9972':'#ffd16a',time:game.time});
     if(view.feed.length>4)view.feed.length=4;
@@ -646,7 +699,7 @@ export function openFront(){
     squadSpawn:game.squadSpawn,command:game.command,spawnId:game.spawnId,map:view.map,scoreboard:view.board,scorePage:view.scorePage+1,teamSize:FRONT.teamSize,squads:FRONT.squads.length*2,
     damaged:map.modified.size,grenades:game.player.grenades,charges:game.player.charges,boxes:game.boxes.length,mines:game.mines.length,stats:{...game.stats}
   });
-  document.title='BREACH 7.4 — '+map.rules.title+' / FRONTLINE 128';
+  document.title='BREACH 7.5 — '+map.rules.title+' / FRONTLINE 128';
   el('game').classList.add('hidden');el('loading').classList.add('hidden');
   root.hidden=false;
   // A shared showroom link never changes the saved outfit or starts a match.

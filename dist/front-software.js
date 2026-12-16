@@ -4,6 +4,14 @@ import {saltBake} from './front-studio.js';
 // Small, opaque triangle backend for machines with WebGL disabled. Uses a
 // reciprocal depth buffer, perspective-correct ground coordinates and near
 // clipping. Both paths consume the same mesh and the same camera.
+// Match the accelerated path byte for byte. Interpolating two 8-bit
+// channels simultaneously keeps each partial sum in its own 16-bit lane.
+export function saltBlendTexels(a,b,f){
+  const lo=256-f;
+  const rb=(Math.imul(a&0xff00ff,lo)+Math.imul(b&0xff00ff,f))>>>8;
+  const g=((a&0xff00)*lo+(b&0xff00)*f)>>>8;
+  return (rb&0xff00ff)|(g&0xff00);
+}
 export class SaltRaster {
   constructor(canvas,ground,sheet,opaque=false){
     this.canvas=canvas;this.ctx=canvas.getContext('2d',opaque?{alpha:false,desynchronized:true}:undefined);
@@ -41,12 +49,7 @@ export class SaltRaster {
   backdrop(){
     const {w,h,horizon,sky,pixels,column,mixX}=this;
     const src=horizon.pixels,stride=horizon.width,rows=horizon.height;
-    const lerp=(a,b,t)=>{
-      const s=256-t;
-      const rb=((a&0xff00ff)*s+(b&0xff00ff)*t)>>>8;
-      const g=((a&0xff00)*s+(b&0xff00)*t)>>>8;
-      return 0xff000000|(rb&0xff00ff)|(g&0xff00);
-    };
+    const lerp=(a,b,t)=>0xff000000|saltBlendTexels(a,b,t);
     for(let j=0,k=0;j<h;j++){
       const v=(j+.5-this.elevation)*this.vertical-.5;
       const t=Math.max(0,Math.min(rows-1,v)),a=Math.floor(t);
@@ -119,6 +122,65 @@ export class SaltRaster {
     this.sp=Math.sin(cam.pitch);this.cp=Math.cos(cam.pitch);this.layer=layer;
     this.near=layer?.015:.1;
     this.sx=w*.5/this.f;this.slope=h*.5/this.f;
+  }
+  // Resolve the same soft silhouettes used by WebGL onto the depth
+  // buffer, after saving any reusable backdrop. Reconstruct the hit in
+  // world space so a nearby wall, wheel or boot never receives a shadow
+  // from the ground behind it. Heights are sampled once per occupied cell.
+  contacts(foot,map){
+    if(!foot?.on||this.layer)return 0;
+    const {pixels,depth,w,h,f,camera,cy,sy,cp,sp}=this;
+    const x=(camera.x-foot.x)*4-.5,z=(camera.z-foot.z)*4-.5;
+    const data=foot.data,heights=this.floorHeights??=new Float32Array(256*256);
+    heights.fill(NaN);
+    const light=foot.mood===2?.61:this.night?.68:.91;
+    // The footprint is soft. Resolve at half linear resolution on large
+    // surfaces, and depth-test each neighbour across silhouette edges.
+    const step=w*h>125000?2:1;
+    const stepX=-sy*step/f,stepZ=cy*step/f;
+    const blend=(i,n)=>{
+      const c=pixels[i];
+      pixels[i]=0xff000000|((c&255)*(1-1.08*n))|((((c>>8)&255)*(1-.979*n))<<8)|((((c>>16)&255)*(1-.74*n))<<16);
+      touched++;
+    };
+    const right=(.5-.5*w)/f;
+    let touched=0;
+    for(let j=0;j<h;j+=step){
+      const up=(h*.5-j-.5)/f,front=cp-up*sp,rise=sp+up*cp;
+      if(rise>.59)continue;
+      let dx=front*cy-right*sy,dz=front*sy+right*cy;
+      for(let k=j*w,end=k+w;k<end;k+=step,dx+=stepX,dz+=stepZ){
+        const inv=depth[k];
+        if(inv<.0213)continue;
+        const d=1/inv,u=x+dx*d*4,v=z+dz*d*4;
+        if(u<1||v<1||u>=254||v>=254)continue;
+        const a=u|0,b=v|0,i=b*256+a;
+        const A=data[i],B=data[i+1],C=data[i+256],D=data[i+257];
+        if(!(A|B|C|D))continue;
+        const U=u-a,V=v-b;
+        const value=(A+U*(B-A))*(1-V)+(C+U*(D-C))*V;
+        if(value<2)continue;
+        const nearest=i+(U>=.5?1:0)+(V>=.5?256:0);
+        let floor=heights[nearest];
+        if(floor!==floor){
+          const X=foot.x+((nearest&255)+.5)*.25,Z=foot.z+((nearest>>8)+.5)*.25;
+          floor=heights[nearest]=map.height(X,Z);
+        }
+        const gap=Math.abs(camera.y+rise*d-floor);
+        if(gap>=.3)continue;
+        const pigment=light*value/255*Math.min(1,(.3-gap)*5)*Math.min(1,(47-d)*.118);
+        blend(k,pigment);
+        if(step===2){
+          const delta=.12*inv*inv+.003*inv;
+          if(k+1<end&&Math.abs(depth[k+1]-inv)<delta)blend(k+1,pigment);
+          if(j+1<h){
+            if(Math.abs(depth[k+w]-inv)<delta)blend(k+w,pigment);
+            if(k+1<end&&Math.abs(depth[k+w+1]-inv)<delta)blend(k+w+1,pigment);
+          }
+        }
+      }
+    }
+    return touched;
   }
   remember(){
     this.baseZ??=new Float32Array(this.depth.length);
@@ -303,7 +365,13 @@ export class SaltRaster {
         let tu=au+zu*v+dx*tx,tv=av+zv*v+dx*ty;
         for(let k=start+y*w,last=end+y*w;k<=last;k++,iz+=dz,tu+=tx,tv+=ty){
           if(iz<=depth[k])continue;
-          const inv=1/iz,X=tu*inv,Y=tv*inv,t=tex[Math.imul(Y,tw)+(X|0)]|0;
+          const inv=1/iz,X=tu*inv,Y=tv*inv,index=Math.imul(Y,tw)+(X|0);
+          let t=tex[index]|0;
+          if(close&&iz>.032&&X>=0&&X<tw-1&&Y>=0&&index+tw+1<tex.length){
+            const u=(X*256)&255,v=(Y*256)&255;
+            const a=saltBlendTexels(t,tex[index+1],u),b=saltBlendTexels(tex[index+tw],tex[index+tw+1],u);
+            t=saltBlendTexels(a,b,v);
+          }
           if(leaves&&(t>>>24)<113)continue;
           const rb=((Math.imul(t&0xff00ff,intensity)+rbBias)>>>8)&0xff00ff;
           const green=((t>>>8&255)*intensity+gBias)&0xff00;

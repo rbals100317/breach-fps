@@ -8,10 +8,19 @@ const saltSpanParams=[
   'x0 y0 x1 y1 ab bc ac ia az dz au av tx ty zu zv'
 ];
 const saltSpanLocals=[
-  'start end k last sample rb green value index',
+  'start end k last sample rb green value index ptr topLeft topRight rowA rowB fx fy',
   'py v long short dx iz tu tv inv X Y'
 ];
 
+// The same two-lane weights and final truncation as saltBlendTexels.
+// Generate the three inlined mixes once, while building the scan module.
+function saltPackedMix(a,b,f,out){
+  const channel=mask=>`
+    local.get ${a} i32.const ${mask} i32.and i32.const 256 local.get ${f} i32.sub i32.mul
+    local.get ${b} i32.const ${mask} i32.and local.get ${f} i32.mul i32.add
+    i32.const 8 i32.shr_u i32.const ${mask} i32.and`;
+  return channel('0xff00ff')+channel('0xff00')+' i32.or local.set '+out;
+}
 // Flat WAT instruction stream, with named locals, for the scan converter.
 // The only address constants are resolved from the layout of its buffer.
 const saltSpanSource=`
@@ -48,7 +57,24 @@ loop
           local.get tu local.get inv f64.mul local.tee X i32.trunc_sat_f64_s i32.add local.set index
           local.get index local.get texels i32.lt_u
           if
-            local.get tex local.get index i32.const 2 i32.shl i32.add i32.load 0 local.set sample
+            local.get tex local.get index i32.const 2 i32.shl i32.add local.tee ptr i32.load 0 local.set sample
+            local.get flags i32.const 2 i32.and
+            if
+              local.get iz f64.const 0.032 f64.gt
+              local.get X f64.const 0 f64.ge i32.and local.get Y f64.const 0 f64.ge i32.and
+              local.get X local.get tw i32.const 1 i32.sub f64.convert_i32_s f64.lt i32.and
+              local.get index local.get tw i32.add i32.const 1 i32.add local.get texels i32.lt_u i32.and
+              if
+                local.get X f64.const 256 f64.mul i32.trunc_sat_f64_s i32.const 255 i32.and local.set fx
+                local.get Y f64.const 256 f64.mul i32.trunc_sat_f64_s i32.const 255 i32.and local.set fy
+                local.get ptr i32.load 4 local.set topRight
+                ${saltPackedMix('sample','topRight','fx','rowA')}
+                local.get ptr local.get tw i32.const 2 i32.shl i32.add local.tee ptr i32.load 0 local.set topLeft
+                local.get ptr i32.load 4 local.set topRight
+                ${saltPackedMix('topLeft','topRight','fx','rowB')}
+                ${saltPackedMix('rowA','rowB','fy','sample')}
+              end
+            end
           else
             i32.const 0 local.set sample
           end

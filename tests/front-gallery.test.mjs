@@ -234,6 +234,34 @@ test('Tour frames all seven objectives without advancing the match or changing d
   assert.equal(JSON.stringify([game.tick,game.time,game.zones,game.spawnId,game.ride]),saved);
 });
 
+test('Studio zoom keeps pointer focus, pans within bounds and leaves browser shortcuts intact',()=>{
+  const saved=globalThis.requestAnimationFrame,queue=[],nodes={},renders=[];
+  globalThis.requestAnimationFrame=fn=>queue.push(fn);
+  const el=id=>nodes[id]??=Object.assign(canvas(),{focus(){},setAttribute(k,v){this[k]=v;},
+    getBoundingClientRect(){return {width:1024,height:566,left:0,top:0};},setPointerCapture(){}});
+  const spin=saltTurntable(el,(...args)=>{renders.push(args);return {width:1024,height:566};},()=>({code:'bust2',reverse:false,name:'Crew'}));
+  const frame=()=>{assert.equal(queue.length,1);queue.shift()();return renders.at(-1).at(-1);};
+  try{
+    el('frExpand').onclick();frame();
+    const c=el('frSpin');
+    let blocked=0;
+    const event={deltaY:-1,clientX:768,clientY:283,preventDefault(){blocked++;}};
+    c.onwheel({...event,ctrlKey:true});spin.key({code:'Equal',metaKey:true,preventDefault(){blocked++;}});
+    assert.equal(blocked,0);assert.equal(queue.length,0);
+    c.onwheel(event);assert.equal(blocked,1);
+    assert.deepEqual(frame(),{zoom:1.25,x:-.0625,y:0});
+    for(let i=0;i<32;i++)el('frSpinIn').onclick();
+    assert.equal(frame().zoom,3);assert.equal(el('frMagnification').textContent,'300%');
+    const p={clientX:214,clientY:222,button:0,pointerId:42};
+    el('frSpinPan').onclick();c.onpointerdown(p);c.onpointermove({...p,clientX:9000,clientY:-1000});
+    assert.deepEqual(frame(),{zoom:3,x:1,y:-1});assert.equal(renders.at(-1)[5],true);
+    c.onpointercancel(p);frame();assert.equal(renders.at(-1)[5],false);
+    c.ondblclick();assert.equal(frame(),false);assert.equal(el('frMagnification').textContent,'100%');
+    assert.equal(el('frSpinPan')['aria-pressed'],'false');
+    spin.close();assert.equal(spin.open,false);
+  }finally{globalThis.requestAnimationFrame=saved;}
+});
+
 test('Full size studio wraps a full turn, coalesces drag, restores sharpness and leaves the loadout alone',()=>{
   const saved=globalThis.requestAnimationFrame,queue=[],nodes={},renders=[];
   globalThis.requestAnimationFrame=fn=>queue.push(fn);

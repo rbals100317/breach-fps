@@ -1,3 +1,4 @@
+import {createPlayGuard} from './play-guard.js';
 import {routeCompass} from './cartography.js';
 import {trialClock,trialSectors,traceInterval,gateRadius,createTrial} from './trials.js';
 import {groundY,locationName} from './maps.js';
@@ -5,7 +6,7 @@ import {strideCamera} from './stride.js';
 
 const trackType={
  run:['통과',0x4fffe1],jump:['점프 · Space',0xffd35f],
- low:['낮게 통과 · C / Ctrl',0x9ae0ff],finish:['결승선',0xffce57]
+ low:['낮게 통과 · C',0x9ae0ff],finish:['결승선',0xffce57]
 };
 
 function trackArt(T,scene,kit){
@@ -121,10 +122,11 @@ function trackArt(T,scene,kit){
 }
 
 export function createTrack({T,scene,camera,renderer,kit,settings,$,show,adaptive,tone,audioStart,clearAudio,stepAudio,skidAudio,prints}){
+ const guard=createPlayGuard();
  let art,trial,level,world,active=false,paused=false,ghost=true,store;
  let yaw=0,pitch=0,flash=0,carry=0,clock=0,locked=false,loose=false,first=true;
  let hudTime=0,splitAge=0;
- const screen=new T.Vector3(),keySet=new Set(['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ControlLeft','KeyC',
+ const screen=new T.Vector3(),keySet=new Set(['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','KeyC',
   'ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
  const hud=$('runHUD'),label=$('runHint'),compass=routeCompass($('runCompass'));
  let mapPreference=null,showMap=false;
@@ -144,7 +146,7 @@ export function createTrack({T,scene,camera,renderer,kit,settings,$,show,adaptiv
   label.hidden=s.finished;
  }
  function reset(){
-  prints.clear();trial.restart();const s=trial.state;adaptive.reset();first=true;
+  guard.set(true);prints.clear();trial.restart();const s=trial.state;adaptive.reset();first=true;
   yaw=s.player.yaw;pitch=-.041;
   clock=carry=flash=hudTime=splitAge=0;paused=false;
   $('runDialog').hidden=true;show('runIntro',true);
@@ -177,7 +179,7 @@ export function createTrack({T,scene,camera,renderer,kit,settings,$,show,adaptiv
  }
  function leave(){
   if(!active)return;
-  clearAudio();prints.clear();active=false;paused=false;unlock();trial=null;level=null;world=null;art.root.visible=false;
+  guard.set(false);clearAudio();prints.clear();active=false;paused=false;unlock();trial=null;level=null;world=null;art.root.visible=false;
   show('runHUD',false);show('menu');adaptive.reset();
   $('mapRun').focus({preventScroll:true});
  }
@@ -199,7 +201,7 @@ export function createTrack({T,scene,camera,renderer,kit,settings,$,show,adaptiv
  }
  function dialog(end){
   const s=trial.state;
-  clearAudio();paused=true;unlock();
+  guard.set(!end,false);clearAudio();paused=true;unlock();
   $('runDialog').hidden=false;$('runResume').hidden=end;
   $('runStatus').textContent=(end?'FINISH   /   ':'PAUSED   /   ')+level.title;
   $('runTitle').textContent=end?(s.improved?'최고 기록 갱신':'코스 완주'):'잠시 정지';
@@ -224,7 +226,7 @@ export function createTrack({T,scene,camera,renderer,kit,settings,$,show,adaptiv
  }
  function resume(){
   if(!active||!paused||trial.state.finished)return;
-  $('runDialog').hidden=true;paused=false;first=true;grab();
+  guard.set(true);$('runDialog').hidden=true;paused=false;first=true;grab();
  }
  function again(){
   if(!active)return;

@@ -181,3 +181,133 @@ export function saltTraffic(m,t,cam,software,visible){
   }
   m.setOrigin(0,0,0);
 }
+
+const windStations=[[.008,0,.58,.55],[.094,.05,.63,.49],[.195,.56,1.46,.39],
+  [.53,.28,.99,.29],[.83,-.012,.61,.19],[.886,-.045,.53,.16],
+  [.927,-.076,.486,.13],[.985,-.143,.39,.094],[1,-.26,.19,.05]];
+const windHub=[[-.42,1.26,0xd7d1b7],[-.22,1.45,0x50606a],[.51,1.42,0xede9d9],
+  [1.24,.98,0xfff9e7],[1.57,.4,0x4d9da6],[1.66,0,0x284955]];
+
+// The long-distance silhouette and the near working surfaces share a
+// swept leading edge. Rotate only the blades and cap, never the tower.
+export function saltRotor(m,t,b,near){
+  const angle=t*.69+b.x*2,r=b.h*.57;
+  for(let i=0;i<3;i++){
+    const a=angle+i*2*Math.PI/3,u=Math.cos(a),v=Math.sin(a);
+    const p=(s,w,x=0)=>m.pos(x,s*r*u-w*v,s*r*v+w*u);
+    if(!near){
+      m.quad(p(0,-.63),p(.89,-.49),p(.89,.35),p(.17,1.57),0xf8f4e0);
+      m.quad(p(.89,-.49),p(1,-.49),p(1,.12),p(.89,.35),0xeb6a3c);
+      continue;
+    }
+    // Rounded leading ridge, shallow trailing bevel and a swept painted tip.
+    let prev;
+    const shades=[.95+.17*v,.92-.16*v,.74,.64];
+    for(const [s,offset,half,depth] of windStations){
+      const x=s*.38;
+      const band=s<=.094?0x637984:s>.886?0xe96736:s>.83?0xe6ab55:0xfaf5dc;
+      const row=[p(s,offset-half,x),p(s,offset-half*.36,x+depth),p(s,offset+half,x+.014),p(s,offset-half*.2,x-depth)];
+      if(prev)for(let k=0;k<4;k++){
+        const j=(k+1)%4;
+        m.quad(prev[k],prev[j],row[j],row[k],band,shades[k]);
+      }
+      prev=row;
+    }
+    m.quad(...prev,0xdb572b);
+  }
+  if(!near){m.box(.24,0,0,1.67,2.52,2.52,0xe5e4d4,true);return;}
+  // Elliptic hub with a darker inset rim. Roll the facets with the rotor.
+  let prev;
+  for(const [x,r,color] of windHub){
+    const ring=[];
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6+angle;
+      ring.push(m.pos(x,r*Math.cos(a),r*Math.sin(a)));
+    }
+    if(prev)for(let i=0;i<12;i++){
+      const j=(i+1)%12,L=.85+.22*Math.cos(angle+(i+.5)*Math.PI/6);
+      if(r)m.quad(prev[i],prev[j],ring[j],ring[i],color,L);
+      else m.tri(prev[i],prev[j],ring[i],color,L);
+    }
+    prev=ring;
+  }
+}
+
+export function saltWindWorks(m,b){
+  const h=b.h,slate=0x334952,trim=0x7f9092,ochre=0xeaa746;
+  m.cone(0,-.88,0,2.63,2.49,1.12,0x666968,20);
+  m.cone(0,.18,0,2.5,2.5,.19,slate,20);
+  m.cone(0,.37,0,2.49,2.45,.14,ochre,20);
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8;
+    m.cone(2.433*Math.cos(a),.36,2.433*Math.sin(a),.071,.067,.23,slate,5);
+  }
+  for(const sign of [-1,1]){
+    m.box(.68*sign,1.8,2.415,.1,3.05,.14,0x849192);
+    m.beam([.68*sign,2.62,2.46],[.68*sign,3.44,2.69],.051,slate);
+    m.box(.72*sign,.538,2.56,.11,.42,.68,ochre);
+    m.box(0,h-.61,1.691*sign,4.67,.47,.065,0x44979a);
+    m.box(-1.18,h+.46,1.712*sign,1.89,1.18,.07,slate);
+    for(let i=-2;i<=2;i++)m.box(-1.19,h+.47+i*.207,1.78*sign,1.81,.085,.109,trim);
+    m.box(.93,h+.32,1.72*sign,.82,.74,.075,0xe9ac4e);
+    m.box(0,h+1.55,1.653*sign,4.97,.178,.126,trim);
+  }
+  for(let j=0;j<3;j++)m.box(0,.19+j*.18,2.94-j*.21,1.42,.16,.31,j===2?trim:slate);
+  m.box(0,3.44,2.56,1.28,.085,.18,0xffec96,true);
+  m.cone(0,h-2.01,0,1.25,1.26,.53,slate,12,false);
+  m.box(-.97,h+1.63,0,1.9,.19,1.35,slate);
+  for(let i=-2;i<=2;i++)m.box(-.95+i*.35,h+1.78,0,.14,.13,1.13,trim);
+  m.cone(-1.72,h+1.66,1,.093,.068,1.66,slate,6);
+  m.box(-1.72,h+3.26,1,.97,.085,.095,ochre);
+}
+
+export function saltSurvey(m,b,fine){
+  const chalk=0xe9e3d0,oxide=0xd35d37,rail=0x344a55;
+  m.box(0,2.5,0,8,7,8,0x91928b);
+  m.box(0,5.96,0,8.15,.23,8.15,rail,true);
+  // Four tapered open trusses keep the lake and sky visible through the
+  // frame. At a distance the paired braces reduce to one diagonal each.
+  const at=(i,j)=>{
+    const r=2.47-i*.286;
+    return [j===0||j===3?-r:r,6+i*3,j<2?-r:r];
+  };
+  for(let i=0;i<7;i++){
+    const paint=i%2?chalk:oxide;
+    for(let j=0;j<4;j++){
+      const k=(j+1)%4;
+      const a=at(i,j),b=at(i,k),c=at(i+1,k),d=at(i+1,j);
+      m.beam(a,d,fine?.16:.245,paint);
+      m.beam(c,d,.128,paint);
+      m.beam(i%2?b:a,i%2?d:c,.108,paint);
+      if(fine)m.beam(i%2?a:b,i%2?c:d,.077,paint);
+    }
+  }
+  m.box(0,27,0,1.32,.33,1.32,rail,true);
+  m.cone(0,27.16,0,.32,.27,.69,0xf95024,7);
+  m.box(0,19,0,7.7,.45,3.9,rail,true);
+  for(const s of [-1,1]){
+    m.beam([s*.96,16,0],[s*3.41,18.91,0],.12,rail);
+    m.box(s*3.24,20.92,0,.66,4.12,.82,chalk,true);
+    if(!fine)continue;
+    m.box(s*3.24,20.94,.45,.46,3.72,.1,0x607577);
+    m.box(s*3.24,22.61,0,.71,.26,.89,oxide);
+    m.beam([-3.72,20.25,s*1.84],[3.72,20.25,s*1.84],.055,0xdea753);
+    for(const x of [-3.72,0,3.72])m.beam([x,19.19,s*1.84],[x,20.25,s*1.84],.05,0xd5b97b);
+  }
+  if(!fine)return;
+  for(let i=0;i<4;i++){
+    m.setOrigin(b.x,b.y,b.z,i*Math.PI*.5);
+    saltQuayFace(m,i%2,-3.76,-.52,3.76,5.86,4.014,[1,.84,.74,.88][i]);
+    m.box(-3.86,2.93,4.019,.21,5.98,.2,rail);
+    m.box(0,5.24,4.04,7.78,.18,.13,oxide);
+    m.box(0,.63,4.06,7.82,.23,.22,rail);
+    m.box(0,4.69,4.16,1.92,.16,.35,rail,true);
+    m.box(0,4.58,4.18,1.67,.08,.18,0xffdfa1);
+  }
+  m.setOrigin(b.x,b.y,b.z);
+  for(const j of [-1,1])m.beam([j*.35,6,-2.39],[j*.35,19,-1.25],.07,rail);
+  for(let i=0;i<26;i++){
+    const y=6.26+i*.5,z=-2.39+(y-6)*1.14/13;
+    m.beam([-.36,y,z],[.36,y,z],.043,0xe5bd6e);
+  }
+}

@@ -96,6 +96,13 @@ export function rightGloves(T,{batch,group,fabric,digitSection,leather,slate,wel
     const px=x-.001+side*width*.169;
     pad.link([px,armorY-.005,fz+.0288],[px-.001,armorY+.006,fz+.029],.0016,.0016,welt);
    }
+   // Each knuckle catches a narrow rim light when the hand turns.
+   pad.drape(6,5,(u,t)=>{
+    const a=u*2-1;
+    return [x-.001+a*width*.314,armorY-.008+.015*t,
+      fz+.0287-.003*a*a+.001*Math.sin(t*3.14),.88+.11*Math.cos(7*t)];
+   },slate);
+   for(let i=0;i<3;i++)pad.box(x-.001,armorY-.005+i*.0047,fz+.0301,width*.464,.0016,.0015,i===2&&j===0?ochre:welt,[0,0,.063]);
    fingers.push({finger,tip,end});
   }
   pad.done().name='Dorsal panel';

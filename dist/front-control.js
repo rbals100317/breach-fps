@@ -1,6 +1,6 @@
 // Human input and locomotion. Only consume edges at the fixed simulation
 // step so a physical tap that fits between two frames is still represented.
-const frontStrideKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','ControlLeft','ControlRight','KeyC','Space']);
+const frontStrideKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight','KeyC','Space']);
 export class FrontKeys{
   constructor(){
     this.down=new Set();this.edges=new Set();this.clear();
@@ -20,12 +20,12 @@ export class FrontKeys{
     for(const code of this.down)if(!frontStrideKeys.has(code)||code==='Space')this.down.delete(code);
   }
   read(settings,vehicle,board=false){
-    if(board)return {forward:0,right:0,fast:false,crouch:this.low||this.down.has('KeyC')||this.down.has('ControlLeft')||this.down.has('ControlRight'),jump:false,aid:false};
+    if(board)return {forward:0,right:0,fast:false,crouch:this.low||this.down.has('KeyC'),jump:false,aid:false};
     const held=k=>this.down.has(k)||this.edges.has(k);
     const forward=+held('KeyW')-held('KeyS'),right=+held('KeyD')-held('KeyA');
     const shift=held('ShiftLeft')||held('ShiftRight');
-    const low=held('KeyC')||held('ControlLeft')||held('ControlRight');
-    const slide=this.edges.has('KeyC')||this.edges.has('ControlLeft')||this.edges.has('ControlRight');
+    const low=held('KeyC');
+    const slide=this.edges.has('KeyC');
     if(vehicle)this.runningBefore=this.run=this.low=false;
     else{
       if(!settings.runToggle||this.runningBefore&&!forward&&!right)this.run=false;

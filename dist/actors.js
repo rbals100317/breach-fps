@@ -1,4 +1,5 @@
 import {saltEnamel,saltEnamelRelief,saltCuff} from './edition.js';
+import {tailorWrist,tailorFront,tailorArm,tailorLeg} from './front-tailor.js';
 import {CAST_COLORS,castRegalia,castCuffs,frontWardrobe} from './regalia.js';
 import {bindPatina,surfaceCode} from './patina.js';
 import {castPanels,reliefForms} from './relief.js';
@@ -271,9 +272,16 @@ export function modelFactory(T,audit,editions={},customArt=null){
    const q=new T.Quaternion().setFromUnitVectors(up,axis.normalize()),at=pos.length;
    contour(rows.map(([t,w,d,light=1,crease=0,x=0,z=0])=>[t*len,x,z,w,d,light,crease]),c,n,power);
    const p=v(0,0,0);
+   // Profiled pieces belong in the same fitted coordinates as inserted
+   // trim. Applying the transform after sweeping keeps detail attached.
+   if(transform)nm.getNormalMatrix(transform);
    for(let i=at;i<pos.length;i+=3){
-    p.fromArray(pos,i).applyQuaternion(q).add(start).toArray(pos,i);
-    p.fromArray(norm,i).applyQuaternion(q).toArray(norm,i);
+    p.fromArray(pos,i).applyQuaternion(q).add(start);
+    if(transform)p.applyMatrix4(transform);
+    p.toArray(pos,i);
+    p.fromArray(norm,i).applyQuaternion(q);
+    if(transform)p.applyNormalMatrix(nm);
+    p.toArray(norm,i);
    }
   }
   function done(){
@@ -311,7 +319,26 @@ export function modelFactory(T,audit,editions={},customArt=null){
    if(inset.length)parent.children.reverse();
    return mesh;
   }
-  return {box,oval,shell,link,profile,contour,sweep,fit,done,accentLayer,insert};
+  // Parametric fabric panels. Adjacent faces share normals but the
+  // separate hem, lining and top stitch can each keep their own colour.
+  function drape(w,h,at,color){
+   const start=pos.length/3,ink=new T.Color(color);
+   const p=(u,t)=>v(...at(u,t));
+   const du=.28/w,dt=.28/h;
+   for(let j=0;j<=h;j++)for(let i=0;i<=w;i++){
+    const u=i/w,t=j/h,[x,y,z,light=1]=at(u,t);
+    const across=p(Math.min(1,u+du),t).sub(p(Math.max(0,u-du),t));
+    const fall=p(u,Math.min(1,t+dt)).sub(p(u,Math.max(0,t-dt)));
+    const n=across.cross(fall).normalize();
+    pos.push(x,y,z);norm.push(n.x,n.y,n.z);
+    rgb.push(ink.r*light,ink.g*light,ink.b*light);
+    if(i&&j){
+     const a=start+(j-1)*(w+1)+i-1;
+     idx.push(a,a+1,a+w+1,a+1,a+w+2,a+w+1);
+    }
+   }
+  }
+  return {box,oval,shell,link,profile,contour,sweep,fit,done,accentLayer,insert,drape};
  }
  // Glove sections follow the knuckle and then taper into a flattened
  // finger pad. The far end overlaps the next pivot through the full curl.
@@ -1051,6 +1078,20 @@ export function modelFactory(T,audit,editions={},customArt=null){
   sweep([0,.012,-.309],[0,.012,-len],[
    [0,.044,.044],[.69,.034,.034],[.741,.029,.029],[.762,.045,.045],
    [.96,.045,.045],[1,.041,.041]],black,12);
+  if(customArt){
+   // The small world prop gets a matching enamel signature and warm inlays.
+   const dye=saltEnamel[key],stripe=dye[1];
+   const edge=0xb6b8ad,slate=0x45535b;
+   sweep([0,.012,-len+.036],[0,.012,-len-.004],
+    [[0,.047,.047,.8],[.16,.051,.051],[.24,.052,.052],[.8,.051,.051],[1,.048,.048]],slate,14);
+   sweep([0,.012,-len-.004],[0,.012,-len-.005],[[0,.039,.039],[1,.036,.036]],0x111921,12);
+   for(const s of [-1,1]){
+    shell(s*(thick*.51+.006),.008,center-span*.21,.007,.063,span*.94,.003,0x29313a);
+    box(s*(thick*.51+.011),.029,center-span*.21,.006,.007,span*.79,stripe);
+    for(let i=0;i<4;i++)box(s*(thick*.51+.011),.003,center+span*(.134-.132*i),.005,.023,.009,i===1?stripe:slate,[-.4,0,0]);
+    for(const j of [0,1])box(s*(thick*.51+.011),-.01,center+span*(.182-.798*j),.006,.009,.009,edge);
+   }
+  }
   for(const t of [.79,.913]){
    const z=-.309-t*(len-.309);
    link([0,.012,z],[0,.012,z-.007],.048,.048,t>.8?steel:tint);
@@ -1065,6 +1106,15 @@ export function modelFactory(T,audit,editions={},customArt=null){
    for(const side of [-1,1]){
     for(let i=0;i<(compact?4:7);i++)box(side*.046,.017,-.333-(front-.373)*i/(compact?4:7),.009,.021,.015,black,[-.32,0,0]);
     box(side*.041,-.016,-.294-(front-.294)*.47,.014,.012,(front-.294)*.81,tint);
+    if(customArt){
+     const n=compact?5:9;
+     for(let j=0;j<n;j++){
+      const z=-.321-(front-.368)*j/(n-1);
+      box(side*.048,.02,z,.012,.027,.009,0x1d282f,[-.31,0,0]);
+      box(side*.05,-.015,z,.006,.009,.014,j%4?0x455760:saltEnamel[key][1]);
+     }
+     box(side*.043,.042,-.303-(front-.323)*.51,.012,.008,front-.358,saltEnamel[key][1]);
+    }
    }
    box(0,.056,-.32,.065,.014,.317,carbon);
    for(let j=0;j<8;j++)box(0,.067,-.296-.021*j,.069,.012,.01,steel);
@@ -1351,7 +1401,7 @@ export function modelFactory(T,audit,editions={},customArt=null){
   }
   outfitDetail(h,{link,box},cap,hood,ally,variant);
   castRegalia(panel,h,ally,variant);
-  if(customArt)frontWardrobe(panel,h,ally,variant);
+  if(customArt){frontWardrobe(panel,h,ally,variant);tailorFront(panel,h,ally,variant);}
   h.done();
   // Each uniform also has a different outline from the rear.
   for(const k of [-1,1]){
@@ -1412,6 +1462,7 @@ export function modelFactory(T,audit,editions={},customArt=null){
    }
    lower.link([x-.044*k,y+.006,z],[x-.053*k,y+.059,z-.054],.039,.035,steel,true);
    castCuffs(lower,k,elbow,wrist,ally,variant);
+   if(customArt)tailorArm(panel,lower,shoulder,elbow,wrist,k,ally,variant);
    lower.done().position.copy(arm.position).multiplyScalar(-1);
   }
 
@@ -1429,6 +1480,7 @@ export function modelFactory(T,audit,editions={},customArt=null){
    a.shell(k*.143,-.148,-.012,.067,.063,.16,.012,trim,[.09,0,k*.075]);
    a.box(k*.179,-.17,-.011,.007,.067,.031,carbon);
    a.link([.081*k,-.055,-.13],[.095*k,-.303,-.11],.009,.011,trim);
+   if(customArt)tailorLeg(a,k,ally,variant,'thigh');
    a.done().scale.set(.929,1,.93);
    const b=batch(knee);
    b.contour([[-.311,.018*k,.042,.136,.15,.75],[-.248,.019*k,.046,.147,.168,1,.04],
@@ -1443,6 +1495,7 @@ export function modelFactory(T,audit,editions={},customArt=null){
    b.box(k*.073,-.009,-.11,.018,.077,.027,trim,[.17,0,.12*k]);
    b.box(k*.076,.013,-.122,.021,.018,.013,band);
    b.box(0,-.057,-.132,.068,.008,.014,trim);
+   if(customArt)tailorLeg(b,k,ally,variant,'shin');
    b.done().scale.set(.881,1,.92);
    const boot=batch(shoe);
    boot.contour([[-.067,0,-.047,.154,.278],[0,0,-.029,.155,.226],[.052,0,.002,.146,.168],[.128,0,.004,.156,.171]],carbon,12,.65);
@@ -1458,6 +1511,7 @@ export function modelFactory(T,audit,editions={},customArt=null){
     boot.box(s*.078,-.008,.04,.008,.04,.029,trim,[.31,0,0]);
     boot.box(s*.082,-.054,-.121,.008,.014,.061,trim);
    }
+   if(customArt)tailorLeg(boot,k,ally,variant,'foot');
    boot.done().scale.set(.882,1,.962);legs.push({hip,knee});
   }
 
@@ -1718,6 +1772,7 @@ export function modelFactory(T,audit,editions={},customArt=null){
   folds.forEach((row,i)=>row.push(drape[i]*side));
   contour(folds,0x47565d,24,.93);
   saltCuff(cuffArt,section,side,radius);
+  tailorWrist(cuffArt,side,radius,section);
   const signed=t=>Math.sign(t)*Math.pow(Math.abs(t),.93);
   for(const a of [.66,.73,2.24,4.03,4.124,5.53]){
    let previous;

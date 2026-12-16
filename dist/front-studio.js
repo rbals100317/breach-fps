@@ -45,7 +45,7 @@ export function saltBake(T,root,width,height,options={}){
     }
   });
   const center=new T.Vector3(),size=new T.Vector3();
-  let f=height*.5/Math.tan(27*Math.PI/180),far=0;
+  let f=height*.5/Math.tan(27*Math.PI/180),far=0,shiftX=0,shiftY=0;
   if(studio){
     if(!bounds.isEmpty()){bounds.getCenter(center);bounds.getSize(size);}
     // Leave room for the closest face at end-on inspection angles.
@@ -56,7 +56,32 @@ export function saltBake(T,root,width,height,options={}){
       // The long focal distance prevents the hands from hiding the face.
       center.set(0,1.401,-.048).applyMatrix4(root.matrixWorld).applyMatrix4(orient);
       f=4.8;far=f*height/.926;
+      // Preserve a close portrait without clipping the crown or gear as
+      // the shoulders turn. Only the bottom is intentionally cropped.
+      let left=0,right=0,top=0;
+      for(const {m,transform} of list){
+        const p=m.geometry.attributes.position;
+        for(let i=0;i<p.count;i++){
+          pt.fromBufferAttribute(p,i).applyMatrix4(transform).sub(center);
+          const k=far/Math.max(.05,f-pt.z);
+          left=Math.min(left,pt.x*k);right=Math.max(right,pt.x*k);top=Math.max(top,pt.y*k);
+        }
+      }
+      const scale=Math.min(1,width*.938/Math.max(1,right-left),height*.66/Math.max(1,top));
+      far*=scale;
+      shiftX=Math.min(width*.469-right*scale,Math.max(0,-width*.469-left*scale));
+      shiftY=Math.max(0,top*scale-height*.464);
     }
+  }
+  // Magnify before rasterization so the viewer reveals actual geometry
+  // and surface texture at every zoom level, including the drag preview.
+  let originX=width*.5+shiftX,originY=height*.5+shiftY;
+  if(studio&&options.frame){
+    const {zoom,x,y}=options.frame;
+    far*=zoom;
+    originX+=width*x+(zoom-1)*shiftX;
+    // The equipment stage is slightly shorter than the turntable.
+    originY+=width*(566/1024)*y+(zoom-1)*shiftY;
   }
   const out=document.createElement('canvas');
   out.width=width;out.height=height;
@@ -71,6 +96,8 @@ export function saltBake(T,root,width,height,options={}){
     const masked=pattern&&metal,crest=paint&&m.name==='Skin relief';
     const film=metal&&attributes.finishCode&&!options.draft?patinaAtlas(T).image.data:null;
     const lens=glass&&uv&&material.isShaderMaterial;
+    const fabric=!options.draft&&!masked&&!vehicle&&!glass&&!metal&&!stamp;
+    const woven=fabric?new Float32Array(position.count*2):null;
     const coords=film?new Float32Array(position.count*2):null;
     let pts=vertexBuffer.get(position);
     if(!pts||!pts.mat.equals(transform)){
@@ -81,7 +108,7 @@ export function saltBake(T,root,width,height,options={}){
         const z=(studio?f:0)-pt.z;
         if(z<.012)continue;
         const inv=1/z,mul=inv*(studio?far:f);
-        p[j]=width*.5+pt.x*mul;p[j+1]=height*.5-pt.y*mul;p[j+2]=inv;
+        p[j]=originX+pt.x*mul;p[j+1]=originY-pt.y*mul;p[j+2]=inv;
         if(stamp&&uv){p[j+6]=uv.getX(i)*inv;p[j+7]=(1-uv.getY(i))*inv;continue;}
         let r=(base?.r??.047)*(color?color.getX(i):1);
         let g=(base?.g??.129)*(color?color.getY(i):1);
@@ -107,6 +134,12 @@ export function saltBake(T,root,width,height,options={}){
         if(vehicle&&!options.draft){
           p[j+6]=(position.getX(i)+position.getZ(i)*.739)*inv;
           p[j+7]=(position.getY(i)+position.getZ(i)*.24)*inv;
+        }
+        if(woven){
+          const u=position.getX(i),v=position.getY(i),w=position.getZ(i);
+          const stride=actor?1:1.8;
+          woven[i*2]=(u+.741*w-.164*v)*stride*inv;
+          woven[i*2+1]=(v-.424*w+.283*u)*stride*inv;
         }
         if(actor&&!options.draft){
           const u=position.getX(i)+position.getZ(i)*.76,v=position.getY(i)-position.getZ(i)*.36;
@@ -136,7 +169,7 @@ export function saltBake(T,root,width,height,options={}){
           for(let k=3;k<=5;k++)p[j+k]=p[j+k]*(.45+.6*sky)+gleam;
         }
       }
-      pts={p,mat:transform};vertexBuffer.set(position,pts);
+      pts={p,mat:transform,weave:woven};vertexBuffer.set(position,pts);
     }
     const p=pts.p,idx=index?.array;
     if(film){
@@ -149,6 +182,8 @@ export function saltBake(T,root,width,height,options={}){
       const a=(idx?idx[k]:k)*8,b=(idx?idx[k+1]:k+1)*8,c=(idx?idx[k+2]:k+2)*8;
       const iz=p[a+2],bz=p[b+2],cz=p[c+2];
       const finish=film?attributes.finishCode.getX(a>>3):0;
+      const isVisor=actor&&visor?.getX(a>>3)>.5;
+      const weave=pts.weave;
       if(!iz||!bz||!cz)continue;
       const ax=p[a],ay=p[a+1],bx=p[b],by=p[b+1],cx=p[c],cy=p[c+1];
       const left=Math.max(0,Math.ceil(Math.min(ax,bx,cx)-.5)),right=Math.min(width-1,Math.floor(Math.max(ax,bx,cx)-.5));
@@ -173,10 +208,28 @@ export function saltBake(T,root,width,height,options={}){
             for(let l=0;l<3;l++)pixels[j+l]+=(stamp.rgba[t+l]-pixels[j+l])*mix;
             continue;
           }
-          depth[i]=d;surface[i]=metal||vehicle?2:glass?3:1;
+          depth[i]=d;surface[i]=glass||isVisor?3:metal||vehicle?2:1;
           pixels[j]=p[a+3]*w+p[b+3]*u+p[c+3]*v;
           pixels[j+1]=p[a+4]*w+p[b+4]*u+p[c+4]*v;
           pixels[j+2]=p[a+5]*w+p[b+5]*u+p[c+5]*v;
+          if(weave){
+            const U=(weave[a>>2]*w+weave[b>>2]*u+weave[c>>2]*v)/d;
+            const V=(weave[(a>>2)+1]*w+weave[(b>>2)+1]*u+weave[(c>>2)+1]*v)/d;
+            if(isVisor){
+              const strip=Math.max(0,1-Math.abs(V-.195-.154*U)*402);
+              const ray=Math.max(0,1-Math.abs(U+.74*V-.066)*82);
+              const reflection=37*strip+41*ray;
+              pixels[j]+=reflection*.74;pixels[j+1]+=reflection*.93;pixels[j+2]+=reflection;
+            }else{
+              // Warp and weft are measured in the rigid part's coordinates.
+              const u0=U*312,v0=V*327,stitch=Math.sin(u0*4.29)*Math.sin(v0*3.47);
+              const noise=(((Math.floor(u0)^Math.imul(Math.floor(v0),173))*17133767)>>>23)/512-.5;
+              const patch=Math.sin(47*U+1.53*Math.cos(52*V))+.58*Math.sin(91*V)+.45*Math.sin(94*U+31*V);
+              const bright=actor&&Math.abs(pixels[j+2]-pixels[j])<90;
+              const wear=(bright?(patch>.71?-.1:patch<-.68?.064:0):0)+.054*noise+.052*stitch;
+              for(let k=0;k<3;k++)pixels[j+k]*=1+wear;
+            }
+          }
           if(vehicle&&!options.draft){
             const U=(p[a+6]*w+p[b+6]*u+p[c+6]*v)/d,V=(p[a+7]*w+p[b+7]*u+p[c+7]*v)/d;
             // Dried silt along the lower hull, less wear on the glass.
@@ -215,7 +268,7 @@ export function saltBake(T,root,width,height,options={}){
             const gain=finish===7?.52:finish===3?.78:finish===5?1.119:finish===4?1.13:.964;
             const fibre=finish===1?Math.sin(u0*.91+4*Math.sin(v0*.019))*12:0;
             const knit=finish===6&&((u0+.7*v0)&7)<3&&((u0-.7*v0)&7)<3?21:0;
-            const patina=luma*(hardware?1:.55)+mark+fibre+knit;
+            const patina=luma*(hardware?.78:.49)+mark*.86+fibre*.84+knit*.79;
             pixels[j]=pixels[j]*gain+patina;pixels[j+1]=pixels[j+1]*gain+patina;
             pixels[j+2]=pixels[j+2]*gain+patina+(finish===5?7:0);
           }else if(lens){
@@ -237,25 +290,44 @@ export function saltBake(T,root,width,height,options={}){
     }
   }
   if(studio&&options.draft){ctx.putImageData(img,0,0);return out;}
-  const offsets=[-1,1,-width,width,-width*3+2,width*3-2,3+width,-3-width,-width*7+3,6+width*4];
-  const origin=pixels.slice();
-  // Contact creases and tiny fibres stay locked to the cached artwork.
+  // Depth-aware contact shading. Work in opposite pairs to distinguish a
+  // smooth sloping panel from a recessed edge. Outside the crop is sky.
+  const offsets=[1,width,2+width,1-2*width,4+3*width,3-4*width,10-2*width,2+10*width,13+10*width,10-13*width];
+  const origin=pixels.slice(),limit=vehicle?.083:actor?.094:.159;
   for(let y=y0;y<=y1;y++)for(let x=x0,i=y*width+x;x<=x1;x++,i++){
     const z=depth[i];if(!z)continue;
-    const j=i*4,cloth=surface[i]===1;
+    const j=i*4,cloth=surface[i]===1,glass=surface[i]===3;
+    const room=Math.min(x,y,width-x-1,height-y-1);
+    const count=room>=13?10:room>=10?8:room>=4?6:room>=2?4:room>=1?2:0;
     let ao=0,edge=0;
-    for(let k=0;k<offsets.length;k++){
-      const delta=(depth[i+offsets[k]]-z)/z;
-      if(delta>.002&&delta<.25)ao+=Math.min(1,delta*58);
-      if((k===0||k===2)&&delta<-.004)edge++;
+    for(let k=0;k<count;k++){
+      const n=offsets[k];
+      const a=depth[i+n]/z-1,b=depth[i-n]/z-1;
+      const weight=k<4?1:k<8?.81:.59;
+      const ramp=k<4?.00091:.0023;
+      const close=a>ramp&&a<limit?a:0,back=b>ramp&&b<limit?b:0;
+      // Remove the plane gradient only for locally continuous surfaces.
+      const bend=Math.max(0,close+back+(a<0&&a>-.011?a:0)+(b<0&&b>-.011?b:0));
+      ao+=weight*Math.min(1,bend*(k<4?131:61));
+      if(k<2&&b<-.0037)edge+=b<-.25?.63:1;
     }
     const rnd=(Math.imul((x*173)^Math.imul(y,1361),1597334677)>>>24)/255;
-    const grain=(rnd-.5)*(cloth?14:surface[i]===3?4:7)+(cloth?((x+2*y)&3)*3-5:0);
-    const line=edge*(cloth?7:vehicle?24:18)*(rnd+.58);
+    const grain=(rnd-.5)*(cloth?7:glass?2:4);
+    const line=edge*(cloth?6:vehicle?17:13)*(rnd+.61);
+    const contact=1-ao*(glass?.025:cloth?.056:.059);
+    const inner=room>0,lo=inner?i-1:i,hi=inner?i+1:i;
+    const up=inner?i-width:i,down=inner?i+width:i;
+    const open=+!depth[lo]+ +!depth[hi]+ +!depth[up]+ +!depth[down];
+    // Single-pixel details remain visible. Smooth stair steps along a
+    // diagonal without leaking pixels from the far edge of a cropped view.
+    if(open)pixels[j+3]=255-Math.min(119,open===1?32:open*43);
+    const contrast=Math.max(Math.abs(origin[lo*4+1]-origin[hi*4+1]),Math.abs(origin[up*4+1]-origin[down*4+1]));
+    const smooth=inner&&!open&&contrast>48;
     for(let k=0;k<3;k++){
-      let value=origin[j+k];
-      if(edge&&x>0&&y>0)value=.73*value+.135*(origin[j+k-4]||value)+.135*(origin[j+k-width*4]||value);
-      pixels[j+k]=printLight(value*(1-.047*ao)+grain+line);
+      const base=origin[j+k];
+      const value=smooth?base*.80+.05*(origin[lo*4+k]+origin[hi*4+k]+origin[up*4+k]+origin[down*4+k]):base;
+      const tint=(k===2?2:k===0?.85:1.04)*Math.min(1,ao*.26);
+      pixels[j+k]=printLight((value-84)*1.062*contact+84*contact+grain+line+tint);
     }
   }
   if(studio){ctx.putImageData(img,0,0);return out;}

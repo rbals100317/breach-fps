@@ -1,3 +1,4 @@
+import {createPlayGuard} from './play-guard.js';
 import {cameraKick} from './feedback.js';
 import {createCasings,projectBrass} from './casings.js';
 import {stageMeter} from './awakening.js';
@@ -33,6 +34,7 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
  foreground.add(new T.HemisphereLight(0xdff5ff,0x9eb2c1,2),keyLight,rim,rig);
  let storage;try{storage=globalThis.localStorage;}catch{}
  const records=practiceRecords(storage);
+ const guard=createPlayGuard();
  let screen='closed',mode='still',round,court,equipment,chosen,side;
  let yaw=0,pitch=0,x=0,z=0,width=6.6,height=2.44,age=-1,clock=0,count=0,burst=0;
  let mouseLook=false,wasLocked=false,previewClock=0,progress=0,lastCue=-1;
@@ -82,7 +84,7 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
   if(locked())document.exitPointerLock();
  }
  function panel(which){
-  screen=which;
+  screen=which;guard.set(which==='play'||which==='paused',which==='play');
   const play=which==='play',ready=which==='setup';
   ui.classList.toggle('running',play);
   $('rangeDeck').hidden=!ready;
@@ -101,7 +103,7 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
   $('rangeGear').value=WEAPONS[key]?key:$('loadout').value;show('menu',false);show('practice');setup();
  }
  function close(){
-  casings.clear();fx.clear();screen='closed';release();equipment?.g.removeFromParent();equipment=null;court.clear();
+  casings.clear();fx.clear();guard.set(false);screen='closed';release();equipment?.g.removeFromParent();equipment=null;court.clear();
   show('practice',false);show('menu');$('openRange').focus({preventScroll:true});
  }
  function mark(px,py){
@@ -225,7 +227,7 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
    return;
   }
   if(screen!=='play')return;
-  if(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','ControlLeft','KeyC','Space'].includes(e.code)){
+  if(['KeyW','KeyA','KeyS','KeyD','ShiftLeft','KeyC','Space'].includes(e.code)){
    e.preventDefault();held.add(e.code);
    if(!e.repeat&&mouseLook)stride.press(e.code);
   }
@@ -324,5 +326,5 @@ export function createPractice(T,renderer,kit,$,show,settings,fx,tone,chime){
     return [Math.round((p.x+1)*innerWidth/2),Math.round((1-p.y)*innerHeight/2)];
    })};
  }
- return {open,get active(){return screen!=='closed'},keyboard,render,snapshot};
+ return {open,get playing(){return screen==='play';},get active(){return screen!=='closed'},keyboard,render,snapshot};
 }

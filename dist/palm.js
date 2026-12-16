@@ -53,6 +53,17 @@ export function supportGlove(T,parent,key,front,grip,tools){
   const z=-.024+j*.007;
   skin.box(patch-.001-.0003*j,-.032+j*.0007,z,.002,.0015,.0038,stitch,[-.12,0,0]);
  }
+ // A curved reinforced strip and segmented ribs sewn into the back.
+ skin.drape(12,7,(u,t)=>{
+  const a=2*u-1,b=2*t-1;
+  return [patch-.004-.006*(1-a*a)-.0035*(1-b*b),-.014+.017*b,-.031+.068*u+.0035*b,.82+.18*Math.cos(a*4)];
+ },slate);
+ for(let j=0;j<4;j++){
+  const z=-.027+j*.016,x=patch-.011-.002*Math.sin(j);
+  skin.sweep([x,-.027,z],[x-.001,.003,z+.003],[[0,.003,.008,.56],[.19,.007,.013],[.81,.008,.013,1.12],[1,.003,.009,.8]],ink,8,.64);
+  skin.box(x-.0039,-.009,z+.002,.0017,.015,.0038,j===2?ochre:trim,[.27,0,0]);
+ }
+ for(let j=0;j<8;j++)skin.box(patch-.008,.005,-.026+j*.008,.002,.0014,.004,stitch);
  // An arched row of four pads moves with the palm. The finger sections
  // can still flex beneath them without opening a seam at the root.
  for(let j=0;j<4;j++){

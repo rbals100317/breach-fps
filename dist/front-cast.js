@@ -10,21 +10,22 @@ export class SaltCast {
     this.box={x:0,y:0,z:0,w:.88,h:1.24,d:.88};
     this.order=new Float64Array(FRONT_ROSTER.total);
   }
-  prime(i){
+  prime(i,software=false){
     if(this.primed?.has(i))return;
     (this.primed??=new Set()).add(i);
     const proxies=[],a=this.getKit().bot(i,i<3,proxies);
     // No raycasting in Frontline. Remove the hidden classic proxies.
     for(const m of proxies)m.removeFromParent();
+    if(software)a.g.traverse(m=>{if(m.isMesh&&m.geometry?.attributes?.color)clothPart(m.geometry);});
     a.g.visible=false;this.slots.set(-1-i,a);
   }
-  draw(game,cam,sight,quality,scale){
+  draw(game,cam,sight,quality,scale,fallback=false){
     const {list,box,active,slots,order}=this;
     const low=quality==='low'||scale<.81;
-    const budget=low?2:quality==='ultra'?6:4;
-    const range=low?19:quality==='ultra'?48:33;
+    const budget=fallback?low||cam.overview?0:quality==='ultra'?2:1:low?2:quality==='ultra'?6:4;
+    const range=fallback?quality==='ultra'?10:quality==='high'?8:5:low?19:quality==='ultra'?48:33;
     list.length=0;
-    for(const a of game.actors){
+    if(budget)for(const a of game.actors){
       if(!a.alive||a.car||a.launcher||a===game.player)continue;
       box.x=a.x;box.y=a.y+a.jump+1;box.z=a.z;
       const r2=(a.x-cam.x)**2+(box.y-cam.y)**2+(a.z-cam.z)**2;
@@ -79,6 +80,83 @@ export class SaltCast {
   }
 }
 
+
+// On machines without WebGL the nearby cast still uses the authored
+// moving joints. Cache topology and albedo by shared geometry, then feed
+// only front-facing triangles to the existing depth-tested raster stream.
+const clothBuffers=new WeakMap();
+function clothPart(geometry){
+  if(clothBuffers.has(geometry))return clothBuffers.get(geometry);
+  const {position,color,visor,normal}=geometry.attributes;
+  if(!position||!color||!normal||!geometry.index)return null;
+  const points=position.array,order=geometry.index.array;
+  const world=new Float32Array(points.length),normals=normal.array;
+  const albedo=new Uint8Array(order.length),glass=new Uint8Array(order.length/3);
+  for(let k=0;k<order.length;k+=3){
+    const a=order[k],b=order[k+1],c=order[k+2];
+    for(let s=0;s<3;s++){
+      const v=(color.array[a*3+s]+color.array[b*3+s]+color.array[c*3+s])/3;
+      albedo[k+s]=Math.min(255,Math.round(255*Math.pow(Math.max(0,v),.4545)));
+    }
+    if(visor&&visor.getX(a)>.5)glass[k/3]=1;
+  }
+  const result={points,order,world,normals,albedo,glass};
+  clothBuffers.set(geometry,result);
+  return result;
+}
+function clothStream(mesh,m,eye){
+  if(!mesh.isMesh||!mesh.material.visible||mesh.material.opacity<.06)return;
+  const part=clothPart(mesh.geometry);
+  if(!part)return;
+  const {points:p,order,world:q,normals:n,albedo:col,glass}=part;
+  const r=mesh.matrixWorld.elements,mirror=mesh.matrixWorld.determinant()<0?-1:1;
+  // Camera-relative coordinates keep tiny details stable at the edge of
+  // the map. Normalize each joint axis before computing its light.
+  const x=r[12]-eye.x,y=r[13]-eye.y,z=r[14]-eye.z;
+  for(let j=0;j<p.length;j+=3){
+    const a=p[j],b=p[j+1],c=p[j+2];
+    q[j]=a*r[0]+b*r[4]+c*r[8]+x;
+    q[j+1]=a*r[1]+b*r[5]+c*r[9]+y;
+    q[j+2]=a*r[2]+b*r[6]+c*r[10]+z;
+  }
+  const lx=(r[0]*.39+r[1]*.78+r[2]*.47)/(Math.hypot(r[0],r[1],r[2])||1);
+  const ly=(r[4]*.39+r[5]*.78+r[6]*.47)/(Math.hypot(r[4],r[5],r[6])||1);
+  const lz=(r[8]*.39+r[9]*.78+r[10]*.47)/(Math.hypot(r[8],r[9],r[10])||1);
+  m.reserve(m.count+order.length/3);
+  const xyz=m.xyz,rgb=m.rgb;
+  for(let j=0;j<order.length;j+=3){
+    const a=order[j]*3,b=order[j+1]*3,c=order[j+2]*3;
+    const u=q[b]-q[a],v=q[b+1]-q[a+1],w=q[b+2]-q[a+2];
+    const U=q[c]-q[a],V=q[c+1]-q[a+1],W=q[c+2]-q[a+2];
+    const normalX=v*W-V*w,normalY=w*U-W*u,normalZ=u*V-U*v;
+    const facing=normalX*q[a]+normalY*q[a+1]+normalZ*q[a+2];
+    if(facing*mirror>=0)continue;
+    const off=m.count++*3;
+    let o=off*3;
+    xyz[o++]=q[a]+eye.x;xyz[o++]=q[a+1]+eye.y;xyz[o++]=q[a+2]+eye.z;
+    xyz[o++]=q[b]+eye.x;xyz[o++]=q[b+1]+eye.y;xyz[o++]=q[b+2]+eye.z;
+    xyz[o++]=q[c]+eye.x;xyz[o++]=q[c+1]+eye.y;xyz[o]=q[c+2]+eye.z;
+    const side=((n[a]+n[b]+n[c])*lx+(n[a+1]+n[b+1]+n[c+1])*ly+(n[a+2]+n[b+2]+n[c+2])*lz)/3;
+    const sky=glass[j/3]?Math.max(0,side+.13):0;
+    const light=.85+.36*side+.21*sky;
+    rgb[off]=Math.min(255,col[j]*light+sky*28);
+    rgb[off+1]=Math.min(255,col[j+1]*light+sky*68);
+    rgb[off+2]=Math.min(255,col[j+2]*light+sky*84);
+  }
+}
+export function stitchCloth(cast,stream,eye){
+  if(!cast?.active.size)return;
+  for(const id of cast.active){
+    const {owner,g}=cast.slots.get(id);
+    if(!stream.softContact&&owner.jump<.1){
+      stream.setOrigin(owner.x,owner.y,owner.z,owner.yaw);
+      stream.cone(-.075,.012,0,.398,.403,.009,0x373e43,10);
+    }
+    g.updateWorldMatrix(true,true);
+    g.traverseVisible(part=>clothStream(part,stream,eye));
+  }
+}
+
 // Tapered sleeves and hinged legs for the lightweight mesh. The axes here
 // are local to the actor, so the same gait works in either direction.
 function saltSegment(m,x,y,z,X,Y,Z,r,R,color){
@@ -110,14 +188,79 @@ function castShell(m,x,y,w,d,h,top,shift,c){
   if(!m.eye||m.eyeY>y+h)for(let i=1;i<7;i++)m.tri(rim[0],rim[i],rim[i+1],c,1.15);
 }
 
-export function saltOperator(m,a,fine){
+// Silhouette cues shared with the six detailed uniforms. A short fluted
+// ring reads at medium range and avoids drawing hundreds of tiny stitches.
+function castCollar(m,x,y,v,style){
+  const n=12,cap=v===0,heavy=v===2;
+  const radius=heavy?.277:.366;
+  let p,q,r;
+  for(let i=0;i<=n;i++){
+    const a=2*Math.PI*i/n,A=Math.cos(a),B=Math.sin(a);
+    const fold=1+(i%2?.041:-.024);
+    const h=y+1.404+.023*Math.abs(B)+(cap?.022:0)+A*.03-(i%2?.008:0);
+    const P=m.pos(x+.149*A,y+1.508+.017*B,.166*B);
+    const Q=m.pos(x+A*(A<0?.309:.252)*fold,h,B*radius*fold);
+    const R=m.pos(x+A*(A<0?.314:.257)*fold,h-.025,B*radius*fold);
+    if(i>0){
+      const shade=.96+.19*(A*m.cos-B*m.sin)+.082*(i%2);
+      m.quad(p,q,Q,P,heavy?style.vest:style.suit[v],shade);
+      m.quad(q,r,R,Q,heavy?style.trim:style.accent,shade);
+    }
+    p=P;q=Q;r=R;
+  }
+}
+function castClose(m,a,variant,y,lean,head,rear,packY){
+  const style=CAST_COLORS[a.team],{band,edge,pack,trim,vest,accent}=style;
+  const dark=0x17232b;
+  castShell(m,head-.016,y+1.736,.144,.146,.069,.63,-.007,pack);
+  // Rimmed visor or an angular, flared hood.
+  for(const s of [-1,1]){
+    if(variant===1){
+      m.beam([head+.125,1.678+y,s*.095],[head+.114,1.489+y,s*.118],.029,pack);
+      m.beam([head+.137,1.669+y,s*.09],[head+.13,1.521+y,s*.093],.006,trim);
+      m.beam([head+.143,1.597+y,s*.026],[head+.166,1.599+y,s*.075],.008,dark);
+    }else{
+      m.box(head+.139,1.699+y,.071*s,.067,.067,.109,dark);
+      m.box(head+.177,1.706+y,.071*s,.012,.034,.079,accent);
+      m.box(head+.183,1.717+y,.066*s,.008,.01,.054,edge);
+      m.beam([head+.137,1.678+y,s*.122],[head-.08,1.686+y,s*.131],.019,vest);
+      m.beam([head+.149,1.547+y,s*.067],[head+.065,1.605+y,s*.146],.017,pack);
+    }
+    m.box(head+.157,1.526+y,.096*s,.036,.086,.038,s===1?pack:vest);
+    m.box(head+.18,1.526+y,.096*s,.013,.024,.027,accent);
+    m.box(lean+.053,1.359+y,s*.375,.095,.074,.019,vest);
+    m.box(lean+.066,1.363+y,s*.387,.051,.029,.009,band);
+    // Buckles and the raised shoulder seam.
+    m.beam([lean+.022,1.47+y,s*.152],[lean+.123,1.423+y,s*.247],.012,trim);
+    m.box(lean+.214,1.296+y,.152*s,.067,.067,.053,dark);
+    m.box(lean+.251,1.296+y,.152*s,.018,.042,.034,trim);
+    m.box(lean+.263,1.295+y,.152*s,.012,.021,.022,dark);
+    m.box(.042,.963+y,.242*s,.113,.148,.086,pack);
+    m.box(.042,.998+y,.294*s,.112,.037,.017,trim);
+    m.box(rear-.054,packY,.128*s,.025,.296,.032,dark);
+    m.box(rear-.073,packY+.085,.128*s,.014,.042,.051,trim);
+    m.box(rear-.071,packY-.071,.128*s,.011,.036,.026,accent);
+  }
+  if(variant===2){
+    m.box(rear+.058,packY+.222,0,.146,.114,.262,trim);
+    for(const s of [-1,1])m.box(rear+.058,packY+.222,s*.071,.154,.121,.026,vest);
+  }else if(variant===0){
+    m.beam([rear-.047,packY+.095,-.125],[rear+.099,packY+.318,.193],.029,accent);
+    m.box(rear-.059,packY-.02,0,.044,.116,.216,vest);
+    m.box(rear-.083,packY-.046,0,.014,.047,.049,trim);
+  }else{
+    for(const s of [-1,1])m.beam([rear-.034,packY+.114,0],[rear+.099,packY+.196,s*.261],.023,band);
+  }
+}
+
+export function saltOperator(m,a,fine,tailored=false){
   const variant=a.id%3,style=CAST_COLORS[a.team];
   const {vest,pants,band,trim,edge,pack,lens,accent}=style,cloth=style.suit[variant],gear=0x1b2530;
   const dy=a.crouch?-.407:0,speed=Math.min(1,a.move*.19),phase=Math.sin(a.step);
   const y=dy+.024*Math.sin(a.step*2)*speed,lean=.081*speed-dy*.213;
   const head=lean+.032,h=1.46+y;
   m.setOrigin(a.x,a.y+a.jump,a.z,a.yaw);
-  if(fine&&a.jump<.1)m.cone(-.093,.014,-.026,.421,.427,.007,0x353c3d,8);
+  if(fine&&!m.softContact&&a.jump<.1)m.cone(-.093,.014,-.026,.421,.427,.007,0x353c3d,8);
   if(fine){
     castShell(m,0,.814+y,.154,.235,.195,.86,.018,pants);
     castShell(m,.01,.969+y,.161,.223,.41,1.23,lean,vest);
@@ -137,6 +280,7 @@ export function saltOperator(m,a,fine){
       for(const s of [-1,1])m.beam([lean-.255,1.39+y,0],[lean-.204,1.438+y,s*.166],.016,band);
     }
     castShell(m,lean,1.407+y,.158,.211,.079,.82,.024,pack);
+    castCollar(m,lean,y,variant,style);
     m.box(head+.12,1.52+y,0,.072,.092,.138,vest);
     m.box(head+.164,1.526+y,0,.026,.023,.092,trim);
     m.beam([lean-.177,1.36+y,-.136],[lean-.236,1.762+y,-.177],.011,gear);
@@ -168,6 +312,18 @@ export function saltOperator(m,a,fine){
     m.beam([head+.115,1.533+y,s*.051],[head+.036,1.595+y,s*.146],.014,trim);
     m.box(knee+.088,.489+dy*.46,.157*s,.086,.162,.144,gear);
     m.box(knee+.133,.495+dy*.46,.157*s,.018,.103,.119,0x52616b);
+    if(tailored){
+      const kneeY=.495+dy*.46;
+      m.box(knee+.146,kneeY,.157*s,.012,.033,.078,accent);
+      m.box(knee*.68,kneeY*.68+(.91+y)*.32,.241*s,.191,.17,.078,pack);
+      m.box(knee*.68,kneeY*.68+(.91+y)*.32+.043,.29*s,.182,.047,.029,vest);
+      m.box(knee*.68,kneeY*.68+(.91+y)*.32+.025,.308*s,.035,.038,.007,trim);
+      m.box(foot+.089,up+.135,.166*s,.142,.092,.146,0x363e43);
+      for(let j=0;j<3;j++)m.box(foot+.126-.026*j,up+.17+.013*j,.166*s,.013,.014,.122,trim);
+      saltSegment(m,elbow,1.116+y,s*.305,(elbow+(s===1?.31:.541))*.5,1.215+y,s*.194,.123,.119,pack);
+      saltSegment(m,(elbow+(s===1?.31:.541))*.5,1.215+y,s*.194,s===1?.31:.541,1.314+y,s*.084,.112,.088,gear);
+      m.box((elbow+(s===1?.31:.541))*.5,1.21+y,s*.258,.094,.069,.076,accent);
+    }
     m.box(foot+.048,.026+up,.166*s,.295,.046,.17,0x111b22);
     m.box(head,1.612+y,.157*s,.117,.137,.054,gear);
     m.box(head,1.621+y,.186*s,.067,.037,.009,band);
@@ -181,6 +337,7 @@ export function saltOperator(m,a,fine){
   const packY=y+(variant===0?1.135:1.227),rear=-.299+lean*.65;
   m.box(rear+.083,packY,0,.188,variant===0?.292:.392,.356,pack);
   m.box(rear-.017,packY+.098,0,.025,.053,.262,band);
+  if(fine&&tailored)castClose(m,a,variant,y,lean,head,rear,packY);
   if(a.launcher){
     // A low-cost silhouette in the moving stream, including the charge tell.
     const bar=(x,l,r,c)=>m.beam([x,1.48+y,.192],[x+l,1.48+y,.192],r,c);

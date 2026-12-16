@@ -86,6 +86,14 @@
 .fr-selection button:hover b{color:var(--aqua)}
 #front .fr-main{justify-content:space-between;flex:none;width:clamp(240px,23vw,420px);height:clamp(52px,7.4vh,74px);padding:0 25px;background:var(--sun);color:#152633;font-weight:900;font-size:19px;box-shadow:0 6px 26px #0002}
 #front .fr-main:hover{background:#ffe0a3}
+#frRecover[hidden]{display:none}
+#frRecover{flex:none;display:grid;place-content:center start;gap:4px;height:clamp(52px,7.4vh,74px);padding:0 clamp(16px,2.4vw,40px);text-align:left;border:1px solid var(--aqua);background:#103b47;color:var(--aqua)}
+#frRecover strong{font-size:17px;font-weight:900}
+#frRecover small{font-size:12px;color:#c5e6e7;white-space:nowrap}
+#frRecover:hover,#frRecover:focus-visible{background:#195966}
+#front #frRecover:not([hidden])+#frontPlay{flex:0 1 164px;min-width:109px;gap:8px;padding-inline:15px;font-size:16px}
+@media(max-width:1020px){#front .fr-launch:has(#frRecover:not([hidden])) .fr-selection button:nth-child(n+3){display:none}}
+@media(max-width:700px){#frRecover{flex:1;height:48px;padding:0 12px}#front .fr-launch:has(#frRecover:not([hidden])){gap:10px}}
 .fr-main span{font:800 11px Arial;letter-spacing:1px}
 .fr-pane>h2{margin:9px 0 22px;font-size:clamp(30px,4.3vh,54px);line-height:1.28;letter-spacing:-1.5px}
 .fr-vehicles{margin-top:0}
@@ -256,10 +264,17 @@
 .fr-lightbox footer{background:#071b2ade;border-top:1px solid var(--line);font-size:13px;color:var(--mist)}
 .fr-lightbox footer>span,#frSpinReset{flex:1;white-space:nowrap}
 .fr-lightbox footer div button{font-size:19px;padding:0}
-#frSpinReset{flex:none;margin-left:clamp(0px,5vw,83px)}
+#frSpinReset{flex:none;margin-left:0}
+#frMagnification{color:var(--aqua);min-width:45px;text-align:center;font:700 15px Arial}
+.fr-lightbox footer>span{line-height:1.55;font-size:12px}
+#frSpinPan{font-size:13px;width:51px}
+#frSpinPan[aria-pressed=true]{color:#10232c;background:var(--aqua)}
+#frSpinPan[aria-disabled=true]{opacity:.5;cursor:default}
+@media(max-width:930px){.fr-lightbox footer>span{display:none}.fr-lightbox footer{justify-content:center;flex-wrap:wrap}}
 #frDegrees{color:var(--aqua);width:50px;text-align:center;font:700 18px Arial}
 #frSpin{display:block;width:min(96%,calc((100dvh - 205px) * 1.809));min-width:min(310px,100%);height:auto;margin:10px auto;touch-action:none;cursor:grab;filter:drop-shadow(0 13px 12px #06141e77)}
 #frSpin:active{cursor:grabbing}
+#frSpin[data-pan=true]{cursor:move}
 @media(max-width:720px){
  .fr-lightbox footer>span{display:none}
  #frSpinReset{margin:0}

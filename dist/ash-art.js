@@ -1,3 +1,4 @@
+import {villageSheet,villageFacade,villageWindow,villageTree,villageTiles,villageTufts} from './front-village.js';
 import {frontRidge} from './front-earth.js';
 import {saltRandom} from './saltwind.js';
 import {coastNoise} from './front-coast.js';
@@ -151,6 +152,7 @@ export function ashAtlas(make){
     }
     ctx.restore();
   }
+  villageSheet(ctx);
   return sheet;
 }
 function ashPlank(m,index){
@@ -247,7 +249,7 @@ function ashHouse(m,b,fine,broken=false){
       if(style==='chapel'){m.box(0,h+.43,0,.24,2.57,.23,beam);m.box(0,h+.8,0,.28,.24,1.68,beam);}
     }else{
       for(const s of [-1,1]){
-        m.quad(m.pos(-l,top,s*t),m.pos(l,top,s*t),m.pos(l,h,0),m.pos(-l,h,0),roof,s===1?1.16:.77);
+        villageTiles(m,b,l,t,top,s);
         m.tri(m.pos(s*w*.5,top,-d/2),m.pos(s*w*.5,top,d/2),m.pos(s*w*.5,h,0),stone,.87);
       }
       if(fine){
@@ -275,10 +277,11 @@ function ashHouse(m,b,fine,broken=false){
       m.quad(p(3,1.32),p(11,1.86),p(11,1.979),p(3,1.431),0x704f36);
     }
   }
-  if(!fine&&!tower)return;
   for(let k=0;k<4;k++){
     m.setOrigin(x,y,z,k*Math.PI*.5);
     const W=k%2?d:w,D=(k%2?w:d)*.5;
+    villageFacade(m,b,k,W,D,top,fine,broken);
+    if(!fine&&!tower)continue;
     m.box(0,top-.15,D,W+.12,.32,.21,beam);
     if(fine){
       m.box(0,.37,D,W,.74,.18,0x685e54);
@@ -290,6 +293,7 @@ function ashHouse(m,b,fine,broken=false){
       const door=!tower&&(k%2===0)&&i===Math.floor(n/2);
       const v=door?1.55:sy;
       m.box(u,v,D+.06,door?2.18:1.24,door?3.15:tower?3:1.79,.18,door?beam:0x25282a);
+      if(fine&&!broken)villageWindow(m,u,v,D,door,tower,(b.paint+i+k)%3===1,i+2*k+b.paint);
       if(fine&&!door){
         m.box(u,v,D+.18,.09,tower?3:1.76,.08,beam);
         m.box(u,v,D+.18,1.3,.1,.09,beam);
@@ -334,14 +338,8 @@ function ashTree(m,map,q,fine){
       const side=i%2?1:-1,k=h*(.27+i*.111);
       m.beam([0,k,0],[h*.158*side,k+h*.13,(i%3-1)*h*.12],fine?.11:.14,c);
     }
-  }else{
-    const ink=tone<.29?0x736935:tone<.76?0x535734:0x624734;
-    m.cone(0,h*.39,0,h*.21,h*.04,h*.61,ink,fine?6:4);
-    if(fine){
-      m.cone(0,h*.29,0,h*.246,h*.13,h*.33,ink,6);
-      m.cone(0,h*.68,0,h*.176,0,h*.44,ink,6);
-    }
   }
+  villageTree(m,q,fine);
 }
 
 // Near-only trench furnishings share the board atlas. The same excavation
@@ -437,6 +435,7 @@ function ashProps(map,t,Mesh,runs){
     m.setOrigin(x,y,z,rnd()*6.28);
     if(i%5===0){m.cone(0,-.09,0,.13+rnd()*.23,.09,.17+rnd()*.13,0x796b55,4);continue;}
     const h=.17+rnd()*.58;
+    if(i%3!==0){villageTufts(m,i,h);continue;}
     for(let j=-1;j<=1;j++){
       const u=j*.11;
       m.tri(m.pos(u-.1,-.09,0),m.pos(u+.09,-.08,.08),m.pos(u+j*.13+.07,h*(1-.18*j*j),0),[0xb5934e,0x7e723e,0x958447][j+1]);

@@ -30,7 +30,7 @@ test('A crouch tap after sprint starts one friction-limited slide, without chain
  down('KeyC');assert.ok(!step().sliding);
  stride.reset();
  const sprint=driver();sprint.down('KeyW');sprint.down('ShiftLeft');sprint.step(22);
- sprint.down('ControlLeft');const initial=sprint.a.move;
+ sprint.down('KeyC');const initial=sprint.a.move;
  const f=sprint.step();assert.ok(f.sliding&&f.justSlid&&f.speed<=initial);
  const start=sprint.a.z;
  let last=f.speed,starts=0;

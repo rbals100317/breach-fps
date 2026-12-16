@@ -71,6 +71,49 @@ export class SaltShade {
       }
     }
   }
+  // A disturbed patch replaces road paint and markings with exposed
+  // material. Keep a clean copy of just the edited cells so rebuilding
+  // a shadow never blends soil into itself, even over multiple rounds.
+  prepareSoil(map,dirty){
+    if(!this.raster||!map.earth)return [];
+    const {tex,tw}=this.raster,earth=map.earth,scale=tw/1600,width=scale*10;
+    const cache=this.earthCache??=new Map(),changed=[];
+    for(const [id,cell] of cache){
+      const {x,z,base,clean}=cell;
+      const exists=earth.cells.has(id);
+      if(exists&&cell.stamp===earth.versions[id]&&!dirty.some(b=>x<b.x+b.w&&x+10>b.x&&z<b.z+b.d&&z+10>b.z))continue;
+      for(let j=0;j<width;j++)
+        tex.set(clean.subarray(j*width,(j+1)*width),base+tw*j);
+      if(!exists)cache.delete(id);
+      else{cell.stamp=earth.versions[id];changed.push(cell);}
+    }
+    for(const [id] of earth.cells){
+      if(cache.has(id))continue;
+      const x=id%160*10,z=Math.floor(id/160)*10;
+      const cell={id,x,z,stamp:earth.versions[id],base:(x+tw*z)*scale,clean:new Uint32Array(width*width)};
+      cache.set(id,cell);changed.push(cell);
+    }
+    return changed;
+  }
+  paintSoil(map,{x,z,base,clean}){
+    const {tex,tw,curve}=this.raster,scale=tw/1600,width=scale*10;
+    const color=map.desert?[158,119,84]:map.trench?[111,88,66]:[125,103,74];
+    const red=curve?.[color[0]]??color[0],green=curve?.[256+color[1]]??color[1],blue=curve?.[512+color[2]]??color[2];
+    for(let j=0,k=0;j<width;j++){
+      const v=(j+.5)/scale;
+      for(let i=0,b=base+tw*j;i<width;i++,k++,b++){
+        const u=(i+.5)/scale,pixel=clean[k]=tex[b];
+        const h=map.earth.sample(x+u-800,z+v-600);
+        const amount=Math.min(.976,h<0?-h*2.08:h*1.73);
+        if(amount<.015)continue;
+        const mix=1-amount;
+        const hash=Math.imul(b^(b>>>15),0x67b1259f)>>>24;
+        const shade=this.data[(z+Math.floor(v))*1600+x+Math.floor(u)];
+        const level=amount*(.83+hash*.00122)*(.16+.84*shade/255);
+        tex[b]=0xff000000|((pixel&255)*mix+red*level)|((((pixel>>8)&255)*mix+green*level)<<8)|((((pixel>>16)&255)*mix+blue*level)<<16);
+      }
+    }
+  }
   sync(map){
     if(this.revision===map.revision)return false;
     this.revision=map.revision;
@@ -83,9 +126,11 @@ export class SaltShade {
       else this.project(item,b);
       dirty.push(item);
     }
+    const soil=this.prepareSoil(map,dirty);
     for(const item of dirty)this.compose(item);
+    for(const cell of soil)this.paintSoil(map,cell);
     this.redrawn=dirty.length;
-    return !!dirty.length;
+    return !!dirty.length||!!soil.length;
   }
 }
 

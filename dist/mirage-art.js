@@ -2,6 +2,103 @@ import {saltRandom} from './saltwind.js';
 import {coastFace} from './front-coast.js';
 import {saltRemains} from './front-ruins.js';
 
+// Road texture gets longitudinal scuff marks and small surface repairs.
+// Drawing in road coordinates keeps all markings aligned on both sides.
+function mirageTar(g,road,direction,index){
+  const rand=saltRandom(88357+index*2753);
+  const length=1/Math.sqrt(road.k),w=road.width;
+  g.save();g.translate(road.x,road.z);g.rotate(Math.atan2(road.dz,road.dx));
+  // Mirror the same wear when deployment changes side.
+  g.scale(1,direction);
+  g.lineCap='butt';g.setLineDash([]);
+  if(w>24){
+    g.fillStyle=w>30?'#34363e51':'#292e3849';
+    g.fillRect(0,-w*.44,length,w*.88);
+    for(const s of [-1,1]){
+      g.fillStyle='#322e2d88';g.fillRect(0,s*(w*.5-.8),length,.31);
+      g.fillStyle='#efd79988';g.fillRect(0,s*(w*.5-1.6),length,.26);
+      for(let x=14;x<length-9;x+=17){
+        g.fillStyle='#efe6c487';g.fillRect(x,s*w*.264,8.35,.61);
+      }
+    }
+  }
+  for(let i=0;i<length*.09;i++){
+    const x=rand()*length,y=(rand()-.5)*(w-3),d=rand()*5+.4;
+    g.fillStyle=i%3?'#3e322c25':'#dabd8f25';
+    g.fillRect(x,y,d+.7,rand()*1.7+.23);
+    g.strokeStyle=i%3?'#382d2038':'#eed6a73b';g.lineWidth=.2+rand()*.31;
+    g.beginPath();g.moveTo(x,y);
+    for(let j=1;j<=6;j++)g.lineTo(x+j*d/7,y+Math.sin(j*.72)*1.44+rand()*.72);
+    g.stroke();
+  }
+  for(const s of [-1,1])for(const offset of [.143,.365]){
+    for(let j=0;j<20;j++){
+      const x=rand()*length,y=w*s*offset+.88*rand(),run=3+rand()*length*.24;
+      g.lineWidth=.16+rand()*.47;g.strokeStyle=j%3?'#211d1a26':'#eec18215';
+      g.beginPath();g.moveTo(x,y);
+      g.quadraticCurveTo(x+run*.48,y+.52+rand()*.54,Math.min(length,x+run),y+rand()-.6);g.stroke();
+    }
+  }
+  g.restore();
+}
+function mirageFronds(m,h,seed){
+  const rand=saltRandom(9205+Math.floor(seed*10000));
+  // Stagger the fronds in the crown so that the raised upper fans leave
+  // gaps for the lower, desaturated strands as the camera moves past.
+  for(let j=0;j<12;j++){
+    const a=seed*6.28+j*2.3999,dx=Math.cos(a),dz=Math.sin(a);
+    const tier=j%3,r=h*(.332-.054*tier+.041*rand());
+    const drop=h*(.207-.132*tier+.033*rand());
+    const color=[0x817041,0x597044,0x709047][tier];
+    function knot(t,s=0,hang=0){
+      const cross=s*r*.172*(.35+.65*Math.sin(Math.PI*t));
+      return m.pos(t*r*dx-dz*cross,h+r*(.244+.086*tier)*Math.sin(t*2.89)-drop*t*t-hang,t*r*dz+dx*cross);
+    }
+    for(let i=0;i<5;i++){
+      const u=i*.2,v=u+.2,light=.8+.23*dx+.15*Math.sin(i+seed);
+      m.quad(knot(u,-.19),knot(u,.19),knot(v,.18),knot(v,-.18),color,light);
+      for(const s of [-1,1]){
+        const fall=(.066+.062*rand())*r;
+        m.tri(knot(u,.104*s),knot(v-.026,.081*s),knot(Math.min(1.05,v+.14),(.76+rand()*.31)*s,fall),color,light+.16*rand());
+      }
+    }
+  }
+  m.cone(0,h-.68,0,.209,.435,.684,0x795b32,8);
+  for(let j=0;j<4;j++){
+    const a=j*1.57;
+    m.beam([.17*Math.sin(a),.7,.17*Math.cos(a)],[.49*Math.sin(a),0,.49*Math.cos(a)],.083,0x75563a);
+  }
+}
+function mirageMedian(map,t,m){
+  // Low recessed road studs and inset taxi lights. Only ground-level
+  // details here, so prop LOD never changes traversable space.
+  const inside=(x,z)=>Math.abs(x-t.x)<50&&Math.abs(z-t.z)<50;
+  if(Math.abs(t.z)<70){
+    for(let i=-49;i<=49;i++){
+      const x=(i*16+3)*map.dir;
+      for(const s of [-1,1]){
+        const z=11.97*s;
+        if(!inside(x,z))continue;
+        m.setOrigin(x,map.height(x,z)+.024,z);
+        m.box(0,0,0,.342,.074,.214,0x5c5144);
+        m.box(0,.032,0,.219,.055,.148,i%4?0xf9cd73:0xfff0cc);
+      }
+    }
+  }
+  if(Math.abs(t.z+224)<76){
+    for(let i=0;i<29;i++){
+      const x=map.dir*(-706+i*17);
+      for(const s of [-1,1]){
+        const z=-224+s*19.17;
+        if(!inside(x,z)||map.blocked(x,z,.5))continue;
+        m.setOrigin(x,map.height(x,z),z);
+        m.cone(0,-.076,0,.333,.178,.227,0x4e5053,6);
+        m.cone(0,.157,0,.134,.096,.133,i>26||i<2?0xf2805d:0x9de8ef,6);
+      }
+    }
+  }
+}
+
 export function mirageSurface(map,make,scale){
   const canvas=make(1600*scale,1200*scale),g=canvas.getContext('2d',{willReadFrequently:true}),rand=saltRandom(81585);
   const sand=make(1600,1200),s=sand.getContext('2d'),img=s.createImageData(1600,1200);
@@ -29,6 +126,7 @@ export function mirageSurface(map,make,scale){
     line(r,r.width+9,'#b69061aa');line(r,r.width+5,'#ae8a61');
     line(r,r.width+2,'#796857');line(r,r.width,r.width>=27?'#696565':'#8d7965');
   }
+  for(const [i,r] of map.roads.entries())mirageTar(g,r,map.dir,i);
   for(const r of map.roads){
     if(r.width>30){
       line(r,1.1,'#f2ecdcb8',[15,8]);
@@ -234,30 +332,120 @@ function marketAwning(m,b,a,u){
   for(const x of [-.39*a,0,.39*a])m.beam([x,y-1.13,z],[x,y-.61,z+1.43],.051,0x6b4730);
 }
 
+// Split the sandstone into tilted, interlocked bedding planes. Reuse the
+// same outer contour in both tiers and retain the original solid volumes.
+function mirageSandstone(m,b,fine){
+  const {w,d,h,index}=b;
+  const theta=index*1.385491,phase=Math.cos(theta*4.1);
+  const tint=[0x865437,0xbb8c5b,0xce9e69,0x9e6d4c,0xb28761,0x865536,0xbe915b,0xe0be8e];
+  const contour=(offsetX,offsetZ,width,depth,height,side)=>{
+    const sides=fine&&!side?13:7;
+    const levels=fine&&!side?
+      [[-.4,1.074],[.23,.998],[.36,.943],[.389,.958],[.62,.887],[.666,.793],[.714,.825],[.89,.77],[1,.53]]:
+      [[-.4,1.07],[.341,.97],[.75,.84],[1,.55]];
+    const directions=[];
+    for(let j=0;j<sides;j++){
+      const a=theta+Math.PI*2*j/sides,u=Math.cos(a),v=Math.sin(a);
+      const r=.95+.062*Math.sin(theta+13.441*j)+.044*Math.cos(32*j+side);
+      directions.push([u*r,v*r,Math.sin(theta*2+j*2.08)*.089+u*phase*.101]);
+    }
+    let last;
+    for(let k=0;k<levels.length;k++){
+      const [f,r]=levels[k];
+      const plane=directions.map(([u,v,slope],j)=>{
+        const mass=r+.032*Math.sin(theta+j*13.61+k*.72);
+        const a=offsetX+(u*mass+f*.094*phase)*width;
+        const z=offsetZ+(v*mass-f*.041)*depth;
+        const y=k?(f+slope*(k===levels.length-1?.39:.74)+.016*Math.sin(j+k))*height:-4.2;
+        return m.pos(a,y,z);
+      });
+      if(last)for(let j=0;j<sides;j++){
+        const e=(j+1)%sides;
+        const light=.89+.18*directions[j][0]+.145*directions[j][1]+.047*Math.sin(j*5.93+theta);
+        const c=tint[levels.length>4?k-1:k*2-1];
+        m.tri(last[j],last[e],plane[e],c,light);
+        m.tri(last[j],plane[e],plane[j],c,light*(1+.102*Math.sin(9*k+3*j)));
+      }
+      last=plane;
+    }
+    const crown=m.pos(offsetX,height*1.04,offsetZ);
+    for(let j=0;j<sides;j++)m.tri(last[j],last[(j+1)%sides],crown,0xdeb881,1+.075*Math.sin(j+theta));
+  };
+  contour(0,0,w*.512,d*.521,h,0);
+  if(fine){
+    const sx=phase<0?-1:1;
+    contour(w*.346*sx,.168*d,w*.201,d*.262,h*(.52+.11*phase),1);
+    contour(-w*.328*sx,-.201*d,w*.186,d*.207,h*.357,2);
+  }
+}
+
+function mirageWorks(m,b,fine){
+  const {w,h,d}=b;
+  if(b.style==='bund'){
+    // Sandy retaining bank with bracing, individual facings and a ragged crest.
+    const step=d/8;
+    m.box(0,h*.28-.52,0,w*.955,h*.56+1.04,d*.993,0xa2784c);
+    m.box(0,h*.648,0,w*.782,h*.48,d*.963,0xb38c5d);
+    if(!fine){m.box(0,h*.937,0,w*.597,h*.139,d*.94,0xccaa75);return;}
+    for(let i=0;i<8;i++){
+      const z=step*(i-3.5),rock=Math.sin(i*17+b.index*3.3);
+      m.box(.056*rock,h*.904,z,w*.602,h*(.17+.03*rock),step*.979,rock>.35?0xe0bc86:0xc8a574);
+      for(const s of [-1,1]){
+        const X=s*w*.482;
+        m.box(X,h*.336,z,.087,h*.448,step*.93,rock>.27?0x997244:0xb18a60);
+        m.box(X*.82,h*.713,z,.064,h*.336,step*.94,rock>.32?0xc19665:0xb98e56);
+        m.box(X,h*.313,z-step*.49,.111,h*.537,.072,0x6c503c);
+        for(const f of [.166,.489])m.beam([X+s*.064,h*f,z-step*.5],[X+s*.064,h*f,z+step*.5],.026,0x584b38);
+        m.beam([X+s*.066,h*.13,z-step*.4],[X+s*.066,h*.536,z+step*.4],.017,0x7c6745);
+      }
+    }
+    return;
+  }
+  // Moulded roadside concrete. Chamfered shoulders catch light, while
+  // recessed seams and individual reflectors separate the repeated spans.
+  const colors=[0x776855,0xa39683,0x877762,0xc2b398,0xe5d3ac];
+  let prev;
+  for(const [i,[y,r]] of [[-.71,.49],[.128,.498],[.378,.489],[.621,.293],[.951,.276],[1,.211]].entries()){
+    const ring=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([x,z])=>m.pos(w*x*.5,h*y,z*d*r));
+    if(prev)for(let j=0;j<4;j++){
+      const k=(j+1)%4;
+      m.quad(prev[j],prev[k],ring[k],ring[j],colors[i-1],[.73,.89,1.03,.78][j]);
+    }
+    prev=ring;
+  }
+  m.quad(...prev,0xe4d4b7);
+  if(!fine)return;
+  const depth=d*.298;
+  for(const s of [-1,1]){
+    for(let j=-3;j<=3;j++){
+      const center=j*w*.135,Y=h*.771,Z=s*depth;
+      const panel=(u,v)=>m.pos(center+w*.053*(u+v*.19),Y+v*h*.092,Z);
+      m.quad(panel(-1,-1),panel(1,-1),panel(1,1),panel(-1,1),j%2?0x31393b:0xf2ad34);
+      m.box(center,h*.121,s*d*.501,w*.033,.093,.028,0x605746);
+    }
+    for(let j=-2;j<=2;j++){
+      const x=w*j*.2;
+      m.beam([x,.06,s*d*.504],[x,h*.374,s*d*.496],.023,0x6f675a);
+      m.beam([x,h*.374,s*d*.496],[x,h*.63,s*d*.301],.023,0x867968);
+      m.beam([x,h*.63,s*d*.301],[x,h*.979,s*d*.288],.023,0x827766);
+    }
+    for(const sign of [-1,1]){
+      const X=sign*w*.461;
+      m.box(X,h*.806,s*depth,.292,.21,.084,0x493f39);
+      m.box(X,h*.823,s*(depth+.055),.226,.113,.063,0xff6a35);
+      m.box(X,h*.849,s*(depth+.09),.192,.024,.012,0xffeec9);
+      m.box(X,h*.291,s*d*.497,.472,.112,.04,0x564e44);
+    }
+  }
+}
+
 function mirageBuilding(m,b,fine){
   const {x,z,y,h,w,d,style,type,paint,area}=b;
   const ink=0x363e40,stone=0xc4a476,white=0xe8dbc2,rust=0x995339,slate=0x506269;
   const key=area<0?7:area;
   m.setOrigin(x,y,z);
-  if(type==='rock'){
-    m.cone(0,-2,0,w*.54,w*.41,h*.87+2,0x9c6f47,6);
-    m.cone(.1,h*.863,0,w*.423,w*.28,h*.185,0xb28452,6);
-    if(fine)m.cone(w*.38,-1,.11,d*.33,w*.26,h*.65+1,0x9e7756,6);
-    return;
-  }
-  if(type==='wall'){
-    if(style==='bund'){
-      m.box(0,h*.21,0,w,h*.63,d,0xaf8457);
-      m.box(0,h*.62,0,w*.77,h*.66,d*.94,0x997049);
-      m.box(0,h*.939,0,w*.49,.231,d*.8,stone);
-      if(fine)for(let k=-2;k<=2;k++)m.box(0,h*.42,d*k*.176,w*.87,h*.92,.18,0x826449);
-    }else{
-      m.box(0,h*.27,0,w,h*.58,d,0x887664);
-      m.box(0,h*.705,0,w,h*.59,d*.64,0xc4b294);
-      if(fine)for(let k=-3;k<=3;k++)m.box(k*w*.136,h*.816,0,w*.067,h*.157,d*.678,k%2?ink:0xe3b047);
-    }
-    return;
-  }
+  if(type==='rock'){mirageSandstone(m,b,fine);return;}
+  if(type==='wall'){mirageWorks(m,b,fine);return;}
   if(type==='silo'){
     const r=w*.47,n=fine?16:8;
     if(style==='tower'||style==='windtower'){
@@ -380,30 +568,30 @@ function miragePalm(m,map,p,fine){
   }
   m.cone(0,-.4,0,.31,.165,h+.4,0x71563c,fine?7:4);
   if(fine)for(let i=0;i<9;i++)m.cone(0,h*.11*i,0,.356-i*.018,.312-i*.018,.27,0x977550,6,false);
-  for(let i=0;i<(fine?12:7);i++){
+  if(fine){mirageFronds(m,h,tone);return;}
+  for(let i=0;i<8;i++){
     const a=i*2.412,b=Math.cos(a),c=Math.sin(a),r=h*(.261+.087*Math.sin(i*.966));
     const A=m.pos(0,h,0),B=m.pos(r*.59*b-.38*c,h+.57,r*.59*c+.38*b),C=m.pos(r*.59*b+.38*c,h+.57,r*.59*c-.38*b);
     const D=m.pos(b*r,h-(i%3)*.53,c*r),color=[0x615e38,0x737a3d,0x50603b][i%3];
     m.tri(A,B,C,color,1.23);m.tri(B,C,D,color);
-    if(fine){
-      m.beam([0,h,0],[b*r*.56,h+.62,c*r*.56],.05,0x8e8d48);
-      for(const s of [-1,1])for(let j=0;j<3;j++){
-        const q=r*(.46+j*.151);
-        m.tri(m.pos(b*q,h+.52-.17*j,c*q),m.pos(b*(q+.39)+s*c*.69,h-.17*j,c*(q+.39)-s*b*.69),
-          m.pos(b*(q+.67),h+.39-.21*j,c*(q+.67)),color,.82+.21*j);
-      }
-    }
   }
 }
 
 function mirageVerge(map,t,Mesh){
   const m=new Mesh(),rand=saltRandom(33247+t.index);
+  mirageMedian(map,t,m);
   for(let i=0;i<105;i++){
     const x=t.x-50+rand()*100,z=t.z-50+rand()*100;
     if(map.roadDistance(x,z)<.5||map.blocked(x,z,.12))continue;
     const r=.051+rand()**2*.32;
     m.setOrigin(x,map.height(x,z),z,i);
     m.cone(0,-.05,0,r,.41*r,r*.62+.05,i%4?0xa57e54:0x796e54,4);
+    if(i%5===3){
+      for(let j=0;j<7;j++){
+        const a=i+j*2.39,b=Math.cos(a),c=Math.sin(a),s=.21+.103*Math.sin(22.14*i+j);
+        m.tri(m.pos(-.077*c,-.035,b*.077),m.pos(.077*c,-.035,-b*.077),m.pos(b*s,.19+s,c*s),j%2?0xa58b44:0xbca96b);
+      }
+    }
   }
   return m.pack();
 }
@@ -411,7 +599,7 @@ function mirageVerge(map,t,Mesh){
 
 // Build the escarpment outward from the actual rectangular map edge. Every
 // strip sits entirely outside its side, including the four diagonal corners.
-// First row shares the 10 m terrain knots. Use half as many beyond the apron.
+// Sample each crest at the same spacing as the outer edge to avoid gaps.
 function mirageRim(map,Mesh){
   const pieces=[];
   function knot(i){
@@ -430,12 +618,15 @@ function mirageRim(map,Mesh){
     const crest=23+56*broad+Math.sin(17*a)*11-32*ledge;
     const r=158+26*Math.cos(13*a)+14*split+seam*9-13*ledge;
     const h=Math.max(19,crest+seam*6+3*Math.cos(107*a));
-    const bench=4+h*(.53+.08*Math.sin(19*a));
+    const fluting=Math.sin(123*a+Math.cos(a*83)*1.8);
+    const breakage=Math.max(0,Math.sin(99*a)*Math.cos(a*61));
+    const bench=4+h*(.53+.08*Math.sin(19*a))+1.45*fluting;
+    const cap=h+3.4*fluting-breakage*7;
     return [
       point(0,edge),point(37,8+9*split+4*seam),
-      point(r-33,bench-4),point(r-18,bench),point(r-6,bench+.8),
-      point(r-4,h*.83),point(r-2,h*.83+1.3),point(r,h),
-      point(r+2,h+3.5),point(r+38,h+3+2*seam),
+      point(r-36+14*fluting,bench-4),point(r-19+9*fluting,bench),point(r-6,bench+.8),
+      point(r-4+4*breakage,cap*.79),point(r-2,cap*.83+1.3),point(r+2*fluting,cap),
+      point(r+2+2*fluting,cap+3.5),point(r+38,h+3+2*seam),
       point(r+134,11)
     ];
   }
@@ -443,19 +634,18 @@ function mirageRim(map,Mesh){
   for(let i=0;i<560;i+=20){
     const m=new Mesh();
     let left=knot(i);
-    for(let j=i;j<i+20;j+=2){
-      const right=knot(j+2),mid=knot(j+1)[0];
-      const light=.96+.046*Math.cos(.86*j);
-      m.tri(left[0],mid,left[1],palette[0],light);
-      m.tri(mid,right[1],left[1],palette[0],light);
-      m.tri(mid,right[0],right[1],palette[0],light);
+    for(let j=i;j<i+20;j++){
+      const right=knot(j+1);
+      const light=.97+.066*Math.cos(.86*j)+.079*Math.sin(j*3.96);
+      m.quad(left[0],right[0],right[1],left[1],palette[0],light);
       for(let row=1;row<palette.length;row++){
         const a=left[row],b=right[row],c=right[row+1],d=left[row+1];
         const nx=(b[1]-a[1])*(d[2]-a[2])-(b[2]-a[2])*(d[1]-a[1]);
         const ny=(b[2]-a[2])*(d[0]-a[0])-(b[0]-a[0])*(d[2]-a[2]);
         const nz=(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]);
         const shade=.8+map.dir*(.23*nx+.22*ny+.12*nz)/Math.max(1,Math.hypot(nx,ny,nz));
-        m.quad(a,b,c,d,palette[row],shade*light);
+        m.tri(a,b,c,palette[row],shade*light);
+        m.tri(a,c,d,palette[row],shade*light*(1+.119*Math.sin(j+row*7.61)));
       }
       left=right;
     }
@@ -490,7 +680,12 @@ export function mirageTiles(map,Mesh){
     if(map.blocked(x,z,.7))continue;
     m.setOrigin(x,Y,z);
     m.cone(0,-.35,0,.134,.083,8.6,0x575755,6);
-    m.beam([0,8,0],[0,9,-s*3],.114,0x6c6966);
+    m.beam([0,7.99,0],[0,8.85,-s*1.52],.13,0x6c6966);
+    m.beam([0,8.85,-s*1.52],[0,9,-s*3],.121,0x666666);
+    m.beam([0,7.57,0],[0,8.835,-s*1.42],.047,0x534e49);
+    m.box(0,.394,0,.434,.947,.434,0x80766b);
+    m.box(0,.516,0,.446,.14,.446,0xf6be5a);
+    m.box(0,1.67,-s*.145,.304,.425,.193,0x534e49);
     m.box(0,8.97,-s*3,.55,.26,1.32,0x3a4142);
     m.box(0,8.819,-s*3,.41,.077,1.152,0xffedaa);
     (m.lamps??=[]).push([...m.pos(0,8.75,-s*3),22]);

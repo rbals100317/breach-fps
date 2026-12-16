@@ -27,6 +27,7 @@ export function frontSections(source){
     end=Math.min(length,end);
     const a=xyz.subarray(first,end);
     const part={xyz:a,rgb:rgb.subarray(first/3,end/3),ground,bounds:saltBox(a)};
+    if(source.ink)part.ink=source.ink.subarray(first,end);
     if(uv)part.uv=uv.subarray(first/3*2,end/3*2);
     sections.push(part);
     first=end;
@@ -118,23 +119,24 @@ export class SaltDeck {
       if(slot===undefined){
         // Adjacent faces in a quad share two corners. Match the preceding
         // triangle only. A UV seam or a different facet colour splits a vertex.
-        const xyz=batch.xyz,uv=this.uv&&batch.uv,pos=this.pos.array;
+        const xyz=batch.xyz,uv=this.uv&&batch.uv,pos=this.pos.array,ink=batch.ink;
         const data=new Uint32Array(size),base=this.used;
         for(let tri=0;tri<size;tri+=3){
           const a=colors[tri],b=colors[tri+1],c=colors[tri+2];
-          const shared=tri>0&&a===colors[tri-3]&&b===colors[tri-2]&&c===colors[tri-1];
+          const shared=tri>0&&(ink||a===colors[tri-3]&&b===colors[tri-2]&&c===colors[tri-1]);
           corners:for(let k=tri;k<tri+3;k++){
             const x=k*3,u=k*2;
             if(shared)for(let l=tri-3;l<tri;l++){
               const y=l*3;
               if(xyz[x]!==xyz[y]||xyz[x+1]!==xyz[y+1]||xyz[x+2]!==xyz[y+2])continue;
+              if(ink&&(ink[x]!==ink[y]||ink[x+1]!==ink[y+1]||ink[x+2]!==ink[y+2]))continue;
               if(uv&&(uv[u]!==uv[l*2]||uv[u+1]!==uv[l*2+1]))continue;
               data[k]=data[l];continue corners;
             }
             const index=this.used++,o=index*3;
             data[k]=index;
             pos[o]=xyz[x];pos[o+1]=xyz[x+1];pos[o+2]=xyz[x+2];
-            tint[o]=a;tint[o+1]=b;tint[o+2]=c;
+            tint[o]=ink?ink[x]:a;tint[o+1]=ink?ink[x+1]:b;tint[o+2]=ink?ink[x+2]:c;
             if(this.uv){
               this.uv.array[index*2]=uv?uv[u]:0;
               this.uv.array[index*2+1]=uv?uv[u+1]:0;
@@ -262,7 +264,7 @@ export function saltScenery(map,tiles,bridge,software){
         t.verge=null;
         if(t.local)t.local=t.groves=null;
       }
-      frontGroundEdit(map,t,SaltMesh);
+      frontGroundEdit(map,t,SaltMesh,software);
       const far=software?r2>horizon*horizon:r2>(quality==='ultra'?640:quality==='low'?360:474)**2;
       if(far)t.horizon??=saltHorizon(map,t);
       visibleDetailed(far?t.horizon:t.land,terrain);

@@ -1,3 +1,4 @@
+import {createPlayGuard,skipPlayShortcut} from './play-guard.js';
 import {createAftermath} from './aftermath.js';
 import {roomAt,acousticPoint} from './acoustic.js';
 import {cameraKick,hitBearing,damageHUD} from './feedback.js';
@@ -446,8 +447,9 @@ function resetInputs(){
  if(!paused||!started){inspectUntil=0;inspection=0;}
  shooting=false;mousePressed=false;ads=false;stride.interrupt();
 }
-function capture(){audioStart(match?.player.slot);try{const p=$('game').requestPointerLock();p?.catch(()=>{if(!match||!started)return;dragLook=true;notice('마우스를 움직여 시점을 조작하세요','이 브라우저에서는 마우스 고정이 제한됩니다.',5);});}catch{dragLook=true;}}
-function release(){if(document.pointerLockElement)document.exitPointerLock();resetInputs();}
+const classicGuard=createPlayGuard();
+function capture(){if(started&&match?.phase!=='ended')classicGuard.set(true);audioStart(match?.player.slot);try{const p=$('game').requestPointerLock();p?.catch(()=>{if(!match||!started)return;dragLook=true;notice('마우스를 움직여 시점을 조작하세요','이 브라우저에서는 마우스 고정이 제한됩니다.',5);});}catch{dragLook=true;}}
+function release(){classicGuard.set(started&&!!match&&match.phase!=='ended',false);if(document.pointerLockElement)document.exitPointerLock();resetInputs();}
 let recorder=null;
 function startGame(){adaptive.reset();streakMeter.reset();document.activeElement?.blur();matchConfig={mode,map:currentLevel.id,difficulty:$('difficulty').value,weapon:$('loadout').value,sidearm:$('sidearm').value,blade:armory.blade};match=new Match(matchConfig);match.level={...match.level,relief:world.scars.height};surface=playSurface(match.level);stride.reset();showBladeSlot(match.player.blade);started=true;paused=false;stepAccumulator=0;noticeUntil=0;noticePriority=0;hitTime=0;injury.reset();kick.reset();ads=false;dragLook=false;camera.fov=settings.fov;hudAt=0;shopOpen=false;settingsOpen=false;clearBots();
  coreGuide.clear();coreRoute=null;
@@ -630,6 +632,9 @@ document.addEventListener('pointerlockerror',()=>{dragLook=true;});
 document.addEventListener('contextmenu',e=>{if(started)e.preventDefault();});
 document.addEventListener('keydown',e=>{
  if(graphicsLost)return;
+ const moving=started&&!paused&&!shopOpen&&!settingsOpen&&match?.phase!=='ended';
+ if(skipPlayShortcut(e,moving||course.active&&!course.paused||practice.playing,moving?
+   ()=>notice('앉기 · 슬라이딩은 C','달리다가 C를 누르면 미끄러집니다.',2,'MOVEMENT'):null))return;
  if(review.active){review.keydown(e);return;}
  if(tour.active){tour.keydown(e);return;}
  if(course.active){course.keydown(e);return;}
@@ -649,7 +654,7 @@ document.addEventListener('keydown',e=>{
   if(e.code==='ArrowLeft')cycleMap(-1);
   if(e.code==='Enter'&&e.target.tagName!=='BUTTON')startGame();
  }
- return;}if(['Space','Tab','KeyW','KeyA','KeyS','KeyD','ControlLeft','ShiftLeft'].includes(e.code))e.preventDefault();if(e.code==='Escape'){if(settingsOpen)closeSettings();else if(shopOpen)toggleShop(false);else if(paused)resume();else pauseGame();return;}if(e.code==='KeyB'&&!e.repeat&&!paused&&!settingsOpen){toggleShop(!shopOpen);return;}if(paused||shopOpen||settingsOpen||match.phase==='ended')return;keys.add(e.code);
+ return;}if(['Space','Tab','KeyW','KeyA','KeyS','KeyD','KeyC','ShiftLeft'].includes(e.code))e.preventDefault();if(e.code==='Escape'){if(settingsOpen)closeSettings();else if(shopOpen)toggleShop(false);else if(paused)resume();else pauseGame();return;}if(e.code==='KeyB'&&!e.repeat&&!paused&&!settingsOpen){toggleShop(!shopOpen);return;}if(paused||shopOpen||settingsOpen||match.phase==='ended')return;keys.add(e.code);
  if(e.code==='KeyJ'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
   if(!e.repeat&&recorder){
    const id=recorder.markMoment(sideline.focus);
