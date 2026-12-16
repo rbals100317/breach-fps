@@ -26,6 +26,11 @@ jobs:
           node tests/mirage-season.mjs defend 811 1
           node tests/frontline-season.mjs 1 810 ashfall
           node tests/frontline-season.mjs 1 811 saltwind
+      - name: Exercise both soak clients before the release freeze
+        if: github.ref == 'refs/heads/breach-80-rc'
+        run: |
+          node tests/front-soak.mjs .105 8170
+          node tests/front-soak.mjs .105 8171 mirage
   soak:
     if: github.ref == 'refs/heads/breach-80-soak'
     runs-on: ubuntu-latest

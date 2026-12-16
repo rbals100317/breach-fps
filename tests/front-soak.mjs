@@ -5,6 +5,8 @@
 import assert from 'node:assert/strict';
 import {setTimeout as delay} from 'node:timers/promises';
 import {FrontMatch,FRONT} from '../dist/front-match.js';
+import {FRONT_FOUNDATION} from '../dist/front-earth.js';
+import {FRONT_LIVERIES} from '../dist/front-livery.js';
 import {frontRanking} from '../dist/front-roster.js';
 import {Ashfall} from '../dist/ashfall.js';
 import {Saltwind} from '../dist/saltwind.js';
@@ -31,7 +33,7 @@ function checkScene(sample){
   const i=totals.cameras++;
   const cam=saltCamera(sample,{overview:false,orbit:.07*Math.sin(i),tilt:0,motion:1,fov:75},FRONT.step);
   cam.aspect=16/9;
-  const active=game.zones[game.siege.open[0]??6];
+  const active=game.zones[game.siege?.open[0]??(i%7)];
   if(i%4<2){
     cam.x=active.x+64*Math.cos(i*.37);cam.z=active.z+64*Math.sin(i*.37);
     cam.y=map.height(cam.x,cam.z)+22;cam.yaw=Math.atan2(active.z-cam.z,active.x-cam.x);
@@ -41,6 +43,7 @@ function checkScene(sample){
   const quality=['high','low','ultra'][i%3];
   scene.select(cam,quality);
   assert.ok(scene.terrain.length>0&&scene.props.length>0);
+  dynamic.livery=Object.keys(FRONT_LIVERIES)[i%5];
   saltMoving(sample,cam,!!(i%2),dynamic,null,scene.sight,quality);
   assert.ok(dynamic.pack().xyz.every(Number.isFinite));
   totals.maxMoving=Math.max(dynamic.count,totals.maxMoving);
@@ -50,7 +53,7 @@ function checkScene(sample){
   }
 }
 const interval=FRONT.step*1000;
-const totals={cameras:0,maxMoving:0,rounds:0,ticks:0,snapshots:0,live:0,down:0,vehicleChecks:0,craters:0,respawns:0,rescues:0,goals:0};
+const totals={foundationChecks:0,cameras:0,maxMoving:0,rounds:0,ticks:0,snapshots:0,live:0,down:0,vehicleChecks:0,craters:0,respawns:0,rescues:0,goals:0};
 let game,rank,reportAt=60000,frame=0,peakHeap=0,previous,level;
 const log=(kind,data)=>console.log(JSON.stringify({kind,seconds:Math.round(now()*.001),...data}));
 function launch(){
@@ -91,7 +94,21 @@ function inspect(){
     assert.ok(c.hp>=0&&c.hp<=c.max);
     totals.vehicleChecks++;
   }
-  if(desert&&(totals.snapshots%5===0||game.finished))checkScene(sample);
+  // Rotate the boundary sample each second so the full run exercises seams
+  // and fractional coordinates around every pad under actual match traffic.
+  const map=game.map,angle=totals.snapshots*2.399963229728653;
+  const stable=(x,z)=>{
+    assert.equal(map.height(x,z),map.baseHeight(x,z),'displaced pad on '+map.rules.id+' at '+x+','+z);
+    totals.foundationChecks++;
+  };
+  for(const [sites,r] of [[game.zones,FRONT_FOUNDATION.zone],[map.rules.bases,FRONT_FOUNDATION.base]]){
+    for(const p of sites){
+      stable(p.x,p.z);
+      stable(p.x+r*Math.cos(angle),p.z+r*Math.sin(angle));
+    }
+  }
+  for(const p of game.depots)stable(p.x,p.z);
+  if(totals.snapshots%5===0||game.finished)checkScene(sample);
   totals.snapshots++;
   peakHeap=Math.max(peakHeap,Math.round(process.memoryUsage().heapUsed/1048576));
 }
