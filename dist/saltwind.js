@@ -227,7 +227,7 @@ export class Saltwind {
   // separately so a ridge also occludes distant silhouettes.
   clear(x,y,z,u,h,v){
     const dx=u-x,dy=h-y,dz=v-z;
-    const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/(this.earth.count?1.35:this.rules.trace||6));
+    const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/(this.earth.crosses(x,z,u,v)?1.35:this.rules.trace||6));
     let cell=null;
     for(let i=0;i<=n;i++){
       const t=i/(n||1),px=x+dx*t,pz=z+dz*t;

@@ -42,6 +42,37 @@ export class FrontEarth{
     if(!this.count)return;
     this.cells.clear();this.versions.fill(0);this.count=0;this.tiles.fill(0);this.map.revision++;
   }
+  // A distant edit must not change the trace spacing on pristine terrain.
+  // Reject clean 100 m tiles first, then walk only the crossed 10 m cells.
+  crosses(x,z,u,v){
+    if(!this.count)return false;
+    if(!(Math.max(Math.abs(x),Math.abs(u))<800&&Math.max(Math.abs(z),Math.abs(v))<600))return true;
+    let i=Math.floor((x+800)*.1),j=Math.floor((z+600)*.1);
+    const a=Math.floor((u+800)*.1),b=Math.floor((v+600)*.1);
+    const left=Math.min(i,a)/10|0,right=Math.max(i,a)/10|0;
+    const top=Math.min(j,b)/10|0,bottom=Math.max(j,b)/10|0;
+    let dirty=false;
+    for(let row=top;row<=bottom&&!dirty;row++)for(let col=left;col<=right;col++){
+      if(this.tiles[col+16*row]){dirty=true;break;}
+    }
+    if(!dirty)return false;
+    const sx=u>x?1:-1,sz=v>z?1:-1;
+    const dx=Math.abs(u-x),dz=Math.abs(v-z);
+    // Compare crossing times by cross multiplication, including axis-aligned segments.
+    let tx=Math.abs((i+(sx>0?1:0))*10-800-x)*dz;
+    let tz=Math.abs((j+(sz>0?1:0))*10-600-z)*dx;
+    for(;;){
+      if(this.versions[i+j*160])return true;
+      if(i===a&&j===b)return false;
+      // At an exact corner the sample belongs to the positive-side cell
+      // in both directions. Visit that cell before crossing both axes.
+      if(i!==a&&j!==b&&tx===tz){
+        if(this.versions[Math.max(i,i+sx)+160*Math.max(j,j+sz)])return true;
+        i+=sx;j+=sz;tx+=10*dz;tz+=10*dx;
+      }else if(j===b||i!==a&&tx<tz){i+=sx;tx+=10*dz;}
+      else{j+=sz;tz+=10*dx;}
+    }
+  }
   sample(x,z){
     const i=Math.floor((x+800)*.1),j=Math.floor((z+600)*.1);
     if(i<0||j<0||i>=160||j>=120)return 0;

@@ -300,3 +300,26 @@ test('Distant ground meets objective pads and masts before and after neighbourin
     }
   }
 });
+
+test('A remote edit cannot switch sight or effect sampling on an untouched ridge',()=>{
+  const map=new Saltwind(),height=map.height.bind(map);
+  let calls=0;
+  map.height=(x,z)=>{calls++;return height(x,z);};
+  const at=(x,z)=>({x,z,y:height(x,z)});
+  const sample=()=>{
+    calls=0;
+    const visible=map.clear(380.6173,34.66645,-151.66695,415.20359,34.93058,-161.51127);
+    const effect=frontClip(map,380.6173,34.66645,-151.66695,1,.0076,-.2846,34.58);
+    return [visible,effect.d,calls];
+  };
+  const before=sample();
+  map.earth.dig(at(-360,0),'c4');
+  assert.deepEqual(sample(),before);
+  const crosses=(...v)=>map.earth.crosses(...v);
+  for(const [x,z,u,v] of [[-435,0,-251,0],[-360,-80,-360,80],[-415,-55,-305,55],[-360,0,-360,0],[-400,10,-360,-30]]){
+    assert.ok(crosses(x,z,u,v));assert.ok(crosses(u,v,x,z));
+  }
+  assert.equal(crosses(-398,50,-310,50),false);
+  assert.equal(crosses(-398,5,-350,53),false);
+  map.restore();assert.equal(crosses(-435,0,-251,0),false);
+});

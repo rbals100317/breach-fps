@@ -22,7 +22,7 @@ function frontSlab(x,y,z,dx,dy,dz,w,h,d,end){
 export function frontClip(map,x,y,z,dx,dy,dz,limit){
   let end=limit,block=null,last=null,prev=0,ground=false;
   const floor=(u,v)=>map.wet(u,v)?.12:map.height(u,v);
-  const step=(map.trench||map.earth?.count) ? .55 : 1.1;
+  const step=(map.trench||map.earth?.crosses(x,z,x+dx*limit,z+dz*limit)) ? .55 : 1.1;
   for(let i=0;;i++){
     const t=Math.min(end,i*step),u=x+dx*t,v=z+dz*t;
     if(Math.abs(u)>=799.9||Math.abs(v)>=599.9){end=t;ground=true;block=null;break;}
