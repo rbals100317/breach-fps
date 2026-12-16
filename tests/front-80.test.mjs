@@ -8,15 +8,15 @@ import {Mirage} from '../dist/mirage.js';
 import {Ashfall} from '../dist/ashfall.js';
 import {FrontMatch,FRONT} from '../dist/front-match.js';
 import {MIRAGE_RIDES} from '../dist/mirage-siege.js';
-import {FRONT_FOUNDATION,frontDig} from '../dist/front-earth.js';
+import {FRONT_FOUNDATION,frontDig,frontRidge} from '../dist/front-earth.js';
 import {frontPick,frontClip,frontStreak} from '../dist/front-trace.js';
-import {frontSplit,frontLoad,frontReserve,frontDetour,frontArrival} from '../dist/front-flow.js';
+import {frontSplit,frontLoad,frontReserve,frontDetour,frontArrival,frontGroundWay} from '../dist/front-flow.js';
 import {frontAudioClip,frontPass} from '../dist/front-audio.js';
 import {frontReflectionSteps} from '../dist/front-finish.js';
 import {frontLivery,FRONT_LIVERIES} from '../dist/front-livery.js';
 import {frontMast,frontSurvey} from '../dist/front-marker.js';
 import {FrontShadowArea,frontShadowTiles} from '../dist/front-sun.js';
-import {SaltMesh,saltRide,saltTiles} from '../dist/front-art.js';
+import {SaltMesh,saltRide,saltTiles,saltGround,saltHorizon} from '../dist/front-art.js';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,a+' vs '+b);
 for(const [label,make] of [['salt',()=>new Saltwind()],['ash',()=>new Ashfall()],
@@ -214,4 +214,84 @@ test('A stationary bridge view has live lamps and changes shadow direction at ni
   assert.ok(day.dx<moon.dx&&day.dz>moon.dz);
   assert.notDeepEqual(day.data,moon.data);
   assert.equal(moon.sync(map),false);
+});
+
+test('Bot lines use the lowered origin and rolled endpoint for both cover and damage',()=>{
+  const g=new FrontMatch(new Saltwind(),{ride:'foot'}),a=g.actors[1],b=g.actors[64];
+  Object.assign(a,body(0,0,0),{yaw:0,car:null,target:b,slot:'ar',crouch:false});
+  Object.assign(b,body(12),{car:null,shield:0,crouch:false});
+  g.actors=[a,b];g.cars=[];
+  function line(walls=[],roll=0,height=flat.height){
+    g.map={...flat,near:()=>walls,height};
+    g.random=()=>roll;g.fx.length=0;a.cool=0;b.health=100;
+    g.shoot(a);
+    return g.fx.find(f=>f.type==='line');
+  }
+  const panel={x:1,y:0,z:0,w:.05,h:1.51,d:1};
+  near(line([panel]).u,.975);assert.equal(b.health,100);
+  const miss=line([{...panel,x:2,z:-.21,d:.08,h:3}],.99);
+  near(miss.u,1.975);near(miss.v,-1.975*1.26/12);assert.equal(b.health,100);
+  const slope=line([],0,x=>x*.5);
+  assert.ok(Math.abs(slope.h-slope.u*.5)<.02);assert.equal(b.health,100);
+  g.cars=[{x:6,y:0,z:0,h:2.62,hp:500,type:'carrier',yaw:Math.PI/2}];
+  near(line().u,6-1.33);assert.equal(b.health,100);
+  g.cars[0].hp=0;near(line().u,12);assert.ok(b.health<100);
+});
+
+test('Terrain edits retire crossing routes in a 128-player match and let bots rejoin beyond the pit',()=>{
+  const m=new Saltwind(),g=new FrontMatch(m,{ride:'foot'});
+  assert.equal(g.actors.length,128);
+  const at=(x,z)=>({x,z,y:m.height(x,z)});
+  const [a,far]=g.actors.filter(b=>b.bot&&!b.car),driver=g.actors.find(b=>b.bot&&b.car?.driver===b);
+  const other=at(-344,50);
+  for(const b of [a,driver])Object.assign(b,at(-376,0),{way:at(-344,0),navAt:99,stall:.35});
+  Object.assign(far,at(-376,50),{way:other,navAt:99});
+  const goal=a.goal;
+  assert.equal(frontDig(g,at(-360,0),'c4'),true);
+  for(const b of [a,driver]){
+    assert.equal(b.way,null);assert.equal(b.navAt,0);assert.equal(b.stall,0);
+  }
+  assert.equal(a.goal,goal);assert.equal(far.way,other);assert.equal(far.navAt,99);
+  const start={id:1,...at(-371,0)},p={...start},dest=at(-347,0);
+  assert.ok(Math.abs(frontGroundWay(m,p,dest,.68).z)>1);
+  for(let i=0;i<16&&p.x<-348;i++){
+    const q=frontGroundWay(m,p,dest,.68),r=Math.hypot(q.x-p.x,q.z-p.z);
+    assert.ok(q.x>p.x);
+    m.move(p,2*(q.x-p.x)/r,2*(q.z-p.z)/r,.68);
+    assert.ok(m.earth.sample(p.x,p.z)>-2);
+  }
+  assert.ok(Math.hypot(p.x-dest.x,p.z-dest.z)<2);
+  m.restore();assert.equal(frontGroundWay(m,start,dest,.68),dest);
+});
+
+// Interpolate the rendered triangle, including points between vertices.
+function surfaceHeight(xyz,x,z){
+  for(let i=0;i<xyz.length;i+=9){
+    const [ax,ay,az,bx,by,bz,cx,cy,cz]=xyz.subarray(i,i+9);
+    const det=(bx-ax)*(cz-az)-(bz-az)*(cx-ax);
+    if(!det)continue;
+    const u=((x-ax)*(cz-az)-(z-az)*(cx-ax))/det;
+    const v=((z-az)*(bx-ax)-(x-ax)*(bz-az))/det;
+    if(u>=0&&v>=0&&u+v<=1)return ay+u*(by-ay)+v*(cy-ay);
+  }
+  assert.fail('missing ground at '+[x,z]);
+}
+test('Distant ground meets objective pads and masts before and after neighbouring edits',()=>{
+  for(const map of [new Saltwind(),new Ashfall(),new Mirage(),new Mirage(true)]){
+    const {tiles}=saltTiles(map);saltGround(map,tiles);
+    const sites=[...map.rules.zones,...map.rules.bases];
+    for(const edited of [false,true]){
+      if(edited)for(const p of sites){
+        const x=p.x+18,z=p.z;
+        map.earth.dig({x,z,y:map.height(x,z)},'c4');
+      }
+      const cache=new Map();
+      for(const p of sites)for(const [dx,dz] of [[0,0],[0,7],[9.45,8.1],[-9.45,-8.1]]){
+        const x=p.x+dx,z=p.z+dz;
+        const t=tiles.find(t=>t.x-50<=x&&t.x+50>x&&t.z-50<=z&&t.z+50>z);
+        if(!cache.has(t))cache.set(t,edited?frontRidge(map,t,SaltMesh):t.horizon??saltHorizon(map,t));
+        near(surfaceHeight(cache.get(t).xyz,x,z),map.height(x,z));
+      }
+    }
+  }
 });

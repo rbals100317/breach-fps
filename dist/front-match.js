@@ -5,8 +5,8 @@ import {SURGE,SURGE_AI,surgeStart,surgeTick,surgeLaunch,surgeFly,surgeAid,surgeR
 import {SALT_CRASH} from './front-structures.js';
 import {SALT,saltRandom} from './saltwind.js';
 import {FRONT_ARMS,FRONT_MAIN,FRONT_SIDE} from './front-kit.js';
-import {frontPick} from './front-trace.js';
-import {frontLoad,frontReserve,frontSplit,frontArrival,frontDetour} from './front-flow.js';
+import {frontPick,frontBotLine} from './front-trace.js';
+import {frontLoad,frontReserve,frontSplit,frontArrival,frontDetour,frontGroundWay,frontRefreshWays} from './front-flow.js';
 import {frontDig} from './front-earth.js';
 import {frontBurst,frontOrdnance,frontFire,frontDriverBot,frontCrash,frontCharge} from './front-drive.js';
 
@@ -433,6 +433,7 @@ export class FrontMatch {
       const center=state[axis];
       origin[axis]=center-left.reduce((sum,v)=>sum+(v[axis]-center)*v[width],0)/state[width];
     }
+    frontRefreshWays(this,origin.x,origin.z,Math.hypot(state.w,state.d)*.5+3);
     if(remnants?.length===1)state.h=remnants[0].h;
     const first=this.map.blocks[state.id].parts[0];
     const base=first?.type==='stump'?first.h:0;
@@ -613,7 +614,8 @@ export class FrontMatch {
       b=point.unit;hit=!!b&&b.team!==a.team;
     }
     if(point){
-      this.trail(a,eye,point);
+      point=this.trail(a,eye,point);
+      if(a.bot&&(!point||point.block||point.ground||(point.car&&point.car!==b.car)))hit=false;
       if(!a.bot&&!hit&&(point.block||point.ground||point.car))this.effect('hit',point,.135);
     }
     this.emit('shot',a);
@@ -628,7 +630,12 @@ export class FrontMatch {
   trail(a,eye,p,scatter=false){
     const side=a.bot?0:.165;
     const origin={x:a.x-Math.sin(a.yaw)*side,y:eye-.16,z:a.z+Math.cos(a.yaw)*side,team:a.team};
+    if(a.bot){
+      p=frontBotLine(this,a,origin,p);
+      if(!p||p.d<.001)return null;
+    }
     this.effect('line',origin,.083+Math.min(.109,p.d*.00055),{u:p.x,h:p.y,v:p.z,scatter});
+    return p;
   }
   scatter(a,ads){
     const eye=a.y+a.jump+(a.crouch?1.12:1.65),w=FRONT_ARMS[a.slot];
@@ -637,8 +644,9 @@ export class FrontMatch {
       const angle=i*2.4,width=(ads?.023:.048)*Math.sqrt(i/8);
       const yaw=a.yaw+width*Math.cos(angle),pitch=a.pitch+width*Math.sin(angle);
       const p=frontPick(this,a,yaw,pitch,66),hit=p.unit;
-      if(hit&&hit.team!==a.team)counts.set(hit,(counts.get(hit)||0)+w.damage);
-      this.trail(a,eye,p,true);
+      const end=this.trail(a,eye,p,true);
+      if(hit&&hit.team!==a.team&&end&&!end.block&&!end.ground&&(!end.car||end.car===hit.car))
+        counts.set(hit,(counts.get(hit)||0)+w.damage);
     }
     for(const [b,n] of counts)if(b.shield<=this.time){
       a.hit=this.time;this.hurt(b,n,a);this.effect('hit',{x:b.x,y:b.y+1,z:b.z},.22);
@@ -782,7 +790,7 @@ export class FrontMatch {
         this.exit(a);a.stall=0;return;
       }
       if(!a.way||this.time>=a.navAt||this.distance(a,a.way)<5){
-        a.way=this.map.route(a,a.goal,c.r);a.navAt=this.time+.23;
+        a.way=frontGroundWay(this.map,a,this.map.route(a,a.goal,c.r),c.r);a.navAt=this.time+.23;
       }
       const yaw=Math.atan2(a.way.z-a.z,a.way.x-a.x)-c.yaw;
       const diff=Math.atan2(Math.sin(yaw),Math.cos(yaw));
@@ -821,7 +829,7 @@ export class FrontMatch {
         const epoch=Math.floor((this.time+a.squad*.31)/8);
         if(a.way?.arrival!==a.goal||a.way.period!==epoch||this.map.blocked(a.way.x,a.way.z,.54))
           a.way=frontArrival(this,a,aim);
-      }else a.way=this.map.route(a,a.goal,.68);
+      }else a.way=frontGroundWay(this.map,a,this.map.route(a,a.goal,.68),.68);
       a.navAt=this.time+(a.way.arrival===undefined ? .34 : .82+.035*a.role);
     }
     const angle=Math.atan2(a.way.z-a.z,a.way.x-a.x);

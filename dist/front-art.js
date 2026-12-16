@@ -1,3 +1,4 @@
+import {frontRidge} from './front-earth.js';
 import {frontLivery,frontCoachTrim,FRONT_LIVERIES} from './front-livery.js';
 import {frontMast,frontSurvey} from './front-marker.js';
 import {frontStreak} from './front-trace.js';
@@ -208,6 +209,7 @@ export class SaltStream extends SaltMesh {
 // The horizon mesh keeps all 40 edge samples of a tile. Neighbours of
 // either resolution meet exactly. The coast and road decks stay full size.
 export function saltHorizon(map,t){
+  if(map.desert)return frontRidge(map,t,SaltMesh);
   if(Math.abs(t.x)<100)return t.land;
   const mesh=new SaltMesh();
   const point=(i,j)=>{

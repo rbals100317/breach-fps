@@ -51,7 +51,7 @@ export function frontClip(map,x,y,z,dx,dy,dz,limit){
 export function frontPick(game,a,yaw,pitch,limit){
   const x=a.x,y=a.y+a.jump+(a.crouch?1.12:1.65),z=a.z;
   const dx=Math.cos(yaw),dz=Math.sin(yaw),dy=Math.tan(pitch);
-  let end=limit,unit=null,car=null;
+  let end=limit,unit=null;
   for(const b of game.actors){
     if(b.team===a.team||!b.alive||b.car)continue;
     const u=b.x-x,v=b.z-z,along=u*dx+v*dz,side=v*dx-u*dz;
@@ -72,19 +72,32 @@ export function frontPick(game,a,yaw,pitch,limit){
     part(base,base+high-.36,b.crouch?.46:.425);
     part(base+high-.36,base+high,.264);
   }
+  const p=frontSceneClip(game,a,x,y,z,dx,dy,dz,end);
+  if(!p.ground&&!p.block&&!p.car)p.unit=unit;
+  return p;
+}
+// Share vehicle bounds and map clipping between camera picks and the
+// actual line emitted by a bot. A missed roll never selects another unit.
+function frontSceneClip(game,a,x,y,z,dx,dy,dz,end){
+  let car=null;
   for(const c of game.cars){
-    if(!c.hp||c===a.car)continue;
+    if(c.hp<=0||c===a.car)continue;
     const u=x-c.x,v=z-c.z;
     if(Math.abs(v*dx-u*dz)>4.2||-u*dx-v*dz< -4.2)continue;
     const co=Math.cos(c.yaw),si=Math.sin(c.yaw);
     const size=c.fixed?[2.35,2.2]:c.type==='vector'?[3,1.82]:c.type==='carrier'?[c.model==='orca'?2.89:2.73,1.33]:c.type==='medic'?[2.48,1.19]:[2.01,1.04];
     const d=frontSlab(u*co+v*si,y-c.y,v*co-u*si,dx*co+dz*si,dy,dz*co-dx*si,size[0],c.h,size[1],end);
-    if(d<end){end=d;car=c;unit=c.driver||null;}
+    if(d<end){end=d;car=c;}
   }
   const p=frontClip(game.map,x,y,z,dx,dy,dz,end);
-  if(p.ground||p.block){unit=car=null;}
-  p.unit=unit;p.car=car;
+  p.car=p.ground||p.block?null:car;
+  p.unit=p.car?.driver||null;
   return p;
+}
+export function frontBotLine(game,a,origin,end){
+  const u=end.x-origin.x,v=end.z-origin.z,d=Math.hypot(u,v);
+  if(d<.0001)return null;
+  return frontSceneClip(game,a,origin.x,origin.y,origin.z,u/d,(end.y-origin.y)/d,v/d,d);
 }
 // Independent of the fixed simulation step. Even the last segment ends at
 // the contact point and the short tail never extends behind the emitter.

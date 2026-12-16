@@ -1,3 +1,4 @@
+import {frontRefreshWays} from './front-flow.js';
 // A sparse displacement field. Each 10 m cell stores one metre samples
 // only after an explosion reaches it. Both backends rebuild changed 100 m
 // tiles on demand. Neither stores a per-frame list of all prior blasts.
@@ -103,25 +104,55 @@ export class FrontEarth{
 // as the movement sampler. Coastline boundaries remain straight.
 // Far batches share the exact border of any neighbouring fine tile. Inside
 // each quadrant a fan replaces the thousands of triangles of nearby ground.
+function frontPadOverlap(sites,r,x,z,half){
+  for(const p of sites){
+    const u=Math.max(0,Math.abs(p.x-x-half)-half),v=Math.max(0,Math.abs(p.z-z-half)-half);
+    if(u*u+v*v<=r*r)return true;
+  }
+  return false;
+}
+function frontPadCell(map,x,z,half){
+  return frontPadOverlap(map.rules.zones,FRONT_FOUNDATION.zone,x,z,half)||
+    frontPadOverlap(map.rules.bases,FRONT_FOUNDATION.base,x,z,half);
+}
 export function frontRidge(map,t,Mesh){
   if(!map.trench&&!map.desert&&Math.abs(t.x)<100)return t.land;
   const m=new Mesh(),at=(x,z)=>[x,map.height(x,z),z];
-  for(let z=t.z-50;z<=t.z;z+=50)for(let x=t.x-50;x<=t.x;x+=50){
-    const rim=[],center=at(x+25,z+25);
-    function edge(a,b,dx,dz,outer){
-      for(let j=0;j<50;j+=10){
+  // Keep fine edges on tile seams and on either side of a cell that
+  // retains its original triangles. Do not expand an entire distant
+  // crater or trench just because it shares a tile with an objective.
+  function fan(x,z,size){
+    const rim=[],center=at(x+size/2,z+size/2);
+    function edge(a,b,dx,dz){
+      const border=dx?Math.abs(b-t.z)===50:Math.abs(a-t.x)===50;
+      for(let j=0;j<size;j+=10){
         const u=a+dx*j,v=b+dz*j;
-        const k=Math.floor((u+dx*5-dz*3+800)/10)+160*Math.floor((v+dz*5+dx*3+600)/10);
-        const n=outer?(map.earth.cells.has(k)?1:map.fineCells?.[k]?2:10):10;
+        const i=Math.floor((u+dx*5-dz*3+800)/10),l=Math.floor((v+dz*5+dx*3+600)/10);
+        const k=i+160*l;
+        let n=map.earth.cells.has(k)?1:map.fineCells?.[k]?2:10;
+        if(n<10&&!border&&!frontPadCell(map,(i+dz)*10-800,(l-dx)*10-600,5))n=10;
         for(let q=0;q<10;q+=n)rim.push(at(u+dx*q,v+dz*q));
       }
     }
-    edge(x,z,1,0,z<t.z);edge(x+50,z,0,1,x===t.x);
-    edge(x+50,z+50,-1,0,z===t.z);edge(x,z+50,0,-1,x<t.x);
+    edge(x,z,1,0);edge(x+size,z,0,1);
+    edge(x+size,z+size,-1,0);edge(x,z+size,0,-1);
     for(let i=0;i<rim.length;i++){
       const a=rim[i],b=rim[(i+1)%rim.length];
-      const k=(a[0]+a[2]+b[0]+b[2]-2*(center[0]+center[2]))*.02;
+      const k=(a[0]+a[2]+b[0]+b[2]-2*(center[0]+center[2]))/size;
       m.tri(a,b,center,0xffffff,Math.min(1,.95-(a[1]+b[1]-2*center[1])*k*.0037));
+    }
+  }
+  for(let z=t.z-50;z<=t.z;z+=50)for(let x=t.x-50;x<=t.x;x+=50){
+    if(!frontPadCell(map,x,z,25)){fan(x,z,50);continue;}
+    for(let v=z;v<z+50;v+=10)for(let u=x;u<x+50;u+=10){
+      const k=(u+800)/10+(v+600)*16;
+      const step=map.earth.cells.has(k)?1:map.fineCells?.[k]?2:10;
+      if(step<10&&!frontPadCell(map,u,v,5)){fan(u,v,10);continue;}
+      for(let j=v;j<v+10;j+=step)for(let i=u;i<u+10;i+=step){
+        const a=at(i,j),b=at(i+step,j),c=at(i,j+step),d=at(i+step,j+step);
+        const light=Math.min(1.08,Math.max(.5,(map.trench?.96:.94)-(d[1]-a[1])*.18/step));
+        m.tri(a,b,c,0xffffff,light);m.tri(b,c,d,0xffffff,light);
+      }
     }
   }
   return {...m.pack(),ground:true};
@@ -238,6 +269,7 @@ export function frontDig(game,point,kind){
   const before=game.map.earth.stamp;
   if(!game.map.earth.dig(point,kind)||game.map.earth.stamp===before)return false;
   const r=FRONT_PITS[kind][0]+2;
+  frontRefreshWays(game,point.x,point.z,r);
   // Settle even stationary objects and exit points in the simulation tick.
   for(const list of [game.cars,game.actors,game.zones,game.boxes,game.mines,game.depots,game.chargesOnMap]){
     for(const a of list)if(Math.abs(a.x-point.x)<r&&Math.abs(a.z-point.z)<r)
