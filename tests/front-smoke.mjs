@@ -84,7 +84,7 @@ try{
       const timing=await page.evaluate(async()=>{
         const read=window.breachDiagnostics,first=read(),samples=[];
         let previous=await new Promise(requestAnimationFrame),minScale=1;
-        for(let i=0;i<48;i++){
+        for(let i=0;i<180;i++){
           const now=await new Promise(requestAnimationFrame),g=read();
           if(g.renderScale<.8||g.renderScale>1||g.metrics.width*g.metrics.height>191000)
             throw Error('Low mode outside its pixel budget');
@@ -94,11 +94,11 @@ try{
         samples.sort((a,b)=>a-b);
         const last=read();
         return {frames:last.frames-first.frames,seconds:last.seconds-first.seconds,
-          medianMs:samples[23],p95Ms:samples[45],minScale};
+          medianMs:samples[89],p95Ms:samples[170],minScale};
       });
       await page.keyboard.up('w');
       console.log('LOW FRAME SAMPLE',JSON.stringify(timing));
-      assert.ok(timing.frames>=45&&timing.seconds>0&&timing.p95Ms>0);
+      assert.ok(timing.frames>=175&&timing.seconds>0&&timing.p95Ms>0);
     }
     await page.keyboard.press('p');
     await page.waitForFunction(()=>window.breachDiagnostics().state==='pause');

@@ -246,8 +246,23 @@ export function frontGroundEdit(map,t,Mesh,software=false,horizonOnly=false){
       return;
     }
   }
-  const ground=new Mesh(),rubble=new Mesh(),earth=map.earth,corners=[];
-  const p=(x,z,sea)=>[x,sea?.12:map.height(x,z),z];
+  const rubble=new Mesh(),earth=map.earth,corners=[];
+  const coast=!map.trench&&!map.desert;
+  const channel=z=>z===-290?-283:z===-260?-257:z===250?257:z===280?283:0;
+  let triangles=0;
+  for(let j=t.z-50;j<t.z+50;j+=10)for(let i=t.x-50;i<t.x+50;i+=10){
+    const idx=(i+800)/10+(j+600)*16;
+    triangles+=earth.versions[idx]?200:map.fineCells?.[idx]?50:coast&&channel(j)?4:2;
+  }
+  const ground=Mesh.terrain(triangles);
+  // Cache each solid corner once per build. A shoreline may share x/z
+  // with a submerged vertex, so water keeps its independent flat height.
+  const vertices=new Array(101*101);
+  function p(x,z,sea){
+    if(sea)return [x,.12,z];
+    const k=x-t.x+50+(z-t.z+50)*101;
+    return vertices[k]??=[x,map.height(x,z),z,earth.sample(x,z)];
+  }
   function cell(x,z,u,v,fine){
     const mx=(x+u)*.5,mz=(z+v)*.5,wet=map.wet(mx,mz);
     const A=p(x,z,wet),B=p(u,z,wet),C=p(x,v,wet),D=p(u,v,wet);
@@ -258,12 +273,12 @@ export function frontGroundEdit(map,t,Mesh,software=false,horizonOnly=false){
       ground.tri(A,B,C,0xffffff,light);ground.tri(B,C,D,0xffffff,light);
       return;
     }
-    const a=earth.sample(x,z),b=earth.sample(u,z),c=earth.sample(x,v),d=earth.sample(u,v);
+    const a=A[3],b=B[3],c=C[3],d=D[3];
     const base=map.trench?.96:.94;
     if(!software){
       const ta=earthTone(a,base,map.desert),tb=earthTone(b,base,map.desert);
       const tc=earthTone(c,base,map.desert),td=earthTone(d,base,map.desert);
-      corners.push(ground.xyz.length,ta,tb,tc,td);
+      corners.push(ground.count*9,ta,tb,tc,td);
     }
     ground.tri(A,B,C,earthTone((a+b+c)/3,light,map.desert));
     ground.tri(B,C,D,earthTone((b+c+d)/3,light,map.desert));
@@ -274,7 +289,7 @@ export function frontGroundEdit(map,t,Mesh,software=false,horizonOnly=false){
     const idx=(i+800)/10+(j+600)*16,changed=earth.cells.has(idx);
     const s=changed?1:map.fineCells?.[idx]?2:10;
     for(let z=j;z<j+10;z+=s)for(let x=i;x<i+10;x+=s){
-      const split=!map.trench&&!map.desert&&s===10&&[-283,-257,257,283].find(q=>q>z&&q<z+s);
+      const split=coast&&s===10&&channel(z);
       if(split){cell(x,z,x+s,split,false);cell(x,split,x+s,z+s,false);}
       else cell(x,z,x+s,z+s,changed);
     }

@@ -1,10 +1,11 @@
+import {frontGroundEdit} from '../dist/front-earth.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from '../dist/vendor/three.module.js';
 import {Saltwind,saltRandom} from '../dist/saltwind.js';
 import {FRONT,FrontMatch} from '../dist/front-match.js';
 import {saltProject} from '../dist/front-view.js';
-import {saltGround,saltTiles,saltHorizon,SaltStream,saltMoving} from '../dist/front-art.js';
+import {saltGround,saltTiles,saltHorizon,SaltMesh,SaltStream,saltMoving} from '../dist/front-art.js';
 import {saltScenery,SaltSight,SaltDeck,saltBox} from '../dist/front-sight.js';
 import {SaltShade} from '../dist/front-shadows.js';
 import {SaltCast} from '../dist/front-cast.js';
@@ -307,4 +308,27 @@ test('Low world scale reacts to sustained load, ignores overlays and recovers in
   for(let i=0;i<1500;i++)seen.add(sample(1/60));
   assert.deepEqual([...seen],[.8,.9,1]);
   budget.reset();assert.equal(sample(.016),1);
+});
+
+test('Rebuilt shore tiles share solid samples and keep independent, exact-sized buffers',()=>{
+  const m=new Saltwind(),{tiles}=saltTiles(m);saltGround(m,tiles);
+  const t=tiles.find(t=>t.x===-350&&t.z===-250);
+  const edit=(x,z)=>m.earth.dig({x,z,y:m.height(x,z)},'c4');
+  edit(-354,-271);
+  const height=m.height.bind(m);
+  let reads=0;
+  m.height=(x,z)=>{reads++;return height(x,z);};
+  frontGroundEdit(m,t,SaltMesh);
+  const first=t.land,copy=first.xyz.slice();
+  assert.equal(first.xyz.byteLength,first.xyz.buffer.byteLength);
+  assert.equal(first.rgb.byteLength,first.rgb.buffer.byteLength);
+  assert.equal(first.ink.length,first.xyz.length);
+  assert.ok(reads<first.xyz.length/6);
+  edit(-375,-237);frontGroundEdit(m,t,SaltMesh);
+  assert.notEqual(first.xyz.buffer,t.land.xyz.buffer);
+  assert.deepEqual(first.xyz,copy);
+  for(let i=0;i<t.land.xyz.length;i+=3){
+    const xyz=t.land.xyz;
+    assert.ok(Math.abs(xyz[i+1]-height(xyz[i],xyz[i+2]))<.00001);
+  }
 });

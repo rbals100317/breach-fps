@@ -103,6 +103,9 @@ function saltCircleSamples(n){
 }
 
 export class SaltMesh {
+  // Give rebuilt ground its own exact-sized typed storage. It stays immutable
+  // for as long as the scene or either rendering backend references the tile.
+  static terrain(triangles){return new SaltStream(triangles);}
   constructor(){
     this.xyz=[];this.rgb=[];this.setOrigin(0,0,0);
   }
@@ -180,9 +183,9 @@ export class SaltMesh {
 // Moving meshes stream into a single pair of arrays. Subarray views only
 // remain live until the end of the frame. Static terrain uses immutable data.
 export class SaltStream extends SaltMesh {
-  constructor(){
+  constructor(capacity=12288){
     super();
-    this.xyz=new Float32Array(9*12288);this.rgb=new Uint8Array(3*12288);this.count=0;
+    this.xyz=new Float32Array(9*capacity);this.rgb=new Uint8Array(3*capacity);this.count=0;
   }
   setOrigin(...args){
     // Flush the old basis before applying a newly articulated rotation.
@@ -191,7 +194,7 @@ export class SaltStream extends SaltMesh {
   }
   reserve(triangles){
     if(triangles*9<=this.xyz.length)return;
-    let size=this.xyz.length;
+    let size=this.xyz.length||9;
     while(size<triangles*9)size*=2;
     const v=new Float32Array(size),t=new Uint8Array(size/3);
     v.set(this.xyz);t.set(this.rgb);this.xyz=v;this.rgb=t;
