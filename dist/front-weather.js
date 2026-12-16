@@ -8,7 +8,7 @@ export class FrontLights{
   update(game,cam,quality,scale=1,dim=false){
     const slots=this.slots,rank=this.rank;
     const limit=quality==='low'||scale<.8?1:quality==='ultra'?4:3;
-    const t=game.time,co=Math.cos(cam.yaw),si=Math.sin(cam.yaw);
+    const t=game.animationTime??game.time,co=Math.cos(cam.yaw),si=Math.sin(cam.yaw);
     for(let i=0;i<4;i++){slots[i].set(0,0,0,0);rank[i]=0;}
     const consider=(q,y,power)=>{
       const dx=q.x-cam.x,dz=q.z-cam.z,d2=dx*dx+dz*dz;
@@ -22,13 +22,14 @@ export class FrontLights{
     };
     for(const f of game.fx){
       const age=t-f.start;
+      if(age<0)continue;
       if(f.type==='wreck'&&age<3.6)consider(f,f.y+1.45,(1-age/3.6)*(.66+.095*Math.sin(31*age+f.x)));
       else if(f.type==='burst'&&age<.81)consider(f,f.y+1.9,(f.large?1.49:1.11)*(1-age/.81)**2);
       else if(f.type==='ion'&&age<.51)consider(f,f.y+1.33,-.92*(1-age/.51)**2);
     }
     for(const b of game.bolts)consider(b,b.y,-.384);
     for(const b of game.shells)consider(b,b.y,.206);
-    for(const c of game.cars)if(c.hp>0&&c.type==='vector'&&t-c.flash<.19)consider(c,c.y+2.98,.66*(1-(t-c.flash)/.19));
+    for(const c of game.cars)if(c.hp>0&&c.type==='vector'&&t>=c.flash&&t-c.flash<.19)consider(c,c.y+2.98,.66*(1-(t-c.flash)/.19));
     return slots;
   }
 }
@@ -98,13 +99,13 @@ export function frontPlumes(make,project){
         !game.map.clear(cam.x,cam.y,cam.z,c.x,c.y+1.4,c.z))continue;
       const ox=Math.cos(c.yaw),oz=Math.sin(c.yaw),dir=Math.sign(c.speed);
       for(let i=0;i<4;i++){
-        const k=weatherFract(game.time*.953+i*.25+c.id*.397),dist=(2.25+Math.min(12,vel*.55)*k)*dir;
+        const k=weatherFract((game.animationTime??game.time)*.953+i*.25+c.id*.397),dist=(2.25+Math.min(12,vel*.55)*k)*dir;
         const side=i%2?1.12:-1.12;
         anchor.x=c.x-ox*dist+oz*side+.59*k;
         anchor.z=c.z-oz*dist-ox*side;
         anchor.y=game.map.height(anchor.x,anchor.z)+.277+k*1.6;
         const pixel=project(cam,w,h,anchor);
-        if(!pixel)continue;
+        if(!pixel||!game.map.clear(cam.x,cam.y,cam.z,anchor.x,anchor.y,anchor.z))continue;
         const r=Math.min(h*.17,pixel.f*(1.66+k*2.81));
         g.globalAlpha=Math.min(.81,vel*.038)*(1-k)*(game.map.desert?1:.74);
         g.drawImage(cloud,pixel.x-r*1.44,pixel.y-r,2.88*r,r*1.96);
@@ -125,20 +126,25 @@ export class FrontTreads{
   }
   draw(m,g,cam,low=false){
     const {map,time}=g;
-    if(this.match!==g.stats||time<this.time){
+    const hidden=low||cam.overview;
+    if(this.match!==g.stats||time<this.time||hidden&&!this.hidden){
       this.match=g.stats;this.origins.length=0;this.head=0;
       for(const q of this.pieces)q.at=-100;
     }
-    this.time=time;
-    if(low||cam.overview)return;
+    this.time=time;this.hidden=!!hidden;
+    if(hidden)return;
     const t=g.animationTime??time;
     for(const c of g.cars){
-      if(c.fixed||!c.driver||c.hp<=0||Math.abs(c.speed)<2.7)continue;
-      if((c.x-cam.x)**2+(c.z-cam.z)**2>94**2)continue;
+      if(c.fixed||!c.driver||c.hp<=0||Math.abs(c.speed)<2.7||
+        (c.x-cam.x)**2+(c.z-cam.z)**2>94**2){
+        this.origins[c.id]=null;continue;
+      }
       const wide=c.type==='vector',w=wide?1.46:c.r*.553;
       const x=c.x-Math.cos(c.yaw)*c.r*.841,z=c.z-Math.sin(c.yaw)*c.r*.841;
       const u=-Math.sin(c.yaw),v=Math.cos(c.yaw);
       const p=this.origins[c.id]??={at:-100};
+      const dir=Math.sign(c.speed);
+      if(p.driver!==c.driver||p.dir!==dir||t<p.at||p.u*u+p.v*v<.72)p.at=-100;
       const dist=(p.x-x)**2+(p.z-z)**2;
       if(dist<1.07&&t-p.at<.46)continue;
       if(dist>=.185&&dist<21.16&&t-p.at<.48&&Math.abs(c.odometer-p.o)<5){
@@ -153,11 +159,11 @@ export class FrontTreads{
           point[2]=(j%4<2?p.z:z)+side*band*(j%4<2?p.v:v);
         }
       }
-      p.at=t;p.u=u;p.v=v;p.x=x;p.z=z;p.o=c.odometer;
+      p.driver=c.driver;p.dir=dir;p.at=t;p.u=u;p.v=v;p.x=x;p.z=z;p.o=c.odometer;
     }
     for(const q of this.pieces){
       const age=t-q.at;
-      if(age>6.8||(q.x-cam.x)**2+(q.z-cam.z)**2>99**2)continue;
+      if(age<0||age>=6.8||(q.x-cam.x)**2+(q.z-cam.z)**2>99**2)continue;
       const a=q.corners;
       if(q.revision!==map.revision){
         q.revision=map.revision;
@@ -167,6 +173,11 @@ export class FrontTreads{
           hi=Math.max(hi,p[1]);lo=Math.min(lo,p[1]);
         }
         q.show=hi-lo<.61&&!map.wet(q.x,q.z,.75);
+        // Corners can straddle a new depression while the centre drops.
+        for(let j=0;q.show&&j<8;j+=4){
+          const x=(a[j][0]+a[j+2][0])*.5,z=(a[j][2]+a[j+2][2])*.5;
+          q.show=!map.wet(x,z)&&Math.abs(map.height(x,z)+.034-(a[j][1]+a[j+2][1])*.5)<.14;
+        }
       }
       if(!q.show)continue;
       const color=q.road?map.desert?0x584c43:0x434444:map.desert?0x977552:map.trench?0x584837:0x685d45;

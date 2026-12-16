@@ -105,6 +105,7 @@ try{
     await page.close();
   }
   await checkLighting(browser);
+  await checkFrontAudio(browser);
   assert.deepEqual(errors,[]);
   console.log('Browser and shader checks passed');
 }finally{
@@ -204,4 +205,51 @@ async function checkCrew(page){
   console.log('CREW MASKS',areas.join(','),'minimum difference',Math.min(...deltas));
   assert.ok(areas.every(n=>n>12000),'empty full-body preview');
   assert.ok(Math.min(...deltas)>300,'duplicate uniform outlines');
+}
+// Render the game mixer into two channels without a device or a microphone.
+// Compare summed squared samples so the check is independent of UI volume.
+async function checkFrontAudio(browser){
+  const page=await browser.newPage();
+  await page.goto('http://127.0.0.1:4173/front.css');
+  const result=await page.evaluate(async()=>{
+    const {frontAudio}=await import('/front-audio.js');
+    async function render(kind,z,blocked=false,paused=false){
+      const ctx=new OfflineAudioContext(2,24000,32000);
+      const settings={volume:.7,shotVolume:1,stepVolume:.85,spatial:'stereo',light:'cloud'};
+      const audio=frontAudio(settings,ctx);
+      const p={id:0,x:0,y:0,z:0,yaw:0,alive:true,jump:0,move:0,step:1,hurt:-100,justLanded:-100};
+      const at={...p,id:1,z};
+      const map={near:()=>[],clear:()=>!blocked,roadDistance:()=>-1};
+      const game={map,player:p,actors:[p],fx:[],events:[],time:1,distance:(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)};
+      if(kind==='land')p.justLanded=1;
+      else if(kind==='slide'){p.slideLeft=.5;p.move=10;}
+      else game.events.push({kind,who:at,other:at,value:1});
+      audio.start('ar');audio.update(game);
+      if(paused)audio.pause();
+      const out=await ctx.startRendering();
+      return [0,1].map(i=>{
+        let energy=0;
+        for(const value of out.getChannelData(i))energy+=value*value;
+        return +energy.toFixed(6);
+      });
+    }
+    const data={};
+    for(const kind of ['toss','board','exit','reload','bump','fall','burst','arc','pack','mine']){
+      data[kind]=await render(kind,7);
+    }
+    data.left=await render('toss',-7);data.blocked=await render('toss',7,true);
+    data.paused=await render('toss',7,false,true);
+    data.slide=await render('slide',0);data.land=await render('land',0);
+    return data;
+  });
+  console.log('AUDIO CHECK',JSON.stringify(result));
+  for(const [kind,[left,right]] of Object.entries(result)){
+    assert.ok(Number.isFinite(left+right),kind);
+    if(kind==='paused')assert.equal(left+right,0);
+    else if(kind==='left')assert.ok(left>right*2,kind);
+    else if(kind==='slide'||kind==='land')assert.ok(left+right>.01,kind);
+    else assert.ok(right>left*2,kind);
+  }
+  assert.ok(result.blocked[1]<result.toss[1]*.5);
+  await page.close();
 }

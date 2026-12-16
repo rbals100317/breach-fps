@@ -99,14 +99,19 @@ export function frontBotLine(game,a,origin,end){
   if(d<.0001)return null;
   return frontSceneClip(game,a,origin.x,origin.y,origin.z,u/d,(end.y-origin.y)/d,v/d,d);
 }
+// Both the passing sound and the ribbon use the same leading edge.
+const streakLead=.05,streakRate=1.18;
+export function frontStreakTime(fraction,life){
+  return Math.max(0,(fraction-streakLead)/streakRate)*life;
+}
 // Independent of the fixed simulation step. Even the last segment ends at
 // the contact point and the short tail never extends behind the emitter.
 export function frontStreak(m,f,now,simple){
   const dx=f.u-f.x,dy=f.h-f.y,dz=f.v-f.z,L=Math.hypot(dx,dy,dz);
   if(L<.05||!Number.isFinite(L))return;
-  const time=Math.max(0,(now-f.start)/f.life);
-  if(time>=1)return;
-  const travel=.05+time*1.18;
+  const time=(now-f.start)/f.life;
+  if(!(time>=0&&time<1))return;
+  const travel=streakLead+time*streakRate;
   const tail=Math.max(0,travel-Math.min(.47,.16+3.5/L)),tip=Math.min(1,travel);
   if(tail>=tip)return;
   const at=u=>[f.x+u*dx,f.y+u*dy,f.z+u*dz];

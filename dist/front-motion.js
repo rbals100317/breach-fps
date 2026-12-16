@@ -1,3 +1,4 @@
+import {FRONT_MOUNTS} from './front-drive.js';
 // Render-only samples. Never feed a smoothed transform into collision,
 // visibility, squad orders or damage. Mouse look stays current on every frame.
 export class SaltMotion {
@@ -6,6 +7,8 @@ export class SaltMotion {
     this.frame=Object.create(game);
     this.frame.cars=game.cars.map(c=>Object.create(c));
     this.frame.actors=game.actors.map(a=>Object.create(a));
+    this.flights=new WeakMap();
+    this.frame.shells=[];this.frame.bolts=[];
     this.frame.player=this.frame.actors[game.player.id];
     this.entries=[];
     const pair=(item,pose,isCar)=>this.entries.push({item,pose,isCar});
@@ -22,7 +25,19 @@ export class SaltMotion {
       if(r.isCar){r.steer=s.steer||0;r.speed=s.speed;}
       r.jump=s.jump;r.car=s.car;r.alive=r.isCar?s.hp>0:s.alive;
     }
+    for(const q of game.bolts)this.flight(q).previous=q.travel;
+    for(const q of game.shells)this.flight(q).previous=FRONT_MOUNTS.vector.range-q.remaining;
     this.tick=game.tick;
+  }
+  // Identity follows each live effect even as earlier entries are removed.
+  // A newly emitted effect begins at zero distance. Never extrapolate after
+  // impact or write an interpolated coordinate back into the simulation.
+  flight(q){
+    let pose=this.flights.get(q);
+    if(!pose){
+      pose=Object.create(q);pose.previous=0;this.flights.set(q,pose);
+    }
+    return pose;
   }
   sample(game,alpha,step){
     if(this.game!==game||this.tick+1!==game.tick||game.finished)return game;
@@ -46,6 +61,18 @@ export class SaltMotion {
         p.jump=blend?a.jump+(r.jump-a.jump)*blend:a.jump;
         p.step=blend?a.step+(r.step-a.step)*blend:a.step;
       }
+    }
+    f.shells.length=game.shells.length;f.bolts.length=game.bolts.length;
+    for(let i=0;i<game.shells.length;i++){
+      const q=game.shells[i],p=f.shells[i]=this.flight(q);
+      const travel=FRONT_MOUNTS.vector.range-q.remaining,back=(travel-p.previous)*prev;
+      p.travel=travel-back;
+      p.x=q.x-Math.cos(q.yaw)*back;p.y=q.y-q.slope*back;p.z=q.z-Math.sin(q.yaw)*back;
+    }
+    for(let i=0;i<game.bolts.length;i++){
+      const q=game.bolts[i],p=f.bolts[i]=this.flight(q),back=(q.travel-p.previous)*prev;
+      p.travel=q.travel-back;
+      p.x=q.x-q.dx*back;p.y=q.y-q.dy*back;p.z=q.z-q.dz*back;
     }
     f.animationTime=game.time-step*prev;
     return f;

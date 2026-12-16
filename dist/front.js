@@ -669,7 +669,7 @@ export function openFront(){
     view.poses=scene.actors;view.light=settings.light;view.quality=settings.quality;
     if(!view.board&&!view.map&&game.player.alive)graphics.render(scene,cam,view,w,h);
     const afterWorld=view.stats?performance.now():0;
-    hud.paint(game,cam,view,graphics,w,h);
+    hud.paint(game,cam,view,graphics,w,h,scene);
     if(view.stats&&render&&record){
       const now=performance.now(),k=view.work ? .2 : 1;
       view.work=(view.work||0)*(1-k)+k*(now-view.began);

@@ -1,3 +1,6 @@
+import {FrontTreads,frontPlumes} from "../dist/front-weather.js";
+import {SaltMotion} from "../dist/front-motion.js";
+import {FRONT_MOUNTS} from "../dist/front-drive.js";
 import {frontIlluminant} from '../dist/front-night.js';
 import {SaltShade} from '../dist/front-shadows.js';
 import assert from 'node:assert/strict';
@@ -11,12 +14,12 @@ import {MIRAGE_RIDES} from '../dist/mirage-siege.js';
 import {FRONT_FOUNDATION,frontDig,frontRidge} from '../dist/front-earth.js';
 import {frontPick,frontClip,frontStreak} from '../dist/front-trace.js';
 import {frontSplit,frontLoad,frontReserve,frontDetour,frontArrival,frontGroundWay} from '../dist/front-flow.js';
-import {frontAudioClip,frontPass} from '../dist/front-audio.js';
+import {frontAudio,frontAudioClip,frontPass,frontFootMaterial} from '../dist/front-audio.js';
 import {frontReflectionSteps} from '../dist/front-finish.js';
 import {frontLivery,FRONT_LIVERIES} from '../dist/front-livery.js';
 import {frontMast,frontSurvey} from '../dist/front-marker.js';
 import {FrontShadowArea,frontShadowTiles} from '../dist/front-sun.js';
-import {SaltMesh,saltRide,saltTiles,saltGround,saltHorizon} from '../dist/front-art.js';
+import {SaltStream,SaltMesh,saltRide,saltTiles,saltGround,saltHorizon} from '../dist/front-art.js';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,a+' vs '+b);
 for(const [label,make] of [['salt',()=>new Saltwind()],['ash',()=>new Ashfall()],
@@ -322,4 +325,88 @@ test('A remote edit cannot switch sight or effect sampling on an untouched ridge
   assert.equal(crosses(-398,50,-310,50),false);
   assert.equal(crosses(-398,5,-350,53),false);
   map.restore();assert.equal(crosses(-435,0,-251,0),false);
+});
+
+test('Passing cues follow the visible leading edge and stop at cover',()=>{
+  const f={x:-10,y:1,z:1,u:10,h:1,v:1,start:2,life:.16},p={x:0,y:1,z:0};
+  const pass=frontPass(f,p,0,flat);
+  assert.ok(pass.volume>0&&pass.pan>0);
+  const points=[];
+  frontStreak({beam(a,b){points.push(b[0]);}},f,f.start+pass.at,false);
+  near(points.at(-1),0);
+  assert.equal(frontPass(f,p,0,{...flat,clear:()=>false}),null);
+  frontStreak({beam(){assert.fail('future line');}},f,1.99,false);
+  frontStreak({beam(){assert.fail('expired line');}},f,2.2,true);
+});
+
+test('A slide and a stationary landing each replace ordinary steps exactly once',()=>{
+  const player={x:0,y:0,z:0,yaw:0,jump:0,alive:true,step:0,move:9,slideLeft:.5,justLanded:-100,hurt:-100};
+  const map={...flat,roadDistance:()=>-1,rules:{water:50}};
+  assert.equal(frontFootMaterial(map,player,'cloud'),'rain');
+  assert.equal(frontFootMaterial(map,player,'day'),'deck');
+  assert.equal(frontFootMaterial(map,{...player,x:120},'day'),'stone');
+  assert.equal(frontFootMaterial({...map,desert:true,rules:{},roadDistance:()=>2},player,'cloud'),'powder');
+  const starts=[],node=()=>({connect:v=>v,disconnect(){}});
+  const ctx={currentTime:0,destination:node(),createWaveShaper:node,
+    createGain:()=>({...node(),gain:{value:1,setTargetAtTime(){}}}),
+    createBuffer:(n,length)=>({length,getChannelData:()=>new Float32Array(length)}),
+    createBufferSource:()=>({...node(),playbackRate:{},start(){starts.push(this.buffer.length);},stop(){}}),
+    createOscillator:()=>({...node(),start(){},stop(){}})};
+  const audio=frontAudio({volume:.5,shotVolume:1,stepVolume:1,light:'cloud'},ctx);
+  const g={map,player,time:1,actors:[player],fx:[],events:[]};
+  audio.start('ar');audio.update(g);
+  g.time=1.25;audio.update(g);
+  player.slideLeft=0;player.jump=.5;g.time=1.75;audio.update(g);
+  player.move=0;player.jump=0;player.justLanded=g.time=2;audio.update(g);
+  g.time=2.1;audio.update(g);
+  assert.deepEqual(starts,[Math.floor(.56*32000),Math.floor(.42*32000)]);
+  audio.pause();
+});
+
+test('Flight poses follow object identity, start at emission and retire on contact',()=>{
+  const g=new FrontMatch(new Saltwind(),{ride:'foot'}),motion=new SaltMotion();
+  motion.capture(g);
+  const a={x:3,y:2,z:0,dx:1,dy:0,dz:0,travel:3};
+  const b={x:0,y:2,z:2,dx:0,dy:0,dz:1,travel:2};
+  const c={x:6,y:4,z:0,yaw:0,slope:.5,remaining:FRONT_MOUNTS.vector.range-6};
+  g.bolts.push(a,b);g.shells.push(c);g.time=++g.tick*FRONT.step;
+  for(const k of [0,.25,.5,1]){
+    const scene=motion.sample(g,k,FRONT.step);
+    near(scene.bolts[0].x,k*3);near(scene.bolts[1].z,k*2);
+    near(scene.shells[0].x,6*k);near(scene.shells[0].y,1+3*k);
+    near(scene.shells[0].travel,6*k);assert.equal(a.x,3);assert.equal(c.y,4);
+  }
+  motion.capture(g);g.bolts.shift();g.shells.length=0;
+  b.z=b.travel=5;g.time=++g.tick*FRONT.step;
+  const scene=motion.sample(g,.5,FRONT.step);
+  assert.equal(scene.bolts.length,1);assert.equal(scene.shells.length,0);
+  near(scene.bolts[0].z,3.5);near(b.z,5);
+});
+
+test('Tyre ribbons cannot bridge an exit, reversal, hidden view or mid-strip depression',()=>{
+  const tracks=new FrontTreads(8),m=new SaltStream(),cam={x:0,z:0};
+  const c={driver:{},id:0,x:0,z:0,yaw:0,r:2,type:'scout',odometer:0,speed:12,hp:10};
+  const map={...flat,revision:0,roadDistance:()=>1},g={stats:{},cars:[c],map,time:0};
+  const draw=(x,low=false)=>{
+    c.x=c.odometer=x;g.time+=.1;m.count=0;tracks.draw(m,g,cam,low);return m.count;
+  };
+  assert.equal(draw(0),0);assert.equal(draw(2),4);
+  c.driver=null;draw(2);c.driver={};assert.equal(draw(4),4);
+  c.speed=-12;assert.equal(draw(2),4);
+  assert.equal(draw(1,true),0);assert.equal(draw(0),0);
+  assert.equal(draw(-2),4);
+  map.height=x=>Math.abs(x+2.682)<.4?-1:0;map.revision++;
+  assert.equal(draw(-2),0);
+  cam.overview=true;draw(-2);cam.overview=false;assert.equal(draw(-4),0);
+});
+
+test('Dust stays hidden if the car is visible but its wake is behind cover',()=>{
+  const c={x:8,z:0,y:0,speed:12,yaw:0,hp:1,id:0};
+  const game={time:.6,player:{},cars:[c],map:{...flat,clear:(x,y,z,u)=>u===8}};
+  const gradient={addColorStop(){}},brush={createRadialGradient:()=>gradient,fillRect(){}};
+  const draw=frontPlumes(()=>({getContext:()=>brush}),()=>({x:30,y:30,d:8,f:1}));
+  const cam={x:0,y:1,z:0},view={quality:'high',motion:1,scale:1};
+  let count=0;const ctx={save(){},restore(){},drawImage(){count++;}};
+  draw(ctx,game,cam,view,100,100);assert.equal(count,0);
+  game.map.clear=()=>true;draw(ctx,game,cam,view,100,100);assert.equal(count,4);
 });

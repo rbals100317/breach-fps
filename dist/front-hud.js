@@ -732,11 +732,11 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     return c;
   }
   function arcGlow(game,cam,view){
-    const age=game.time-game.player.blast;
+    const age=(game.animationTime??game.time)-game.player.blast;
     if(age>.18&&!game.bolts.length)return;
     g.save();g.globalCompositeOperation='lighter';
     const gain=view.motion?(view.dim?.58:.87):.25;
-    if(game.player.launcher&&age<.18){
+    if(game.player.launcher&&age>=0&&age<.18){
       const k=(1-age/.18)**2,r=h*(.067+.054*k);
       const x=w/2+(view.left?-1:1)*h*.08,y=h*.607;
       g.globalAlpha=gain*k;
@@ -748,7 +748,7 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       const r=Math.min(h*.095,Math.max(7,pt.f*.86));
       g.globalAlpha=gain;
       g.drawImage(radiance(true),pt.x-r,pt.y-r,2*r,2*r);
-      if(q.owner===game.player&&age<.23&&game.player.launcher){
+      if(q.owner.id===game.player.id&&age>=0&&age<.23&&game.player.launcher){
         const f=Math.min(1,age/.23);
         const x=w/2+(view.left?-1:1)*h*.08,y=h*.607;
         g.globalAlpha=gain*(1-f);
@@ -759,8 +759,10 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     g.restore();
   }
   function bloom(game,cam,view,graphics){
+    const now=game.animationTime??game.time;
     bursts.length=0;
     for(const f of game.fx){
+      if(now<f.start||now>=f.start+f.life)continue;
       if(f.type!=='wreck'&&f.type!=='ion'&&f.type!=='burst'&&f.type!=='fall')continue;
       const x=f.x-cam.x,z=f.z-cam.z;
       if(x*x+z*z>450*450||x*Math.cos(cam.yaw)+z*Math.sin(cam.yaw)<-20)continue;
@@ -776,14 +778,14 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     veil.clearRect(0,0,w,h);
     let smoke=false;
     for(const f of bursts){
-      const age=game.time-f.start;
+      const age=now-f.start;
       if(f.type!=='ion'&&fire(veil,game,cam,view,w,h,f,age,g,bursts.length))smoke=true;
     }
     if(smokeLayer)showHaze(smoke);
     else if(smoke)g.drawImage(haze,0,0,w,h);
     let lit=false;
     for(const f of bursts){
-      const age=game.time-f.start;
+      const age=now-f.start;
       if(f.type==='fall')continue;
       if(age>.68)continue;
       const a=saltProject(cam,w,h,f,1.8);
@@ -798,7 +800,7 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     }
     if(lit)g.restore();
   }
-  function paint(game,cam,view,graphics,width,height){
+  function paint(game,cam,view,graphics,width,height,scene=game){
     w=width;h=height;g=front;
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     g.clearRect(0,0,w,h);activeMap=null;
@@ -807,10 +809,10 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     if(view.board){scores(game,view.scorePage);return;}
     if(view.map||!game.player.alive){strategy(game,!game.player.alive);return;}
     const small=w<900||h<555;
-    plumes(g,game,cam,view,w,h);
-    bloom(game,cam,view,graphics);
-    frontWeather(g,game,cam,view,w,h);
-    graphics.overlay(g,game,view,w,h);arcGlow(game,cam,view);
+    plumes(g,scene,cam,view,w,h);
+    bloom(scene,cam,view,graphics);
+    frontWeather(g,scene,cam,view,w,h);
+    graphics.overlay(g,game,view,w,h);arcGlow(scene,cam,view);
     pointers(game,cam,view);crosshair(game,view,cam);
     top(game,Math.min(1,w/480,small?.74:1));
     guide(game,cam,small);status(game,small,view);

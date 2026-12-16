@@ -944,37 +944,43 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
     m.setOrigin(b.x,b.y+.015,b.z);
     frontGadget(m,b.kind,b.team,Math.sin(t*12)>0,dist(b)<28);
   }
+  const now=game.animationTime??t;
   for(const f of game.shells||[]){
     m.setOrigin(f.x,f.y,f.z,f.yaw,f.slope);
-    m.beam([-.4,0,0],[-4.4,0,0],.054,0xffac48);
+    const trail=Math.min(4.4,f.travel??4.4);
+    if(trail>.4)m.beam([-.4,0,0],[-trail,0,0],.054,0xffac48);
     m.box(0,0,0,.82,.2,.2,0xffefb8,true);
   }
   m.setOrigin(0,0,0);
-  for(const orb of game.orbs)saltOrb(m,orb,t);
+  for(const orb of game.orbs)saltOrb(m,orb,now);
   for(const q of game.bolts){
-    const length=Math.min(q.travel-.45,4.6),back=Math.min(q.travel-.3,Math.max(0,game.time-t)*94);
+    const length=Math.min(q.travel,4.6);
     const point=d=>[q.x-q.dx*d,q.y-q.dy*d,q.z-q.dz*d];
-    const end=point(back);
+    const end=point(0);
     m.setOrigin(0,0,0);
-    m.beam(point(length+back*.45),end,.074,0x47c6fc);
-    m.beam(point(back+.83),end,.121,0xcefffd);
+    if(length>.01){
+      m.beam(point(length),end,.074,0x47c6fc);
+      m.beam(point(Math.min(length,.83)),end,.121,0xcefffd);
+    }
     m.setOrigin(...end);m.cone(0,-.12,0,.11,.17,.12,0x77e8ff,8);
     m.cone(0,0,0,.17,.07,.13,0xd2ffff,8);
   }
   m.setOrigin(0,0,0);
   for(const f of game.fx){
-    const k=(t-f.start)/f.life;
+    const age=now-f.start;
+    if(age<0||age>=f.life)continue;
+    const k=age/f.life;
     if(f.type==='line'){
-      frontStreak(m,f,game.animationTime??t,software||low);
+      frontStreak(m,f,now,software||low);
     }else if(f.type==='fall'){
-      if(visible(f,25)&&dist(f)<335)saltFall(m,f,t-f.start,!software&&dist(f)<117);
+      if(visible(f,25)&&dist(f)<335)saltFall(m,f,age,!software&&dist(f)<117);
       m.setOrigin(0,0,0);
     }else if(f.type==='wreck'||f.type==='burst'||f.type==='pulse'||f.type==='arc'||f.type==='ion'){
-      if(f.type==='arc'||visible(f,18)&&dist(f)<510)saltBurst(m,f,t-f.start,dist(f)<119,software);
+      if(f.type==='arc'||visible(f,18)&&dist(f)<510)saltBurst(m,f,age,dist(f)<119,software);
       m.setOrigin(0,0,0);
     }else if(visible(f,4)&&dist(f)<160&&(f.type==='hit'||f.type==='dust')){
       const size=f.type==='hit'?.66:1.05;
-      m.setOrigin(f.x,f.y,f.z,t*3);
+      m.setOrigin(f.x,f.y,f.z,now*3);
       for(let i=0;i<(software?4:8);i++){
         const x=Math.cos(i*7.3)*k*size,z=Math.sin(i*7.3)*k*size;
         const r=(1-k)*size*.32;
