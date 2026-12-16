@@ -5,11 +5,36 @@ export const FRONT_PITS={
   orb:[6.8,1.73],arc:[6.2,1.51],mine:[6.7,1.92],wreck:[7.8,1.84],
   cannon:[8.8,2.16],c4:[11.4,3.16],dynamite:[10,2.85]
 };
+// The apron covers every vertex sampled by the one-metre triangle grid.
+// A smooth cap on both the rim and bowl keeps repeated edits continuous.
+export const FRONT_FOUNDATION=Object.freeze({zone:14,base:19,fade:6});
+function foundationMask(rules){
+  const cells=new Map();
+  for(const [sites,radius] of [[rules.zones,FRONT_FOUNDATION.zone],[rules.bases,FRONT_FOUNDATION.base]]){
+    for(const p of sites){
+      const inner=radius+1.5,r=inner+FRONT_FOUNDATION.fade;
+      for(let j=Math.floor((p.z+600-r)/10);j<=Math.floor((p.z+600+r)/10);j++){
+        for(let i=Math.floor((p.x+800-r)/10);i<=Math.floor((p.x+800+r)/10);i++){
+          const k=j*160+i;
+          let mask=cells.get(k);
+          for(let v=0;v<=10;v++)for(let u=0;u<=10;u++){
+            const d=Math.hypot(i*10+u-800-p.x,j*10+v-600-p.z);
+            if(d>=r)continue;
+            if(!mask){mask=new Float32Array(121).fill(1);cells.set(k,mask);}
+            const t=Math.max(0,(d-inner)/FRONT_FOUNDATION.fade),q=u+11*v;
+            mask[q]=Math.min(mask[q],t*t*(3-2*t));
+          }
+        }
+      }
+    }
+  }
+  return cells;
+}
 export class FrontEarth{
   constructor(map){
     this.map=map;
     this.tiles=new Uint32Array(192);this.versions=new Uint32Array(160*120);
-    this.cells=new Map();
+    this.cells=new Map();this.foundation=foundationMask(map.rules);
     this.count=0;this.stamp=0;
   }
   clear(){
@@ -32,13 +57,15 @@ export class FrontEarth{
     const energy=Math.max(.3,1-Math.max(0,altitude-1.25)/recipe[0]);
     const R=recipe[0]*Math.sqrt(energy),D=recipe[1]*energy,angle=x*.74-z*1.32;
     if(!Number.isFinite(D))return false;
-    map.resumeLog?.push([kind,x,y,z]);
-    this.stamp++;
+    let changed=false;
     for(let j=Math.max(0,Math.floor((z-R+600)/10));j<=Math.min(119,Math.floor((z+R+600)/10));j++)
       for(let i=Math.max(0,Math.floor((x-R+800)/10));i<=Math.min(159,Math.floor((x+R+800)/10));i++){
         const index=i+160*j;
-        let samples=this.cells.get(index);
+        const mask=this.foundation.get(index);
+        let samples=this.cells.get(index),dirty=false;
         for(let v=0;v<=10;v++)for(let u=0;u<=10;u++){
+          const k=v*11+u,weight=mask?mask[k]:1;
+          if(!weight)continue;
           const X=i*10-800+u,Z=j*10-600+v,a=X-x,b=Z-z;
           const d=Math.sqrt(a*a+b*b)/R;
           if(d>=1||map.wet(X,Z)||Math.abs(X)>=800||Math.abs(Z)>=600)continue;
@@ -48,14 +75,23 @@ export class FrontEarth{
           const lip=Math.max(0,1-Math.abs(wave-.78)/.21);
           const h=-D*bowl**1.46*(1+fleck*.084)+D*.218*lip**1.5*(1+fleck*.4);
           if(h===0)continue;
-          if(!samples){samples=new Float32Array(121);this.cells.set(index,samples);}
-          const k=v*11+u,old=samples[k];
+          const old=samples?samples[k]:0;
           // Keep the elevated steel decks and their approaches passable.
           const floor=!map.trench&&!map.desert&&Math.abs(X)<=51?-.89:-4.8;
-          samples[k]=Math.max(floor,Math.min(.84,h<0?old+h*(old<0?.66:1):old<0?old:Math.max(old,h)));
+          const value=h<0?old+h*weight*(old<0?.66:1):old<0?old:Math.max(old,h*weight);
+          const next=Math.fround(Math.max(floor*weight,Math.min(.84*weight,value)));
+          if(next===old)continue;
+          if(!samples){samples=new Float32Array(121);this.cells.set(index,samples);}
+          samples[k]=next;dirty=true;
         }
-        if(samples)this.versions[index]=this.tiles[(i/10|0)+(j/10|0)*16]=this.stamp;
+        if(dirty){
+          if(!changed){this.stamp++;changed=true;}
+          this.versions[index]=this.tiles[(i/10|0)+(j/10|0)*16]=this.stamp;
+        }
       }
+    // A 7.5 checkpoint can contain valid edits entirely inside a pad.
+    if(!changed)return true;
+    map.resumeLog?.push([kind,x,y,z]);
     this.count++;map.revision++;
     return true;
   }
@@ -197,7 +233,8 @@ export function frontGroundEdit(map,t,Mesh,software=false){
 }
 
 export function frontDig(game,point,kind){
-  if(!game.map.earth.dig(point,kind))return false;
+  const before=game.map.earth.stamp;
+  if(!game.map.earth.dig(point,kind)||game.map.earth.stamp===before)return false;
   const r=FRONT_PITS[kind][0]+2;
   // Settle even stationary objects and exit points in the simulation tick.
   for(const list of [game.cars,game.actors,game.zones,game.boxes,game.mines,game.depots,game.chargesOnMap]){

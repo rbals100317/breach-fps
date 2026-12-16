@@ -5,6 +5,7 @@ import {SURGE,SURGE_AI,surgeStart,surgeTick,surgeLaunch,surgeFly,surgeAid,surgeR
 import {SALT_CRASH} from './front-structures.js';
 import {SALT,saltRandom} from './saltwind.js';
 import {FRONT_ARMS,FRONT_MAIN,FRONT_SIDE} from './front-kit.js';
+import {frontLoad,frontReserve,frontSplit,frontArrival,frontDetour} from './front-flow.js';
 import {frontDig} from './front-earth.js';
 import {frontBurst,frontOrdnance,frontFire,frontDriverBot,frontCrash,frontCharge} from './front-drive.js';
 
@@ -212,7 +213,7 @@ export class FrontMatch {
     Object.assign(a,pt,{yaw,pitch:0,alive:true,health:100,car:null,home:site.id??-1,shield:this.time+(first?2:3.2),
       launcher:false,raised:-10,blast:-10,queued:false,revived:false,patient:null,aid:0,
       reactAt:0,threat:null,respawn:0,cool:0,reload:0,move:0,step:0,vy:0,jump:0,crouch:false,hit:-100,hurt:-100,fire:-100,
-      slowed:0,target:null,goal:-1,orderAt:0,way:null,navAt:0,stall:0,pack:2,mines:2,grenades:2,gadget:this.gadget,special:{c4:1,dynamite:2},specialAt:0,burst:0,ramAt:0,throwAt:0,charges:FRONT.arc.charges,arcAt:this.time+(a.bot?4:0),dropAt:0,
+      slowed:0,target:null,goal:-1,orderAt:0,way:null,navAt:0,stall:0,detours:0,pack:2,mines:2,grenades:2,gadget:this.gadget,special:{c4:1,dynamite:2},specialAt:0,burst:0,ramAt:0,throwAt:0,charges:FRONT.arc.charges,arcAt:this.time+(a.bot?4:0),dropAt:0,
       medicAt:0,refill:0,atDepot:false,healed:-100,inCarUntil:0,slot:a.bot?'ar':this.loadout,kit:{},locker:{}});
     for(const w of [a.slot,this.sidearm])a.kit[w]=a.locker[w]={mag:FRONT_ARMS[w].mag,stock:FRONT_ARMS[w].reserve};
     if(!first){
@@ -665,15 +666,16 @@ export class FrontMatch {
   }
   assign(a){
     if(a.team===0&&a.squad===0&&this.command!==-1&&this.orderUntil>this.time)return this.command;
-    if(this.siege)return mirageGoal(this,a);
+    if(this.siege)return frontSplit(this,a,mirageGoal(this,a));
     if(this.surge.id>=0&&(a.squad===2||a.squad===3))return this.surge.id;
-    const lane=FRONT_ROSTER.lanes[a.squad];
+    const lane=FRONT_ROSTER.lanes[a.squad],load=frontLoad(this).lane;
     let score=-Infinity,id=3;
     for(const z of this.zones){
       if(z.owner===a.team&&!z.busy)continue;
       const r=this.distance(a,z);
       const value=(Math.sign(z.z)===lane?470:0)+(z.busy?115:0)+(z.owner===a.team?140:0)
-        -r*.72-z.count[a.team]*5+(a.goal===z.id?85:0)+this.random()*50;
+        -r*.72-z.count[a.team]*5+(a.goal===z.id?85:0)+this.random()*50
+        -Math.max(0,load[7*a.team+z.id]-12)*9+Math.min(110,z.count[1-a.team]*9);
       if(value>score){score=value;id=z.id;}
     }
     return id;
@@ -755,7 +757,7 @@ export class FrontMatch {
     if(a.car&&a.car.driver!==a)return;
     if(a.orderAt<=this.time){
       const last=a.goal;
-      a.goal=this.assign(a);a.orderAt=this.time+2.2+this.random()*2.7;
+      a.goal=this.assign(a);frontReserve(this,a);a.orderAt=this.time+2.2+this.random()*2.7;
       if(a.goal!==last){a.way=null;a.navAt=0;}
     }
     const aim=this.zones[a.goal],near=this.distance(a,aim);
@@ -824,24 +826,24 @@ export class FrontMatch {
       }
     }
     // Offset the last few metres so troops don't stack on one flag.
-    if(!a.way||a.navAt<=this.time||this.distance(a,a.way)<1.5){
+    if(!a.way||a.navAt<=this.time||a.way.arrival===undefined&&this.distance(a,a.way)<1.5){
       if(near<21){
-        const t=a.id*2.4+Math.floor(this.time/6)*.83,r=5+(a.id%7)*2.3;
-        a.way={x:aim.x+r*Math.cos(t),z:aim.z+r*Math.sin(t)};
+        const epoch=Math.floor((this.time+a.squad*.31)/8);
+        if(a.way?.arrival!==a.goal||a.way.period!==epoch||this.map.blocked(a.way.x,a.way.z,.54))
+          a.way=frontArrival(this,a,aim);
       }else a.way=this.map.route(a,a.goal,.68);
-      a.navAt=this.time+.34;
+      a.navAt=this.time+(a.way.arrival===undefined ? .34 : .82+.035*a.role);
     }
     const angle=Math.atan2(a.way.z-a.z,a.way.x-a.x);
     if(!fighting)a.yaw=angle;
-    const close=near<18&&this.distance(a,a.way)<1.8;
+    const close=near<21&&a.way.arrival===a.goal&&this.distance(a,a.way)<1.35;
     const speed=(close?0:fighting?a.crouch?3.3:5.5:8.5+.24*(a.id%7))*(a.slowed>this.time?.4:1);
     const stride=speed*dt,wiggle=fighting?(near<30?.98:.46)*Math.sin(a.id+this.time*2.6):.078*((a.id%5)-2);
     const moved=this.map.move(a,Math.cos(angle+wiggle)*stride,Math.sin(angle+wiggle)*stride);
     a.stall=moved<.02&&speed>0?a.stall+dt:0;
-    if(a.stall>.55){
-      const s=a.id%2?-1:1;
-      this.map.move(a,-Math.sin(angle)*s*stride,Math.cos(angle)*s*stride);
-      a.way=null;if(a.stall>1.5)a.stall=0;
+    if(a.stall>.39){
+      a.way=frontDetour(this.map,a,angle);
+      a.navAt=this.time+.64;a.stall=0;
     }
     a.move=moved/dt;a.step+=moved*1.75;
   }
@@ -868,8 +870,8 @@ export class FrontMatch {
       const a=actors[i];
       if(a.car||!a.alive)continue;
       for(const c of cars){
-        const x=a.x-c.x,z=a.z-c.z;
-        if(c.hp<=0||Math.abs(x)>4||Math.abs(z)>4)continue;
+        const x=a.x-c.x;if(Math.abs(x)>4||c.hp<=0)continue;
+        const z=a.z-c.z;if(Math.abs(z)>4)continue;
         const cos=Math.cos(c.yaw),sin=Math.sin(c.yaw);
         const f=x*cos+z*sin,s=z*cos-x*sin,w=c.r+.98,l=.59*c.r+.59;
         if(Math.abs(f)<w&&Math.abs(s)<l){
@@ -887,8 +889,9 @@ export class FrontMatch {
         }
       }
       for(let j=i+1;j<actors.length;j++){
-        const b=actors[j],dx=a.x-b.x,dz=a.z-b.z;
-        if(b.car||!b.alive||Math.abs(dx)>.94||Math.abs(dz)>.94)continue;
+        const b=actors[j],dx=a.x-b.x;
+        if(Math.abs(dx)>.94||b.car||!b.alive)continue;
+        const dz=a.z-b.z;if(Math.abs(dz)>.94)continue;
         const d=Math.hypot(dx,dz);
         if(d<.94){
           const k=(.94-d)*(a.bot?.5:1),x=d?k*dx/d:k,z=d?k*dz/d:0;

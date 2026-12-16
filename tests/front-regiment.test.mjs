@@ -125,6 +125,8 @@ test('Subsections preserve every triangle, corner UV, RGB byte and original buff
 test('Vehicle tracks have a fixed budget, respect craters, expire and reset between sessions',()=>{
   const g=new FrontMatch(map,{ride:'vector',spawn:1});
   const tracks=new FrontTreads(4),m=new SaltStream(),c=g.player.car;
+  // Test deformation outside the new protected motor pool.
+  c.x-=63;c.y=map.height(c.x,c.z);
   const cam={x:c.x,z:c.z+1};
   for(const b of g.cars)b.speed=0;
   c.speed=14;

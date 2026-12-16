@@ -106,7 +106,8 @@ for(const map of [ash,salt]){
     assert.equal(frontDig(g,at(map,850,0),'wreck'),false);
     if(!map.trench){
       assert.equal(frontDig(g,at(map,0,143),'c4'),false);
-      assert.ok(frontDig(g,at(map,0,0),'c4'));assert.ok(map.earth.sample(0,0)>=-.9);
+      assert.equal(frontDig(g,at(map,0,0),'c4'),false);assert.equal(map.earth.sample(0,0),0);
+      assert.ok(frontDig(g,at(map,32,0),'c4'));assert.ok(map.earth.sample(32,0)>=-.9);
     }
     match({},map);assert.equal(map.earth.cells.size,0);
   });

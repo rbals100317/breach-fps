@@ -699,7 +699,7 @@ export function openFront(){
     squadSpawn:game.squadSpawn,command:game.command,spawnId:game.spawnId,map:view.map,scoreboard:view.board,scorePage:view.scorePage+1,teamSize:FRONT.teamSize,squads:FRONT.squads.length*2,
     damaged:map.modified.size,grenades:game.player.grenades,charges:game.player.charges,boxes:game.boxes.length,mines:game.mines.length,stats:{...game.stats}
   });
-  document.title='BREACH 7.5 — '+map.rules.title+' / FRONTLINE 128';
+  document.title='BREACH 8.0 — '+map.rules.title+' / FRONTLINE 128';
   el('game').classList.add('hidden');el('loading').classList.add('hidden');
   root.hidden=false;
   // A shared showroom link never changes the saved outfit or starts a match.

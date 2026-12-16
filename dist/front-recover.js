@@ -167,6 +167,13 @@ export function findInterruption(storage,map){
       try{
         replayLandscape(map,saved.edits);
         unpackMatch(game,saved.rows);
+        // A 7.5 interruption may have recorded a lowered flag or depot.
+        for(const list of [game.zones,game.depots,game.boxes,game.mines,game.chargesOnMap,game.cars,game.actors]){
+          for(const p of list){
+            const key=Math.floor((p.x+800)*.1)+Math.floor((p.z+600)*.1)*160;
+            if(map.earth.foundation.has(key))p.y=map.height(p.x,p.z);
+          }
+        }
         requireSave(game.tick===saved.tick);
         game.random=saltRandom(saved.seed);
         return {game,level:saved.level,orbit:saved.orbit,tilt:saved.tilt};
