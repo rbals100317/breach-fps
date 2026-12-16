@@ -60,6 +60,14 @@ try{
       await page.click('#frNav3');
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
       await shot('crew');
+      await page.click('#frNav4');
+      await page.waitForSelector('#frReflections',{visible:true});
+      for(const mode of ['off','auto']){
+        await page.select('#frReflections',mode);
+        assert.equal((await state()).reflections,mode);
+        assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('breach-front-1')).reflections),mode);
+        assert.equal((await state()).livery,'ice');
+      }
     }
     await page.click('#frontPlay');
     await page.waitForFunction(()=>window.breachDiagnostics().seconds>.16);

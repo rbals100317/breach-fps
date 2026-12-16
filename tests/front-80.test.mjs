@@ -12,6 +12,8 @@ import {frontSplit,frontLoad,frontReserve,frontDetour,frontArrival} from '../dis
 import {frontAudioClip,frontPass} from '../dist/front-audio.js';
 import {frontReflectionSteps} from '../dist/front-finish.js';
 import {frontLivery,FRONT_LIVERIES} from '../dist/front-livery.js';
+import {frontMast,frontSurvey} from '../dist/front-marker.js';
+import {FrontShadowArea,frontShadowTiles} from '../dist/front-sun.js';
 import {SaltMesh,saltRide} from '../dist/front-art.js';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,a+' vs '+b);
@@ -148,5 +150,43 @@ test('All nine garage models support every livery, invalid entries resolve to st
       hashes.add(createHash('sha256').update(rgb).digest('hex'));
     }
     assert.equal(hashes.size,5,model);
+  }
+});
+
+test('The rendered boundary uses the right capture radius and stays on the ground',()=>{
+  for(const radius of [34,41])for(const simple of [true,false]){
+    const z={x:201,z:56,id:4},map={rules:{radius},height:(x,z)=>.06*x+.11*z};
+    const m=new SaltMesh();
+    frontSurvey(m,map,z,0,47,0xecefde,false,simple);
+    const [a,b,c]=[0,1,2].map(i=>m.xyz.slice(i*3,i*3+3));
+    near((a[0]+c[0])*.5,z.x+radius);
+    for(const p of [a,b,c])near(p[1],map.height(p[0],p[2])+.071);
+    const samples=[];
+    for(const t of [0,.11]){
+      const mast=new SaltMesh();
+      frontMast(mast,map,z,t,30,0xecefde,true,simple);
+      const data=mast.pack();
+      assert.ok(data.xyz.every(Number.isFinite));
+      assert.ok(data.xyz.length/9<(simple?162:660));
+      samples.push(data.xyz);
+    }
+    assert.notDeepEqual(samples[0],samples[1]);
+  }
+});
+test('Static sun captures only update for changes to actual nearby casters',()=>{
+  const m={earth:{tiles:new Uint32Array(192)},tileVersions:new Uint32Array(192),revision:0};
+  const tiles=Array.from({length:192},(_,id)=>({x:(id%16)*100-750,z:Math.floor(id/16)*100-550,
+    land:{id,xyz:[1]},make(){return {};}}));
+  const cache=new FrontShadowArea();
+  for(const [x,z] of [[0,0],[-624,-80],[132,200],[800,592],[-800,-592]]){
+    const region=new Set(frontShadowTiles(tiles,null,x,z).map(a=>a.id));
+    assert.ok(cache.changed(m,x,z));
+    for(const field of [m.earth.tiles,m.tileVersions])for(let k=0;k<192;k++){
+      field[k]++;m.revision++;
+      assert.equal(cache.changed(m,x,z),region.has(k));
+      assert.equal(cache.changed(m,x,z),false);
+    }
+    m.earth.tiles.fill(0);m.revision++;
+    assert.equal(cache.changed(m,x,z),true);
   }
 });

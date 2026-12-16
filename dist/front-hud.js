@@ -160,7 +160,7 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       rect(X(b)-6*fontScale,Z(b)-6*fontScale,12*fontScale,12*fontScale,b.x<0?cyan:orange);
       if(!small)text('HQ',X(b),Z(b)+16*fontScale,9*fontScale,white);
     }
-    for(const a of game.zones)ring(X(a),Z(a),Math.max(34*scale,1.85*r),team(a.owner)+'25');
+    for(const a of game.zones)ring(X(a),Z(a),map.rules.radius*scale,team(a.owner)+'25');
     const inside=a=>!small||(Math.abs(a.x-p.x)*scale<width*.52&&Math.abs(a.z-p.z)*scale<height*.54);
     if(!brief){
       if(p.alive){

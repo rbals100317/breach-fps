@@ -158,7 +158,7 @@ export class FrontMatch {
   note(text,duration=2){
     this.alert=text;this.alertUntil=this.time+duration;
   }
-  distance(a,b){return Math.hypot(a.x-b.x,a.z-b.z);}
+  distance(a,b){const x=a.x-b.x,z=a.z-b.z;return Math.sqrt(x*x+z*z);}
   order(id){
     if(this.finished||!this.zones[id])return;
     this.command=this.command===id?-1:id;this.orderUntil=this.time+75;

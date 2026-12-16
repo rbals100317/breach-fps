@@ -18,9 +18,33 @@ export function frontShadowTiles(tiles,bridge,x,z){
   return batches;
 }
 
+// Track the exact 100 m tiles used by frontShadowTiles. Background fights
+// outside this footprint must not redraw the static depth map. Vehicle and
+// operator silhouettes still render every frame on the separate surface.
+export class FrontShadowArea{
+  constructor(){
+    this.last=new Uint32Array(18);
+    this.revision=-1;
+  }
+  changed(map,x,z){
+    const moved=map!==this.map||x!==this.x||z!==this.z;
+    if(!moved&&this.revision===map.revision)return false;
+    this.x=x;this.z=z;this.revision=map.revision;this.map=map;
+    const i0=Math.max(0,Math.ceil((x+750-135)/100)),i1=Math.min(15,Math.floor((x+750+135)/100));
+    const j0=Math.max(0,Math.ceil((z+550-135)/100)),j1=Math.min(11,Math.floor((z+550+135)/100));
+    let dirty=moved,n=0;
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+      const k=i+16*j,a=map.tileVersions[k],b=map.earth.tiles[k];
+      if(this.last[n]!==a||this.last[n+1]!==b)dirty=true;
+      this.last[n++]=a;this.last[n++]=b;
+    }
+    return dirty;
+  }
+}
+
 export class FrontSun{
   constructor(T,atlas){
-    this.T=T;this.atlas=atlas;this.updates=0;
+    this.T=T;this.atlas=atlas;this.updates=0;this.area=new FrontShadowArea();
     this.uniforms={
       hasSun:{value:false},sunVP:{value:new T.Matrix4()},
       staticDepth:{value:null},mobileDepth:{value:null},penumbra:{value:new T.Vector2()}
@@ -70,12 +94,12 @@ export class FrontSun{
       this.size=size;this.still?.dispose();this.rolling?.dispose();
       this.still=this.depth(size);this.rolling=this.depth(size*3/4);
       u.staticDepth.value=this.still.depthTexture;u.mobileDepth.value=this.rolling.depthTexture;
-      u.penumbra.value.set(1/size,4/(3*size));this.revision=-1;
+      u.penumbra.value.set(1/size,4/(3*size));this.angle=null;
     }
     const x=16*Math.round(cam.x/16),z=16*Math.round(cam.z/16);
     const angle=settings.light==='sunset'?1.51:1;
-    if(this.x!==x||this.z!==z||this.angle!==angle||this.revision!==map.revision){
-      this.revision=map.revision;this.x=x;this.z=z;this.angle=angle;
+    if(this.area.changed(map,x,z)||this.angle!==angle){
+      this.angle=angle;
       const y=map.height(x,z)+4,eye=this.eye;
       eye.position.set(.56*angle,1,.78*angle).normalize().multiplyScalar(142);
       eye.position.x+=x;eye.position.y+=y;eye.position.z+=z;

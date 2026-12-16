@@ -1,4 +1,5 @@
 import {frontLivery,frontCoachTrim,FRONT_LIVERIES} from './front-livery.js';
+import {frontMast,frontSurvey} from './front-marker.js';
 import {frontStreak} from './front-trace.js';
 import {coachFinish,coachPaint} from './front-coach.js';
 import {mirageSurface,mirageTiles} from './mirage-art.js';
@@ -840,7 +841,7 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
   m.layerStart=-1;m.software=software;
   if(!software)m.paintRuns??=[];
   m.setOrigin(0,0,0);
-  const t=game.time,dist=b=>Math.hypot(b.x-cam.x,b.z-cam.z);
+  const t=game.time,dist=b=>{const x=b.x-cam.x,z=b.z-cam.z;return Math.sqrt(x*x+z*z);};
   const co=Math.cos(cam.yaw),si=Math.sin(cam.yaw);
   const slope=Math.tan(cam.fov*.5)*(cam.aspect||1.9)+Math.abs(cam.pitch)*.7;
   const visible=(b,r=6)=>{
@@ -855,29 +856,12 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
   }
   const swatch=v=>v===0?0x3ee6e2:v===1?0xff7341:0xffdd95;
   for(const z of game.zones){
-    if(!visible(z,40))continue;
+    if(!visible(z,game.map.rules.radius+2))continue;
     const active=game.surge?.id===z.id;
-    const tone=swatch(z.owner),y=game.map.height(z.x,z.z+7);
-    m.setOrigin(z.x,y,z.z+7);m.cone(0,0,0,.19,.13,14,0xd5cfb7);
-    for(let i=0;i<8;i++){
-      const p=(k,o)=>m.pos(k*.64,10.7+o+.23*Math.cos(k*.6-t*4),Math.sin(k*.67-t*4)*k*.06);
-      m.quad(p(i,0),p(i+1,0),p(i+1,3),p(i,3),i<1?0xf8efe0:tone,.91+.09*Math.cos(i-t*3));
-    }
-    if(active&&dist(z)<690){
-      // The gold pennant marks the sector in the world, even off the map.
-      for(let i=0;i<6;i++){
-        const p=(k,o)=>m.pos(k*.66,9.04+o+.15*Math.cos(k*.74-t*4),Math.sin(k*.67-t*4)*k*.072);
-        m.quad(p(i,0),p(i+1,0),p(i+1,1.05),p(i,1.05),i===1?0xfff8c9:0xffb62d);
-      }
-    }
-    if(dist(z)<130){
-      for(let i=0;i<22;i++){
-        const a=i*Math.PI/11,h=.35+.95*(.5+.5*Math.sin(4*t-i));
-        const x=z.x+34*Math.cos(a),v=z.z+34*Math.sin(a);
-        m.setOrigin(x,game.map.height(x,v),v);
-        m.box(0,h*.5,0,.12,h,.12,active&&i%2?0xffc24d:tone);
-      }
-    }
+    const tone=swatch(z.owner),range=dist(z),clock=game.animationTime??t;
+    const simple=software||detail==='low';
+    frontMast(m,game.map,z,clock,range,tone,active,simple);
+    frontSurvey(m,game.map,z,clock,range,tone,active,simple);
   }
   const hit={x:0,y:0,z:0,w:.88,h:1.24,d:.88};
   const pool=m.ranks??=[],nearby=m.sorted??=[];
@@ -914,7 +898,7 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
     const {item:c,d:near}=nearby[i],own=c===game.player.car;
     const coat=low?0:own?2:software?0:i<(ultra?4:2)&&near<(ultra?30:20)?(near<12?2:1):0;
     saltRide(m,c,own||i<midRides&&near<(software?32:98),t,game.map,own||i<fineRides&&near<(software?10:38),coat,own?m.livery:'stock');
-    if(c.hp<c.max*.34&&dist(c)<135){
+    if(c.hp<c.max*.34&&near<135){
       for(let j=0;j<4;j++){
         const k=(t*.96+j*.25)%1;
         m.cone(-1.7+.55*k,c.h*.65+k*3,Math.sin(t+j)*.25,.28+.42*k,.16+.35*k,.81,0x5a5651,5);
@@ -922,12 +906,13 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
     }
   }
   m.bodyCount=m.count;
-  for(const b of [...game.boxes,...game.depots]){
-    if(!visible(b,3)||dist(b)>240||dist(b)<1.44)continue;
+  for(const list of [game.boxes,game.depots])for(const b of list){
+    if(!visible(b,3))continue;
+    const d=dist(b);if(d>240||d<1.44)continue;
     const depot=b.owner===undefined;
     const color=depot?swatch(b.id===-1?b.team:game.zones[b.id].owner):0x4fe695;
     m.setOrigin(b.x,b.y,b.z);
-    saltCases(m,depot,color,dist(b)<(software?19:44),t);
+    saltCases(m,depot,color,d<(software?19:44),t);
   }
   for(const b of game.mines)if(visible(b,1)&&dist(b)<85){
     m.setOrigin(b.x,b.y+.016,b.z);
