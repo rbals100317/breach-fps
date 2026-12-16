@@ -286,11 +286,16 @@ test('Distant ground meets objective pads and masts before and after neighbourin
         map.earth.dig({x,z,y:map.height(x,z)},'c4');
       }
       const cache=new Map();
-      for(const p of sites)for(const [dx,dz] of [[0,0],[0,7],[9.45,8.1],[-9.45,-8.1]]){
-        const x=p.x+dx,z=p.z+dz;
-        const t=tiles.find(t=>t.x-50<=x&&t.x+50>x&&t.z-50<=z&&t.z+50>z);
-        if(!cache.has(t))cache.set(t,edited?frontRidge(map,t,SaltMesh):t.horizon??saltHorizon(map,t));
-        near(surfaceHeight(cache.get(t).xyz,x,z),map.height(x,z));
+      for(const p of sites){
+        const radius=map.rules.bases.includes(p)?FRONT_FOUNDATION.base:FRONT_FOUNDATION.zone;
+        const samples=[[0,0],[0,7],[9.45,8.1],[-9.45,-8.1]];
+        for(let i=0;i<16;i++)samples.push([Math.cos(i*Math.PI/8)*radius,Math.sin(i*Math.PI/8)*radius]);
+        for(const [dx,dz] of samples){
+          const x=p.x+dx,z=p.z+dz;
+          const t=tiles.find(t=>t.x-50<=x&&t.x+50>x&&t.z-50<=z&&t.z+50>z);
+          if(!cache.has(t))cache.set(t,edited?frontRidge(map,t,SaltMesh):t.horizon??saltHorizon(map,t));
+          near(surfaceHeight(cache.get(t).xyz,x,z),map.height(x,z));
+        }
       }
     }
   }

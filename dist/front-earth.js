@@ -111,7 +111,7 @@ function frontPadOverlap(sites,r,x,z,half){
   }
   return false;
 }
-function frontPadCell(map,x,z,half){
+export function frontPadCell(map,x,z,half){
   return frontPadOverlap(map.rules.zones,FRONT_FOUNDATION.zone,x,z,half)||
     frontPadOverlap(map.rules.bases,FRONT_FOUNDATION.base,x,z,half);
 }
