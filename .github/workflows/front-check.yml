@@ -1,0 +1,65 @@
+name: FRONTLINE candidate checks
+on:
+  push:
+    branches: [breach-80-rc, breach-80-soak]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm test
+      - name: Check rendering budgets and game states
+        run: |
+          node tests/measure-front.mjs mirage
+          node tests/measure-front.mjs ashfall
+          node tests/measure-front.mjs saltwind
+          node tests/mirage-season.mjs attack 810 1
+          node tests/mirage-season.mjs defend 811 1
+          node tests/frontline-season.mjs 1 810 ashfall
+          node tests/frontline-season.mjs 1 811 saltwind
+  soak:
+    if: github.ref == 'refs/heads/breach-80-soak'
+    runs-on: ubuntu-latest
+    timeout-minutes: 205
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Three hours on the frozen candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          t0=$(date +%s)
+          node tests/front-soak.mjs 180.05 8170 > mixed.log &
+          mixed=$!
+          node tests/front-soak.mjs 180.05 8171 mirage > mirage.log &
+          desert=$!
+          result=0
+          wait "$mixed" || result=1
+          wait "$desert" || result=1
+          tail -n 3 mixed.log
+          tail -n 3 mirage.log
+          elapsed=$(( $(date +%s) - t0 ))
+          echo "Duration $elapsed seconds"
+          test "$result" = 0
+          test "$elapsed" -ge 10800
+          grep -q '"kind":"complete"' mixed.log
+          grep -q '"kind":"complete"' mirage.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soak-logs
+          path: '*.log'
+          retention-days: 5
