@@ -35,12 +35,12 @@ export class FrontEarth{
   constructor(map){
     this.map=map;
     this.tiles=new Uint32Array(192);this.versions=new Uint32Array(160*120);
-    this.cells=new Map();this.foundation=foundationMask(map.rules);
+    this.samples=new Array(160*120);this.cells=new Map();this.foundation=foundationMask(map.rules);
     this.count=0;this.stamp=0;
   }
   clear(){
     if(!this.count)return;
-    this.cells.clear();this.versions.fill(0);this.count=0;this.tiles.fill(0);this.map.revision++;
+    this.samples.fill(undefined);this.cells.clear();this.versions.fill(0);this.count=0;this.tiles.fill(0);this.map.revision++;
   }
   // A distant edit must not change the trace spacing on pristine terrain.
   // Reject clean 100 m tiles first, then walk only the crossed 10 m cells.
@@ -77,8 +77,7 @@ export class FrontEarth{
     const i=Math.floor((x+800)*.1),j=Math.floor((z+600)*.1);
     if(i<0||j<0||i>=160||j>=120)return 0;
     const index=i+j*160;
-    if(!this.versions[index])return 0;
-    const h=this.cells.get(index);if(!h)return 0;
+    const h=this.samples[index];if(!h)return 0;
     const a=x+800-10*i,b=z+600-10*j,u=a|0,v=b|0,k=u+v*11,dx=a-u,dz=b-v;
     return dx+dz<=1?h[k]+dx*(h[k+1]-h[k])+dz*(h[k+11]-h[k]):
       h[k+12]+(1-dx)*(h[k+11]-h[k+12])+(1-dz)*(h[k+1]-h[k+12]);
@@ -115,7 +114,7 @@ export class FrontEarth{
           const value=h<0?old+h*weight*(old<0?.66:1):old<0?old:Math.max(old,h*weight);
           const next=Math.fround(Math.max(floor*weight,Math.min(.84*weight,value)));
           if(next===old)continue;
-          if(!samples){samples=new Float32Array(121);this.cells.set(index,samples);}
+          if(!samples){samples=new Float32Array(121);this.samples[index]=samples;this.cells.set(index,samples);}
           samples[k]=next;dirty=true;
         }
         if(dirty){
@@ -225,18 +224,27 @@ function earthChips(m,x,z,h,map){
   const i=at(1.55,-.55,1.04),j=at(2.08,-.44,1.59),k=at(1.17,-.47,1.71),l=at(1.52,.43,1.37);
   m.tri(i,k,l,color,.83);m.tri(k,j,l,color,1.22);m.tri(j,i,l,color,.6);
 }
-export function frontGroundEdit(map,t,Mesh,software=false){
+export function frontGroundEdit(map,t,Mesh,software=false,horizonOnly=false){
   if(!map.earth)return;
   const version=map.earth.tiles[t.index];
-  if((t.dig||0)===version)return;
-  t.fine=t.coarse=t.distant=t.sparse=null;
-  t.dig=version;t.trim=t.timber=t.verge=t.local=t.groves=null;
-  if(!t.cleanLand){
-    t.cleanLand=t.land;t.cleanFar=t.horizon;t.cleanPaint=t.paint;
-  }
-  if(!version){
+  // Defer the metre mesh, soil tints and debris while the renderer only
+  // submits the distant surface. Bridge decks always use their full mesh.
+  const distant=horizonOnly&&(map.trench||map.desert||Math.abs(t.x)>=100);
+  if((t.dig||0)===version){
+    if(!t.pendingLand||distant)return;
+  }else{
+    t.fine=t.coarse=t.distant=t.sparse=null;
+    t.dig=version;t.trim=t.timber=t.verge=t.local=t.groves=null;
+    if(!t.cleanLand){
+      t.cleanLand=t.land;t.cleanFar=t.horizon;t.cleanPaint=t.paint;
+    }
     t.land=t.cleanLand;t.horizon=t.cleanFar;t.paint=t.cleanPaint;t.rubble=null;
-    return;
+    t.pendingLand=false;
+    if(!version)return;
+    if(distant){
+      t.horizon=frontRidge(map,t,Mesh);t.pendingLand=true;
+      return;
+    }
   }
   const ground=new Mesh(),rubble=new Mesh(),earth=map.earth,corners=[];
   const p=(x,z,sea)=>[x,sea?.12:map.height(x,z),z];
@@ -284,7 +292,8 @@ export function frontGroundEdit(map,t,Mesh,software=false){
       set(k,a);set(k+3,b);set(k+6,c);set(k+9,b);set(k+12,c);set(k+15,d);
     }
   }
-  t.horizon=frontRidge(map,t,Mesh);t.rubble=rubble.pack();
+  if(!t.pendingLand)t.horizon=frontRidge(map,t,Mesh);
+  t.pendingLand=false;t.rubble=rubble.pack();
   if(t.cleanPaint){
     const m=new Mesh(),{xyz,rgb}=t.cleanPaint;
     for(let i=0;i<xyz.length;i+=9){

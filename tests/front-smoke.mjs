@@ -77,6 +77,29 @@ try{
     assert.equal(info.state,'play');assert.equal(info.ride,ride);
     if(!cpu){assert.equal(info.metrics.reflections,11);assert.equal(info.livery,'ice');}
     await shot(field);
+    if(cpu){
+      // Sample actual displayed intervals while moving. Timing depends on the
+      // runner, so assert forward progress and pixel limits, not a fixed FPS.
+      await page.keyboard.down('w');
+      const timing=await page.evaluate(async()=>{
+        const read=window.breachDiagnostics,first=read(),samples=[];
+        let previous=await new Promise(requestAnimationFrame),minScale=1;
+        for(let i=0;i<48;i++){
+          const now=await new Promise(requestAnimationFrame),g=read();
+          if(g.renderScale<.8||g.renderScale>1||g.metrics.width*g.metrics.height>191000)
+            throw Error('Low mode outside its pixel budget');
+          minScale=Math.min(minScale,g.renderScale);
+          samples.push(now-previous);previous=now;
+        }
+        samples.sort((a,b)=>a-b);
+        const last=read();
+        return {frames:last.frames-first.frames,seconds:last.seconds-first.seconds,
+          medianMs:samples[23],p95Ms:samples[45],minScale};
+      });
+      await page.keyboard.up('w');
+      console.log('LOW FRAME SAMPLE',JSON.stringify(timing));
+      assert.ok(timing.frames>=45&&timing.seconds>0&&timing.p95Ms>0);
+    }
     await page.keyboard.press('p');
     await page.waitForFunction(()=>window.breachDiagnostics().state==='pause');
     await page.close();

@@ -264,11 +264,15 @@ export function saltScenery(map,tiles,bridge,software){
         t.verge=null;
         if(t.local)t.local=t.groves=null;
       }
-      frontGroundEdit(map,t,SaltMesh,software);
+      // The tile shell encloses the terrain, including edited lips and
+      // depressions. Reconcile its latest version when it enters the view.
+      if(sight.check(t.shell)<0)continue;
       const far=software?r2>horizon*horizon:r2>(quality==='ultra'?640:quality==='low'?360:474)**2;
+      const paintRange=Math.max(limit,222);
+      frontGroundEdit(map,t,SaltMesh,software,far&&(!t.paint||r2>=paintRange*paintRange));
       if(far)t.horizon??=saltHorizon(map,t);
       visibleDetailed(far?t.horizon:t.land,terrain);
-      if(r2>range*range||sight.check(t.shell)<0)continue;
+      if(r2>range*range)continue;
       if(t.boards&&r2<(software?172:quality==='ultra'?407:296)**2){
         if(r2<(software?(limited?72:107):quality==='low'?132:219)**2)visibleDetailed(t.trim??=t.boards(true),props);
         else visibleDetailed(t.timber??=t.boards(false),props);
@@ -278,7 +282,7 @@ export function saltScenery(map,tiles,bridge,software){
         t.dock??=t.quay();visible(t.dock,props);
       }
       if(t.street&&r2<(software?195:330)**2)visible(t.street,props);
-      if(t.paint&&r2<Math.max(limit,222)**2)visible(t.paint,props);
+      if(t.paint&&r2<paintRange*paintRange)visible(t.paint,props);
       if(quality!=='low'&&t.understory&&!cam.overview&&r2<(software?83:quality==='ultra'?192:146)**2){
         t.verge??=t.understory();
         visibleDetailed(t.verge,props);

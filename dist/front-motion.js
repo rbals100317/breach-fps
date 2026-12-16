@@ -83,6 +83,13 @@ export class SaltBudget {
   reset(){
     this.control.reset();this.heavy=0;this.relief=0;this.previous=0;
   }
+  // The performance preset starts with a smaller pixel budget. Allow
+  // relief on sustained overload, but keep at least 80% linear resolution.
+  worldScale(dt,active,quality){
+    if(quality!=='low'&&quality!=='auto')return 1;
+    const value=this.sample(dt,active);
+    return quality==='low'?Math.max(.8,value):value;
+  }
   sample(dt,active){
     if(!active||dt<=0){
       this.heavy=0;this.relief=0;

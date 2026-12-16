@@ -258,7 +258,7 @@ export function openFront(){
     lastDraw=0;save();
   };
   quality.value=settings.quality;
-  quality.onchange=()=>{settings.quality=quality.value;adaptive.reset();save();};
+  quality.onchange=()=>{settings.quality=quality.value;adaptive.reset();view.scale=1;save();};
   const vol=el('frontVol'),sense=el('frontSense');
   vol.value=settings.volume;sense.value=settings.sensitivity;
   vol.oninput=()=>{settings.volume=+vol.value;desk.values(settings,view);audio.volume(settings.volume);save();};
@@ -303,7 +303,7 @@ export function openFront(){
   el('frDefaults').onclick=()=>{
     if(group==='image'){
       Object.assign(settings,{quality:'auto',fx:'auto',reflections:'auto',volume:.6});
-      adaptive.reset();view.stats=false;audio.volume(.6);
+      adaptive.reset();view.scale=1;view.stats=false;audio.volume(.6);
     }else if(group==='look')Object.assign(settings,{sensitivity:1,zoomSense:1,driveSense:1,fov:75,invert:false,motion:.8});
     else Object.assign(settings,{runToggle:false,crouchToggle:false,aimToggle:false,driveMode:'follow'});
     applyTune();
@@ -686,8 +686,7 @@ export function openFront(){
         if(acc<2*FRONT.step)motion.capture(game);
         nextStep();acc-=FRONT.step;
       }
-      if(settings.quality==='auto')view.scale=adaptive.sample(dt,!view.map&&!view.board&&game.player.alive);
-      else view.scale=1;
+      view.scale=adaptive.worldScale(dt,!view.map&&!view.board&&game.player.alive,settings.quality);
       // Unchanging 2D overlays do not need the full display refresh rate.
       if(!playing()||!view.board&&!view.map&&game.player.alive||stamp-lastDraw>58){
         cadence.draw(stamp);view.fps=cadence.fps;view.p95=cadence.p95;

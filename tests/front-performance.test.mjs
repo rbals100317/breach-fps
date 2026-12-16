@@ -240,3 +240,71 @@ test('Repeated foreground stalls drop the detail tier while pauses and isolated 
   assert.deepEqual([...recovered],[.7,.8,.9,1]);
   budget.reset();assert.equal(budget.sample(0,true),1);
 });
+
+test('Exact sight reuse survives slot collisions and invalidates on ground edits, fracture and reset',()=>{
+  const m=new Saltwind(),trace=m.traceClear.bind(m);
+  let calls=0;
+  m.traceClear=(...p)=>{calls++;return trace(...p);};
+  const y=m.height(-360,0)+1;
+  const lane=()=>m.clear(-385,y,0,-333,y,0);
+  const clean=lane();
+  for(let i=0;i<100;i++)assert.equal(lane(),clean);
+  assert.equal(calls,1);
+  assert.equal(m.clear(-385,y-4,0,-333,y-4,0),false);
+  assert.equal(lane(),clean);assert.equal(calls,3);
+  m.earth.dig({x:-360,z:0,y:y-1},'c4');
+  const edited=lane();assert.equal(calls,4);
+  assert.equal(lane(),edited);assert.equal(calls,4);
+  m.restore();assert.equal(lane(),clean);assert.equal(calls,5);
+  const b=m.blocks.find(b=>b.type==='hall'&&b.area===0&&b.w===13&&b.z<0);
+  const bay=()=>m.clear(b.x,b.y+1,b.z+6,b.x,b.y+1,b.z-6);
+  assert.equal(bay(),false);assert.equal(bay(),false);
+  m.breakAt(b,b.x,b.z,true);assert.equal(bay(),true);
+  m.restore();assert.equal(bay(),false);
+});
+
+test('Low mode defers invisible edits and promotes the latest horizon on approach',()=>{
+  const m=new Saltwind(),{tiles,bridge}=saltTiles(m);
+  saltGround(m,tiles);
+  const scene=saltScenery(m,tiles,bridge,true);
+  const far=tiles.find(t=>t.x===450&&t.z===-250),back=tiles.find(t=>t.x===-650&&t.z===-250);
+  const base=far.land,other=back.land;
+  const edit=x=>m.earth.dig({x,y:m.height(x,-270),z:-270},'c4');
+  scene.select(view,'low');edit(-660);edit(435);
+  scene.select(view,'low');
+  assert.equal(back.land,other);assert.ok(!back.dig);
+  assert.ok(far.pendingLand);assert.equal(far.land,base);
+  const previous=far.horizon;
+  edit(435);scene.select(view,'low');
+  assert.notEqual(far.horizon,previous);
+  const latest=far.horizon;
+  scene.select({...view,x:390},'low');
+  assert.equal(far.pendingLand,false);assert.equal(far.horizon,latest);
+  assert.notEqual(far.land,base);assert.ok(far.rubble.xyz.length);
+  const {xyz}=far.land;
+  let checked=false;
+  for(let i=0;i<xyz.length;i+=3)if(xyz[i]===435&&xyz[i+2]===-270){
+    assert.ok(Math.abs(xyz[i+1]-m.height(435,-270))<1e-5);checked=true;
+  }
+  assert.ok(checked);
+  scene.select({...view,x:-610,yaw:Math.PI},'low');
+  assert.notEqual(back.land,other);
+  edit(435);scene.select(view,'low');assert.ok(far.pendingLand);
+  m.restore();scene.select(view,'low');
+  assert.equal(far.land,base);assert.ok(!far.pendingLand);assert.equal(far.rubble,null);
+});
+
+test('Low world scale reacts to sustained load, ignores overlays and recovers in steps',()=>{
+  const budget=new SaltBudget(adaptiveResolution());
+  const sample=(dt,active=true,q='low')=>budget.worldScale(dt,active,q);
+  for(let i=0;i<15;i++)assert.equal(sample(.4,false),1);
+  assert.equal(sample(.24),1);
+  for(let i=0;i<30;i++)assert.equal(sample(1/60),1);
+  for(let i=0;i<10;i++)sample(.13);
+  assert.equal(sample(.13),.8);
+  assert.equal(sample(.13,true,'high'),1);assert.equal(sample(.13,true,'ultra'),1);
+  const seen=new Set();
+  for(let i=0;i<1500;i++)seen.add(sample(1/60));
+  assert.deepEqual([...seen],[.8,.9,1]);
+  budget.reset();assert.equal(sample(.016),1);
+});

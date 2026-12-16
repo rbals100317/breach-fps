@@ -20,6 +20,8 @@ export const SALT = {
 export class Saltwind {
   constructor(rules=SALT) {
     this.rules=rules;this.earth=new FrontEarth(this);
+    this.sightRows=new Array(52*40);
+    this.sightCache=new Float64Array(1024*8);
     const rand=saltRandom(66007);
     const {zones,bases}=SALT;
     this.roads=[];
@@ -223,19 +225,42 @@ export class Saltwind {
     a.y=this.height(a.x,a.z);
     return Math.hypot(a.x-x,a.z-z);
   }
+  // Movement rows include a 36 m apron. A sight sample only needs the
+  // largest trace step on either side of its 32 m cell. Fractures swap
+  // the source row, so no stale bounds survive a break or restoration.
+  sightRow(i,j,x,z){
+    const k=i+52*j,source=this.near(x,z),row=this.sightRows[k];
+    if(row?.source===source)return row.blocks;
+    const cx=i*32-816,cz=j*32-616,r=16+Math.max(6,this.rules.trace||0)+.001;
+    const blocks=source.filter(b=>Math.abs(b.x-cx)<=r+b.w*.5&&Math.abs(b.z-cz)<=r+b.d*.5);
+    this.sightRows[k]={source,blocks};
+    return blocks;
+  }
   // Trace a segment through the same solids as movement. Sample terrain
   // separately so a ridge also occludes distant silhouettes.
   clear(x,y,z,u,h,v){
+    // Match the entire segment exactly. The hash only selects a slot.
+    // A terrain edit, broken prop or restore invalidates all prior results.
+    const key=((x*97+z*179+u*251+v*347)|0)&1023;
+    const k=key*8,cache=this.sightCache,stamp=this.revision+1;
+    if(cache[k]===stamp&&cache[k+1]===x&&cache[k+2]===y&&cache[k+3]===z&&
+      cache[k+4]===u&&cache[k+5]===h&&cache[k+6]===v)return cache[k+7]===1;
+    const answer=this.traceClear(x,y,z,u,h,v);
+    cache[k]=stamp;cache[k+1]=x;cache[k+2]=y;cache[k+3]=z;
+    cache[k+4]=u;cache[k+5]=h;cache[k+6]=v;cache[k+7]=+answer;
+    return answer;
+  }
+  traceClear(x,y,z,u,h,v){
     const dx=u-x,dy=h-y,dz=v-z;
     const n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dz))/(this.earth.crosses(x,z,u,v)?1.35:this.rules.trace||6));
-    let cell=null;
+    let cell=-1;
     for(let i=0;i<=n;i++){
       const t=i/(n||1),px=x+dx*t,pz=z+dz*t;
       if(i&&i<n&&this.height(px,pz)>y+dy*t+.04&&!this.wet(px,pz))return false;
-      const list=this.near(px,pz);
-      if(cell===list)continue;
-      cell=list;
-      for(const b of list){
+      const col=this.col(px,800),row=this.col(pz,600),key=col+52*row;
+      if(cell===key)continue;
+      cell=key;
+      for(const b of this.sightRow(col,row,px,pz)){
         let lo=0,hi=1;
         if(Math.abs(dx)<1e-7){if(Math.abs(x-b.x)>b.w*.5)continue;}
         else{
