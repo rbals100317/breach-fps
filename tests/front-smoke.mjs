@@ -105,6 +105,7 @@ try{
     await page.close();
   }
   await checkControls(browser);
+  await checkStandalone(browser);
   await checkLighting(browser);
   await checkFrontAudio(browser);
   assert.deepEqual(errors,[]);
@@ -112,6 +113,57 @@ try{
 }finally{
   await browser?.close();host.kill();
 }
+// Exercise the actual single-file build without the HTTP server, module
+// imports, a prior lobby or network access. Carry one real round over reload.
+async function checkStandalone(browser){
+  const context=await browser.createBrowserContext();
+  try{
+    const page=await context.newPage();
+    page.setDefaultTimeout(60000);
+    page.on('dialog',dialog=>dialog.accept());
+    page.on('pageerror',e=>{errors.push(String(e));console.error(String(e));});
+    await page.setViewport({width:1104,height:680});
+    const state=()=>page.evaluate(()=>window.breachDiagnostics());
+    const saved=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('breach-front-1')));
+    const path=new URL('../dist/BREACH.html?map=saltwind&render=cpu&tab=gear&item=lark',import.meta.url);
+    await page.goto(path.href);
+    await page.waitForSelector('#frEquipShared',{visible:true});
+    assert.equal((await state()).primary,'ar');
+    assert.equal(await page.$eval('#frCaption',el=>el.textContent),'LARK-17');
+    await page.click('#frontGuide');
+    await page.click('#frSub2');
+    await page.select('#frontQuality','low');
+    assert.equal((await saved()).weapon,'ar','preview leaked through a settings save');
+    await page.click('#frontResume');
+    await page.click('#frEquipShared');
+    assert.equal((await saved()).weapon,'lark');
+    assert.equal(await page.$eval('#frEquipShared',el=>el.hidden),true);
+    await page.click('#frNav1');
+    await page.click('[data-ride="carrier"]');
+    await page.click('[data-scheme="pulse"]');
+    await page.click('#frontPlay');
+    await page.waitForFunction(()=>window.breachDiagnostics().seconds>1);
+    await page.keyboard.press('p');
+    await page.waitForSelector('#frontLeave',{visible:true});
+    const before=await state();
+    assert.equal(before.ride,'carrier');assert.equal(before.livery,'pulse');
+    await page.reload();
+    await page.waitForSelector('#frRecover',{visible:true});
+    await page.click('#frRecover');
+    await page.waitForFunction(t=>window.breachDiagnostics().seconds>t,{},before.seconds);
+    const after=await state();
+    for(const key of ['field','primary','ride','livery','actors','bots','spawnId','renderer']){
+      assert.equal(after[key],before[key],key);
+    }
+    assert.equal(after.state,'play');assert.equal(after.actors,128);
+    assert.equal(await page.evaluate(()=>localStorage.getItem('breach-resume-75')),null);
+    await page.keyboard.press('p');
+    await page.waitForSelector('#frontLeave',{visible:true});await page.click('#frontLeave');
+    assert.equal((await state()).state,'intro');
+    console.log('OFFLINE CHECK passed: shared preview, settings, launch, reload, resume, lobby',before.seconds,after.seconds);
+  }finally{await context.close();}
+}
+
 // Cross real page loads without the per-scene fixture resetting preferences.
 async function checkControls(browser){
   const page=await browser.newPage();

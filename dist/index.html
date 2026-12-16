@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="64대64 사막 공방전 미라지 91, 대형 점령전 애시폴과 솔트윈드, 기존 전장 5개, FRONTLINE 전용 총기 5종과 공용 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 8.0 — FRONTLINE 128</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=907a80047cb3"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="64대64 사막 공방전 미라지 91, 대형 점령전 애시폴과 솔트윈드, 기존 전장 5개, FRONTLINE 전용 총기 5종과 공용 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 8.0 — FRONTLINE 128</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=8267d2b2e5bf"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
@@ -246,7 +246,7 @@
      <canvas width="1024" height="566" id="frModel" aria-label="선택한 3D 모델"></canvas>
      <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></svg>360°</span>
     </button>
-    <div class="fr-caption"><strong id="frCaption" aria-live="polite"></strong><span id="frSpec"></span></div>
+    <div class="fr-caption"><strong id="frCaption" aria-live="polite"></strong><span id="frSpec"></span><button type="button" id="frEquipShared" hidden>출격 장비로 선택</button></div>
    </aside>
   </div>
   <footer class="fr-launch">
@@ -779,7 +779,7 @@
   "./front-coach.js": "./front-coach.js?v=1fe3ddffd455",
   "./front-coast.js": "./front-coast.js?v=5edcc9e8f292",
   "./front-control.js": "./front-control.js?v=da655b1d01a5",
-  "./front-desk.js": "./front-desk.js?v=6d55432b3ce4",
+  "./front-desk.js": "./front-desk.js?v=4e532b5de096",
   "./front-drive.js": "./front-drive.js?v=a056878ad363",
   "./front-earth.js": "./front-earth.js?v=f562fa674c94",
   "./front-finish.js": "./front-finish.js?v=592b08fa7a64",
@@ -816,7 +816,7 @@
   "./front-village.js": "./front-village.js?v=19693d98e15b",
   "./front-vista.js": "./front-vista.js?v=5698fd6a040c",
   "./front-weather.js": "./front-weather.js?v=6f3036053761",
-  "./front.js": "./front.js?v=8cfa8d8ea56f",
+  "./front.js": "./front.js?v=663f6599cb0b",
   "./game.js": "./game.js?v=1042d8acf7ef",
   "./gloves.js": "./gloves.js?v=73f7374a1167",
   "./halo.js": "./halo.js?v=f9fac46786e9",

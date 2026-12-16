@@ -198,6 +198,37 @@ test('The gallery skips stale requests, keeps selections and shares the live set
   }finally{[globalThis.Option,globalThis.requestAnimationFrame]=before;}
 });
 
+test('Shared gear is isolated from the deployment summary, including turntable and finish controls',()=>{
+  const ns={},draws=[],finishes=[],before=[globalThis.Option,globalThis.requestAnimationFrame];
+  globalThis.Option=class{};
+  globalThis.requestAnimationFrame=fn=>fn();
+  const el=id=>ns[id]??=Object.assign(canvas(),{dataset:{},setAttribute(k,v){this[k]=v;},focus(){},add(){}});
+  const gear=['ar','pistol','pack','mine','orb','arc','c4'];
+  try{
+    const desk=saltDesk(el,()=>({site:{id:1,name:'B',code:'B'},gear,labels:gear,level:'normal'}),
+      (code)=>{draws.push(code);},code=>{finishes.push(code);return {print:'stock-0',glove:'charcoal'};});
+    desk.choose(2);
+    for(const [slot,code] of [[0,'lark'],[1,'flint'],[6,'dynamite']]){
+      let applied=0;
+      desk.inspect(slot,{code,label:code,apply(){applied++;}});
+      desk.update();
+      assert.equal(el('frLoad').textContent,'ar  /  pistol');
+      assert.equal(el('frCaption').textContent,code);
+      assert.equal(el('frEquipShared').hidden,false);
+      if(slot!==6){
+        el('frPrint').onchange();assert.equal(finishes.at(-1),code);
+        el('frWorn').onclick();assert.equal(draws.at(-1),code);
+      }
+      el('frExpand').onclick();assert.equal(el('frStudioName').textContent,code);
+      assert.equal(draws.at(-1),code);el('frStudioExit').onclick();
+      assert.equal(applied,0);el('frEquipShared').onclick();assert.equal(applied,1);
+      desk.choose(1);desk.choose(2);
+      assert.equal(el('frEquipShared').hidden,true);
+      assert.equal(draws.at(-1),gear[slot]);
+    }
+  }finally{[globalThis.Option,globalThis.requestAnimationFrame]=before;}
+});
+
 test('Tour frames all seven objectives without advancing the match or changing deployment',()=>{
   const game=new FrontMatch(map,{spawn:1,ride:'scout'}),view={motion:true};
   saltTiles(map);

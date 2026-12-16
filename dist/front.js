@@ -215,7 +215,13 @@ export function openFront(){
   setList(primary,FRONT_MAIN,FRONT_MAIN.includes(saved.weapon)?saved.weapon:map.trench?'lark':'ar');
   setList(side,FRONT_SIDE,saved.side);
   if(saved.gadget==='dynamite')gadget.value='dynamite';
-  gadget.onchange=()=>{desk.update();desk.inspect(6);save();};
+  function clearSharedItem(){
+    if(!query.has('item'))return;
+    query.delete('item');
+    const next=new URL(location.href);next.searchParams.delete('item');
+    try{history.replaceState(history.state,'',next.href);}catch{}
+  }
+  gadget.onchange=()=>{clearSharedItem();desk.update();desk.inspect(6);save();};
   if(['easy','normal','hard'].includes(saved.difficulty))difficulty.value=saved.difficulty;
   el('frontSites').querySelectorAll('button').forEach(b=>b.onclick=()=>{spawn=Number(b.dataset.site);select();save();});
   el('frontFleet').querySelectorAll('button').forEach(b=>b.onclick=()=>{ride=b.dataset.ride;select();save();});
@@ -245,7 +251,7 @@ export function openFront(){
     schedule(one);
   }
   [primary,side].forEach((item,i)=>item.onchange=()=>{
-    desk.update();desk.inspect(i);save();warm();
+    clearSharedItem();desk.update();desk.inspect(i);save();warm();
   });
   difficulty.onchange=()=>{desk.update();save();};
   desk.values(settings,view);
@@ -787,10 +793,14 @@ export function openFront(){
     const code=query.get('item');
     if(code==='arc')desk.inspect(5);
     else if(code==='mine')desk.inspect(3);
-    else if(code==='c4'||code==='dynamite'){gadget.value=code;desk.update();desk.inspect(6);}
-    else if(Object.hasOwn(FRONT_SERIES,code)){
-      const isSide=!!FRONT_SERIES[code].side;
-      (isSide?side:primary).value=code;desk.update();desk.inspect(isSide?1:0);
+    else if(code==='c4'||code==='dynamite'||Object.hasOwn(FRONT_SERIES,code)){
+      const item=FRONT_SERIES[code];
+      const slot=item?(item.side?1:0):6;
+      const field=slot===6?gadget:slot===1?side:primary;
+      const label=item?.name??(code==='c4'?'C4':'다이너마이트');
+      desk.inspect(slot,{code,label,apply(){
+        field.value=code;field.onchange();field.focus({preventScroll:true});
+      }});
     }
   }
   now=performance.now();draw(.03);lastDraw=now;

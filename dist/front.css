@@ -122,6 +122,8 @@
 #frAngle svg{height:16px;width:16px}
 .fr-caption{background:#0b202cbb;min-height:64px;border-top:1px solid var(--line)}
 .fr-caption strong{font-size:21px}
+#front #frEquipShared{flex:none;background:var(--aqua);color:#071b29;padding:9px 12px;font-size:13px;font-weight:750}
+#front #frEquipShared:is(:hover,:focus-visible){background:#fff;outline:2px solid var(--aqua);outline-offset:2px}
 .fr-caption span{color:#bdd8de;text-align:right;font-size:13px}
 #frTuning{width:min(495px,100%);background:#091e2cea;padding:clamp(20px,3vh,36px);border:1px solid var(--line)}
 .fr-config{gap:24px 16px;margin:18px 0;padding:20px 0;border-block:1px solid var(--line)}
