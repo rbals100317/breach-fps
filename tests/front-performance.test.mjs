@@ -7,6 +7,7 @@ import {FRONT,FrontMatch} from '../dist/front-match.js';
 import {saltProject} from '../dist/front-view.js';
 import {saltGround,saltTiles,saltHorizon,SaltMesh,SaltStream,saltMoving} from '../dist/front-art.js';
 import {saltScenery,SaltSight,SaltDeck,saltBox} from '../dist/front-sight.js';
+import {FrontShadowArea,frontShadowTiles} from '../dist/front-sun.js';
 import {SaltShade} from '../dist/front-shadows.js';
 import {SaltCast} from '../dist/front-cast.js';
 import {adaptiveResolution} from '../dist/resolution.js';
@@ -293,6 +294,34 @@ test('Low mode defers invisible edits and promotes the latest horizon on approac
   edit(435);scene.select(view,'low');assert.ok(far.pendingLand);
   m.restore();scene.select(view,'low');
   assert.equal(far.land,base);assert.ok(!far.pendingLand);assert.equal(far.rubble,null);
+});
+
+test('A hidden nearby crater reaches the static shadow pass before the camera turns, including round reset',()=>{
+  const m=new Saltwind(),{tiles,bridge}=saltTiles(m);
+  saltGround(m,tiles);
+  const scene=saltScenery(m,tiles,bridge,false),area=new FrontShadowArea();
+  const x=-352,z=-272;
+  const behind=tiles.find(t=>t.x===-450&&t.z===-250);
+  const remote=tiles.find(t=>t.x===-650&&t.z===-250);
+  const original=behind.land,other=remote.land;
+  const casters=()=>frontShadowTiles(tiles,bridge,x,z,m);
+  scene.select(view,'high');
+  assert.ok(area.changed(m,x,z));assert.ok(casters().includes(original));
+  const dig=u=>m.earth.dig({x:u,y:m.height(u,-270),z:-270},'c4');
+  assert.ok(dig(-660));assert.equal(area.changed(m,x,z),false);
+  assert.ok(dig(-435));scene.select(view,'high');
+  assert.ok(behind.land===original,'colour pass should defer invisible terrain');
+  assert.ok(area.changed(m,x,z));
+  const batch=casters(),edited=behind.land;
+  assert.ok(edited!==original&&batch.includes(edited)&&!batch.includes(original),'outdated depth surface');
+  assert.equal(behind.dig,m.earth.tiles[behind.index]);
+  assert.ok(remote.land===other&&!remote.dig,'distant edits must stay deferred');
+  scene.select({...view,yaw:Math.PI},'high');
+  assert.ok(behind.land===edited);assert.equal(area.changed(m,x,z),false);
+  m.restore();scene.select(view,'high');
+  assert.ok(area.changed(m,x,z));assert.ok(casters().includes(original));
+  assert.ok(behind.land===original&&!behind.rubble);
+  assert.equal(area.changed(m,x,z),false);
 });
 
 test('Low world scale reacts to sustained load, ignores overlays and recovers in steps',()=>{

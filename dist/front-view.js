@@ -534,7 +534,7 @@ export function saltView(map,canvas,back,settings){
   const {tiles,bridge}=saltTiles(map),stream=new SaltStream(),tracks=new FrontTreads();
   saltGround(map,tiles);
   const batches=saltScenery(map,tiles,bridge,!gpu),metrics={staticDraws:0,triangles:0,reused:0};
-  batches.casters=(x,z)=>frontShadowTiles(tiles,bridge,x,z);
+  batches.casters=(x,z)=>frontShadowTiles(tiles,bridge,x,z,map);
   batches.eachLamp=visit=>{
     if(bridge.lamps)for(const p of bridge.lamps)visit(...p);
     for(const tile of tiles){

@@ -1,15 +1,20 @@
 import {frontIlluminant} from './front-night.js';
 import {SaltDeck} from './front-sight.js';
+import {frontGroundEdit} from './front-earth.js';
+import {SaltMesh} from './front-art.js';
 
 // Sun-facing local depth maps. The static neighbourhood ignores the view
 // frustum: turning round must not make a building's shadow disappear.
-export function frontShadowTiles(tiles,bridge,x,z){
+export function frontShadowTiles(tiles,bridge,x,z,map){
   const batches=[];
   const keep=b=>{if(b?.xyz?.length)batches.push(b);};
   keep(bridge);
   for(const t of tiles){
     const dx=t.x-x,dz=t.z-z;
     if(Math.abs(dx)>135||Math.abs(dz)>135)continue;
+    // The colour pass defers off-screen edits. The depth pass can still
+    // see these tiles and will cache them even when the player turns.
+    if(map)frontGroundEdit(map,t,SaltMesh);
     keep(t.land);
     keep(t.fine??=t.make(true));
     if(t.boards)keep(t.trim??=t.boards(true));
