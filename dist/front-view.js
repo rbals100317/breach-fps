@@ -169,6 +169,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
       }
       void main(){
         vec3 c=tone;
+        float mirror=0.;
         vec3 v=normalize(cameraPosition-where);
         vec3 n=normalize(cross(dFdx(where),dFdy(where)));
         float side=max(0.,dot(n,lightDir));
@@ -198,6 +199,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
           float bank=min(abs(p.y)-40.,abs(abs(p.y)-270.)-13.);
           float occlusion=smoothstep(0.,8.,min(bank,50.-d));
           c=mix(deep+vec3(.04,.088,.08)*(sea.g+wind.b-1.),sky,reflection);
+          mirror=(.33+.43*reflection)*(.81+.19*sea.r);
           c*=.62+.38*occlusion;
           c+=amber*(pow(glint,192.)*1.3+pow(glint,26.)*.127)*occlusion;
           float foam=(1.-smoothstep(.04,2.94,min(bank,50.-d)))*smoothstep(.93,1.63,sea.r+wind.r+.15);
@@ -260,6 +262,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
                 float puddle=smoothstep(.115,.31,macro.g+.061*rough.b+.03*grain.r)*abs(n.y)*facing;
                 vec3 sheen=skyMirror(reflect(-v,normalize(n+vec3(grain.r,.0,grain.b)*.063)));
                 c=mix(c*.98,sheen,puddle*(.12+.34*edge)*cover);
+                mirror=(puddle*.73+film*.46)*smoothstep(.96,.998,abs(n.y))*(.45+.47*edge)*step(.01,facing);
               }
             }
             c+=facing*cover*wetness*(amber*pow(shine,76.)*.51+vec3(.087,.133,.168)*pow(edge,3.));
@@ -306,10 +309,21 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
                 c=mix(c,vec3(.392,.316,.231)*(.742+marks.r*.49),dust*.54*fine);
                 c+=fine*vec3(.219,.2,.17)*seam*paint*(.46+side);
                 c+=fine*vec3(.035,.047,.061)*edge*edge*(1.-dust);
+                if(linearTarget&&depth<46.){
+                  // The grain stays on the panel as reflections slide over it.
+                  vec3 coatNormal=normalize(n+vec3(dirt.g,flecks.b,dirt.r)*.048);
+                  vec3 ray=reflect(-v,coatNormal);
+                  float fresnel=.035+.225*pow(edge,4.);
+                  float gloss=(1.-dust)*paint*(1.-smoothstep(20.,46.,depth));
+                  vec3 tint=skyMirror(ray);
+                  c=mix(c,tint,gloss*fresnel);
+                  float hot=pow(max(.0,dot(ray,lightDir)),160.);
+                  c+=gloss*exposure*(hot*.36+seam*.056)*amber;
+                }
               }
               if(glass>.025){
                 vec3 reflected=skyMirror(reflect(-v,n));
-                float fresnel=glass*fine*(.102+.325*edge*edge);
+                float fresnel=glass*fine*(.162+.48*edge*edge);
                 c=mix(c,reflected,fresnel);
               }
             }
@@ -393,7 +407,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
         c=mix(c,air,fog);
         c+=amber*pow(sunward,25.)*(mood<.5?.037:mood>1.5?.007:.092);
         c=max(c,vec3(0.));
-        gl_FragColor=vec4(linearTarget?c*c:c,1.);
+        gl_FragColor=linearTarget?vec4(c*c,1.-.5*clamp(mirror,0.,1.)):vec4(c,1.);
       }`
   });
   const plain=makeMat(false),terrain=makeMat(true);
@@ -695,6 +709,7 @@ export function saltView(map,canvas,back,settings){
     if(gpu){
       gpu.render(rw,rh,cam,batches,dynamic,model,settings,game.animationTime??time,game,view.scale);
       metrics.post=gpu.finish.active;
+      metrics.reflections=gpu.finish.active?gpu.finish.uniforms.march.value:0;
       metrics.sun=gpu.sunlight.uniforms.hasSun.value;metrics.bakes=gpu.sunlight.updates;
     }
     else{

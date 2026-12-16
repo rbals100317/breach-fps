@@ -5,6 +5,7 @@ import {SURGE,SURGE_AI,surgeStart,surgeTick,surgeLaunch,surgeFly,surgeAid,surgeR
 import {SALT_CRASH} from './front-structures.js';
 import {SALT,saltRandom} from './saltwind.js';
 import {FRONT_ARMS,FRONT_MAIN,FRONT_SIDE} from './front-kit.js';
+import {frontPick} from './front-trace.js';
 import {frontLoad,frontReserve,frontSplit,frontArrival,frontDetour} from './front-flow.js';
 import {frontDig} from './front-earth.js';
 import {frontBurst,frontOrdnance,frontFire,frontDriverBot,frontCrash,frontCharge} from './front-drive.js';
@@ -596,59 +597,48 @@ export class FrontMatch {
     }
     if(w.scatter){this.scatter(a,ads);if(!k.mag)this.fill(a);return;}
     const eye=a.y+(a.crouch?1.12:1.65)+a.jump;
-    let b=null,hit=false,range=w.scope?625:392;
-    const ca=Math.cos(a.yaw),sa=Math.sin(a.yaw);
+    let b=null,hit=false,point;
     if(a.bot){
       b=a.target;
       if(b?.alive&&this.visible(a,b)){
-        range=this.distance(a,b);
+        const range=this.distance(a,b);
         const acc=(b.car?this.ai.driver:this.ai.accuracy)*(b.bot?1:this.ai.player)*Math.max(.28,1-range/190);
         hit=this.random()<acc;
+        const off=hit?0:(a.id%2?-1:1)*1.26;
+        point={x:b.x-off*Math.sin(a.yaw),z:b.z+off*Math.cos(a.yaw),
+          y:b.y+b.jump+(b.car?b.car.h*.54:b.crouch?.81:1.27),d:range};
       }
     }else{
-      for(const e of this.actors){
-        if(!e.alive||e.team===a.team||e.car&&e.car.driver!==e)continue;
-        const x=e.x-a.x,z=e.z-a.z,d=x*ca+z*sa;
-        if(d<=0||d>=range)continue;
-        const radius=e.car?.85*e.car.r:.5;
-        if(Math.abs(z*ca-x*sa)>radius+d*(ads?.001:.0022))continue;
-        const y=eye+Math.tan(a.pitch)*d-e.y-e.jump;
-        if(y<-.04||y>(e.car?e.car.h:e.crouch?1.35:1.91))continue;
-        if(!this.map.clear(a.x,eye,a.z,e.x,e.y+e.jump+y,e.z))continue;
-        b=e;range=d;hit=true;
-      }
+      point=frontPick(this,a,a.yaw,a.pitch,w.scope?625:392);
+      b=point.unit;hit=!!b&&b.team!==a.team;
     }
-    const beam={x:a.x,y:eye-.15,z:a.z,team:a.team};
-    this.effect('line',beam,.105,{u:hit?b.x:a.x+ca*range,v:hit?b.z:a.z+sa*range,h:hit?b.y+b.jump+1:eye+Math.tan(a.pitch)*range});
+    if(point){
+      this.trail(a,eye,point);
+      if(!a.bot&&!hit&&(point.block||point.ground||point.car))this.effect('hit',point,.135);
+    }
     this.emit('shot',a);
     if(hit&&b?.alive&&b.shield<=this.time){
       if(!a.bot)a.hit=this.time;
       this.hurt(b,a.bot?this.ai.power:w.damage,a);
-      this.effect('hit',{x:b.x,y:b.y+1,z:b.z,team:b.team},.21);
+      this.effect('hit',point,.21);
     }
     if(!k.mag)this.fill(a);
   }
 
+  trail(a,eye,p,scatter=false){
+    const side=a.bot?0:.165;
+    const origin={x:a.x-Math.sin(a.yaw)*side,y:eye-.16,z:a.z+Math.cos(a.yaw)*side,team:a.team};
+    this.effect('line',origin,.083+Math.min(.109,p.d*.00055),{u:p.x,h:p.y,v:p.z,scatter});
+  }
   scatter(a,ads){
     const eye=a.y+a.jump+(a.crouch?1.12:1.65),w=FRONT_ARMS[a.slot];
     const counts=new Map();
     for(let i=0;i<9;i++){
       const angle=i*2.4,width=(ads?.023:.048)*Math.sqrt(i/8);
       const yaw=a.yaw+width*Math.cos(angle),pitch=a.pitch+width*Math.sin(angle);
-      const ca=Math.cos(yaw),sa=Math.sin(yaw);
-      let hit=null,range=66;
-      for(const b of this.actors){
-        if(!b.alive||b.team===a.team||b.car&&b.car.driver!==b)continue;
-        const x=b.x-a.x,z=b.z-a.z,d=x*ca+z*sa;
-        if(d<=0||d>=range||Math.abs(z*ca-x*sa)>(b.car?b.car.r:.52))continue;
-        const y=eye+Math.tan(pitch)*d;
-        if(y<b.y+b.jump||y>b.y+b.jump+(b.car?b.car.h:b.crouch?1.36:1.91)||
-            !this.map.clear(a.x,eye,a.z,b.x,y,b.z))continue;
-        range=d;hit=b;
-      }
-      if(hit)counts.set(hit,(counts.get(hit)||0)+w.damage);
-      this.effect('line',{x:a.x,y:eye-.1,z:a.z,team:a.team},.091,
-        {u:a.x+ca*range,h:eye+Math.tan(pitch)*range,v:a.z+sa*range});
+      const p=frontPick(this,a,yaw,pitch,66),hit=p.unit;
+      if(hit&&hit.team!==a.team)counts.set(hit,(counts.get(hit)||0)+w.damage);
+      this.trail(a,eye,p,true);
     }
     for(const [b,n] of counts)if(b.shield<=this.time){
       a.hit=this.time;this.hurt(b,n,a);this.effect('hit',{x:b.x,y:b.y+1,z:b.z},.22);

@@ -1,3 +1,4 @@
+import {frontStreak} from './front-trace.js';
 import {coachFinish,coachPaint} from './front-coach.js';
 import {mirageSurface,mirageTiles} from './mirage-art.js';
 import {fleetTracks,fleetCrown,fleetTube,fleetWheel,fleetFlanks,fleetScreen,fleetBattery,fleetAtlas} from './front-fleet.js';
@@ -954,7 +955,7 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
   for(const f of game.fx){
     const k=(t-f.start)/f.life;
     if(f.type==='line'){
-      m.beam([f.x,f.y,f.z],[f.u,f.h,f.v],.025,0xffe4a1);
+      frontStreak(m,f,game.animationTime??t,software||low);
     }else if(f.type==='fall'){
       if(visible(f,25)&&dist(f)<335)saltFall(m,f,t-f.start,!software&&dist(f)<117);
       m.setOrigin(0,0,0);

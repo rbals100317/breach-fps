@@ -60,6 +60,12 @@ export const frontNightShader=`
       float pulse=lamp.w<10.?.99+.046*sin(clock*6.1+lamp.x):1.;
       vec3 hue=lamp.w<10.?vec3(1.,.482,.158):vec3(1.,.73,.372);
       outLight+=hue*direct*spill*.39*pulse;
+      if(linearTarget&&groundPass){
+        vec3 viewDir=normalize(cameraPosition-where);
+        vec3 halfDir=normalize(viewDir+to*inversesqrt(.01+range2));
+        float streak=pow(max(0.,dot(halfDir,n)),44.);
+        outLight+=hue*(.32*streak)*spill;
+      }
     }
     for(int i=0;i<3;i++){
       vec4 bulb=headlights[i];

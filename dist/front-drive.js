@@ -1,3 +1,4 @@
+import {frontClip} from './front-trace.js';
 import {frontDig} from './front-earth.js';
 
 // Camera, marker, moving model and interaction all share the turret pose.
@@ -26,16 +27,9 @@ export function frontImpact(g,c,angle,slope,range,from=null){
   };
   for(const b of g.cars)if(b!==c&&b.hp>0)check(b,b.r,b.h+.18,false);
   for(const b of g.actors)if(b.alive&&!b.car&&b.team!==c.team)check(b,.57,b.crouch?1.39:1.98,true);
-  let ground=false;
-  for(let i=1,n=Math.max(1,Math.ceil(end/.55));i<=n;i++){
-    const d=end*i/n,u=x+d*dx,v=z+d*dz,h=y+d*slope;
-    if(Math.abs(u)>799||Math.abs(v)>599||h<=(g.map.wet(u,v)?.12:g.map.height(u,v))){
-      end=d;ground=true;actor=car=null;break;
-    }
-    const b=g.map.solid(u,v);
-    if(b&&h<=b.y+b.h){block=b;end=d;actor=car=null;break;}
-  }
-  return {x:x+dx*end,z:z+dz*end,y:y+slope*end,actor,car,block,ground,d:end};
+  const p=frontClip(g.map,x,y,z,dx,slope,dz,end);
+  if(p.block||p.ground)actor=car=null;
+  return {...p,car,actor};
 }
 
 export function frontBurst(g,who,at,kind,direct=null,force=1){
@@ -151,7 +145,7 @@ export function frontFire(g,a,yaw,pitch){
     c.heat=Math.min(1,c.heat+w.heat);
     if(c.heat>=.999){c.overheat=g.time+2.45;c.mainAt=c.overheat;if(!a.bot)g.note('기관총 냉각 중',1.2);}
     const point=frontImpact(g,c,yaw,slope,w.range);
-    g.effect('line',origin,.092,{u:point.x,h:point.y,v:point.z});
+    g.effect('line',origin,.093+Math.min(.082,point.d*.0004),{u:point.x,h:point.y,v:point.z});
     const b=point.actor||point.car;
     if(b&&b.team!==a.team&&!(b.shield>g.time)&&!(b.driver?.shield>g.time)){
       if(point.car)g.drain(b,w.armor,a);else g.hurt(b,a.bot?13:w.damage,a);

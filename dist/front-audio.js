@@ -1,10 +1,62 @@
+import {acousticPoint} from './acoustic.js';
 import {FRONT_SERIES} from './front-kit.js';
 import {fxCeiling,soundRack} from './sound.js';
 
+// The shared spatial mixer faces -Z at zero. FRONTLINE faces +X.
+// Use nearby scenery for the room response and the actual listener angle.
+export function frontAudioClip(map,at,listener,heading,local=false){
+  const source={x:at.x,y:at.y+(at.jump||0)+(at.car?1.7:at.crouch?1:1.36),z:at.z};
+  let nearest=12,sides=0;
+  for(const b of map.near(source.x,source.z)){
+    if(source.y>b.y+b.h)continue;
+    const d=Math.max(Math.abs(b.x-source.x)-b.w*.5,Math.abs(b.z-source.z)-b.d*.5);
+    if(d<8){sides++;nearest=Math.min(nearest,Math.max(0,d));}
+  }
+  const room={type:sides>1||nearest<3?'lane':'open',amount:.31+.58/(1+nearest*.48)};
+  const blocked=!local&&!map.clear(listener.x,listener.y,listener.z,source.x,source.y,source.z);
+  return acousticPoint(source,listener,-Math.PI*.5-heading,room,blocked,local);
+}
+export function frontPass(f,p,heading){
+  const x=f.u-f.x,y=f.h-f.y,z=f.v-f.z,l=x*x+y*y+z*z;
+  if(l<36)return null;
+  const t=((p.x-f.x)*x+(p.y-f.y)*y+(p.z-f.z)*z)/l;
+  if(t<=.05||t>=.98)return null;
+  const dx=f.x+x*t-p.x,dy=f.y+y*t-p.y,dz=f.z+z*t-p.z;
+  const d=dx*dx+dy*dy+dz*dz;
+  if(d>12.25)return null;
+  return {volume:.078*(1-Math.sqrt(d)/3.5),pan:Math.max(-1,Math.min(1,(dz*Math.cos(heading)-dx*Math.sin(heading))*.94)),at:t*f.life};
+}
 // One motor loop per local driver. Distant convoys share the regular
 // positional effects budget and never allocate their own looping audio.
 export function frontAudio(settings){
   let ctx,master,rack,motor,purr,hum,beat=0,lastHurt=-100;
+  let airBuffer,lastPass=-1,nextFoot=0;
+  const walking=new Float32Array(128),passes=new Set();
+  function air(pass){
+    if(!airBuffer){
+      airBuffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.132),ctx.sampleRate);
+      const data=airBuffer.getChannelData(0);
+      let seed=25,a=0,b=0;
+      for(let i=0;i<data.length;i++){
+        const k=i/data.length;
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+        a+=(seed/2147483648-1-a)*(.57-.39*k);b+=(a-b)*.13;
+        data[i]=(a-b)*Math.sin(Math.PI*Math.sqrt(k))*1.55;
+      }
+    }
+    const source=ctx.createBufferSource(),amp=ctx.createGain(),pan=ctx.createStereoPanner?.();
+    source.buffer=airBuffer;source.connect(amp);
+    const start=ctx.currentTime+pass.at;
+    amp.gain.value=pass.volume*settings.shotVolume;
+    if(pan){
+      pan.pan.setValueAtTime(pass.pan*.27,start);
+      pan.pan.linearRampToValueAtTime(pass.pan,start+.112);
+      amp.connect(pan);pan.connect(master);
+    }else amp.connect(master);
+    passes.add(source);
+    source.onended=()=>{passes.delete(source);source.disconnect();amp.disconnect();pan?.disconnect();};
+    source.start(start);
+  }
   function start(weapon){
     const Context=window.AudioContext||window.webkitAudioContext;
     if(!Context)return;
@@ -20,7 +72,7 @@ export function frontAudio(settings){
       hum=ctx.createOscillator();hum.type='sine';hum.connect(motor);hum.start();
     }
     if(ctx.state!=='running'){rack.prime();ctx.resume().catch(()=>{});}
-    beat=0;lastHurt=-100;
+    beat=0;lastHurt=-100;lastPass=-1;nextFoot=0;walking.fill(0);
   }
   function tone(f,to,d,level,delay=0,shape='sine'){
     if(!ctx||!settings.volume)return;
@@ -36,6 +88,30 @@ export function frontAudio(settings){
   function update(game){
     if(!rack||!settings.volume)return;
     const p=game.player,c=p.car,t=ctx.currentTime;
+    const heading=c?.turret??p.yaw;
+    const listener={x:p.x,y:p.y+p.jump+(c?1.75:p.crouch?1.1:1.59),z:p.z};
+    rack.stage.view(listener,-Math.PI*.5-heading);
+    if(game.time>=lastPass+.155&&p.alive&&settings.shotVolume>0){
+      for(const f of game.fx){
+        if(f.type!=='line'||f.start!==game.time||f.team===p.team)continue;
+        const pass=frontPass(f,listener,heading);
+        if(pass){lastPass=game.time;air(pass);break;}
+      }
+    }
+    if(!c&&p.alive&&game.time>=nextFoot&&settings.stepVolume>0){
+      nextFoot=game.time+.087;
+      let near=null,best=16*16;
+      for(const b of game.actors){
+        if(b===p||!b.alive||b.car||b.jump||b.move<1.4||walking[b.id]>game.time)continue;
+        const d=(b.x-p.x)**2+(b.z-p.z)**2;
+        if(d<best){near=b;best=d;}
+      }
+      if(near){
+        const clip=frontAudioClip(game.map,near,listener,heading);
+        rack.foley.remoteStep(game.map.roadDistance(near.x,near.z)<0?'stone':'powder',clip.pan,clip.distance,clip.blocked,clip);
+        walking[near.id]=game.time+.43-Math.min(10,near.move)*.016;
+      }
+    }
     const ratio=c?.top>0?Math.abs(c.speed)/c.top:0;
     motor.gain.setTargetAtTime(c?.fixed?.008:c?.037+.031*ratio:0,t,.095);
     if(c){
@@ -52,18 +128,22 @@ export function frontAudio(settings){
     for(const {kind,who,other,value} of game.events){
       const at=kind==='wreck'||kind==='fall'||kind==='burst'?other:who;
       const d=game.distance(p,at);
-      const pan=Math.sin(Math.atan2(at.z-p.z,at.x-p.x)-p.yaw);
+      const pan=Math.sin(Math.atan2(at.z-p.z,at.x-p.x)-heading);
       if(kind==='shot'){
         if(who===p){
-          rack.shot(FRONT_SERIES[p.slot]?.rig||p.slot);
+          rack.shot(FRONT_SERIES[p.slot]?.rig||p.slot,0,0,'open',0,false,frontAudioClip(game.map,p,listener,heading,true));
           if(FRONT_SERIES[p.slot])tone(p.slot==='briar'?121:255,53,.24,p.slot==='briar'?.21:.061,0,'triangle');
         }
-        else if(d<135&&far++<3)rack.shot(FRONT_SERIES[who.slot]?.rig||who.slot,Math.max(2,d),0,'open',pan);
+        else if(d<135&&far++<3){
+          const clip=frontAudioClip(game.map,who,listener,heading);
+          rack.shot(FRONT_SERIES[who.slot]?.rig||who.slot,Math.max(2,d),0,'open',pan,clip.blocked,clip);
+        }
       }else if(kind==='cannon'&&d<230){
         const a=.84/(1+d*.022);rack.foley.blast(pan,a);
         tone(136,26,.63,a*.34,0,'triangle');
       }else if(kind==='mounted'&&d<148&&far++<4){
-        rack.shot('forge',Math.max(1,d),0,'open',pan);
+        const clip=frontAudioClip(game.map,who,listener,heading,who===p);
+        rack.shot('forge',Math.max(1,d),0,'open',pan,clip.blocked,clip);
       }else if(kind==='bump'&&d<56){
         tone(109,31,.26,.16/(1+d*.05),0,'triangle');
       }else if(kind==='fall'&&d<155){
@@ -97,7 +177,7 @@ export function frontAudio(settings){
   }
   return {
     start,update,
-    pause(){if(ctx){motor.gain.setTargetAtTime(0,ctx.currentTime,.035);rack.clear();}},
+    pause(){if(ctx){motor.gain.setTargetAtTime(0,ctx.currentTime,.035);rack.clear();for(const s of passes)s.stop();passes.clear();}},
     volume(v){if(ctx)master.gain.setTargetAtTime(v,ctx.currentTime,.02);}
   };
 }

@@ -4,6 +4,13 @@ export function useFrontFinish(options,scale){
   return options.fx!=='off'&&options.quality!=='low'&&(options.quality!=='auto'||scale>=.84);
 }
 
+// Trace only tagged, level surfaces. Auto drops reflections first.
+export function frontReflectionSteps(options,scale){
+  if(!useFrontFinish(options,scale)||options.reflections==='off'||scale<.84)return 0;
+  if(options.quality==='ultra')return 16;
+  if(options.quality==='high')return 11;
+  return scale>=.97?7:0;
+}
 export class FrontFinish{
   constructor(T){
     this.T=T;this.active=false;this.linear={value:false};
@@ -20,7 +27,7 @@ export class FrontFinish{
     geom.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
     const uniforms=this.uniforms={
       image:{value:target.texture},depthMap:{value:target.depthTexture},
-      pixel:{value:new T.Vector2()},optics:{value:new T.Vector3()},sunset:{value:0},strength:{value:1}
+      up:{value:new T.Vector3()},march:{value:0},pixel:{value:new T.Vector2()},optics:{value:new T.Vector3()},sunset:{value:0},strength:{value:1}
     };
     const shader=new T.ShaderMaterial({
       depthTest:false,depthWrite:false,toneMapped:false,uniforms,
@@ -32,7 +39,8 @@ export class FrontFinish{
         varying vec2 screenUV;
         uniform sampler2D image,depthMap;
         uniform vec2 pixel;
-        uniform vec3 optics;
+        uniform vec3 optics,up;
+        uniform int march;
         uniform float sunset,strength;
         float distanceAt(vec2 p){
           float u=texture2D(depthMap,p).r;
@@ -47,6 +55,41 @@ export class FrontFinish{
           vec2 slope=clamp(delta/span,-1.,1.)*close;
           return max(0.,slope.x+slope.y-.083);
         }
+        // Reconstruct view-space positions and reject large depth jumps.
+        vec3 reflectedScene(vec2 p,float z,vec3 base,float level){
+          vec3 start=vec3((p-.5)/(pixel*optics.z),-1.)*z;
+          vec3 ray=reflect(normalize(start),up);
+          if(ray.y<-.34||dot(ray,up)<.025)return base;
+          float gap=max(.117,z*.036);
+          float travel=gap,previous=0.;
+          for(int i=0;i<16;i++){
+            if(i>=march||travel>92.)break;
+            vec3 point=start+ray*travel;
+            if(point.z>-.14)break;
+            vec2 uv=.5+point.xy*(pixel*optics.z)/(-point.z);
+            vec2 edge=min(uv,1.-uv);
+            if(min(edge.x,edge.y)<.002)break;
+            float behind=-point.z-distanceAt(uv);
+            if(behind>=0.){
+              float nearStep=previous,farStep=travel;
+              for(int j=0;j<3;j++){
+                float at=(nearStep+farStep)*.5;
+                vec3 hit=start+ray*at;
+                vec2 q=.5+hit.xy*(pixel*optics.z)/(-hit.z);
+                if(-hit.z>distanceAt(q))farStep=at;else nearStep=at;
+              }
+              vec3 hit=start+ray*farStep;
+              vec2 q=.5+hit.xy*(pixel*optics.z)/(-hit.z);
+              float gapZ=abs(-hit.z-distanceAt(q));
+              float fit=1.-smoothstep(.10+gap*.12,.41+gap*.45,gapZ);
+              float fade=smoothstep(.008,.073,min(edge.x,edge.y))*(1.-smoothstep(36.,86.,travel));
+              vec4 sampleColor=texture2D(image,q);
+              return mix(base,sampleColor.rgb,fit*fade*level*step(.5,sampleColor.a)*smoothstep(.06,.33,travel));
+            }
+            previous=travel;gap*=1.38;travel+=gap;
+          }
+          return base;
+        }
         void main(){
           vec2 p=screenUV;
           vec4 mid=texture2D(image,p);
@@ -54,6 +97,10 @@ export class FrontFinish{
           vec2 dx=vec2(pixel.x,0.),dy=vec2(0.,pixel.y);
           vec4 l=texture2D(image,p-dx),r=texture2D(image,p+dx);
           vec4 b=texture2D(image,p-dy),t=texture2D(image,p+dy);
+          // Alpha zero is sky. World alpha in [.5,1] is a material tag.
+          float reflectivity=2.*(1.-mid.a);
+          mid.a=1.;
+          l.a=step(.01,l.a);r.a=step(.01,r.a);b.a=step(.01,b.a);t.a=step(.01,t.a);
           vec4 around=(l+r+b+t)*.25;
           float m=luma(mid.rgb);
           float left=luma(l.rgb),right=luma(r.rgb),above=luma(t.rgb),below=luma(b.rgb);
@@ -65,12 +112,16 @@ export class FrontFinish{
           axis*=inversesqrt(max(.0001,dot(axis,axis)));
           vec2 delta=pixel*axis*.92;
           vec4 corners=.5*(texture2D(image,p-delta)+texture2D(image,p+delta));
+          corners.a=around.a;
           vec4 color=mix(mid,corners,edge*.49);
           color=mix(color,around,edge*.117);
           vec3 scene=color.rgb/max(.01,color.a);
           vec3 detail=mid.rgb-around.rgb;
           scene+=clamp(detail,-.019,.019)*.49*(1.-edge);
           float z=distanceAt(p);
+          if(march>0&&reflectivity>.054&&z<96.){
+            scene=reflectedScene(p,z,scene,reflectivity*(1.-smoothstep(51.,96.,z)));
+          }
           if(z<108.){
             float span=clamp(.39*optics.z/z,2.,16.);
             float radius=span*z/optics.z;
@@ -111,6 +162,8 @@ export class FrontFinish{
     const u=this.uniforms;
     u.pixel.value.set(1/width,1/height);
     u.optics.value.set(eye.near,eye.far,height*.5*eye.projectionMatrix.elements[5]);
+    u.march.value=frontReflectionSteps(settings,scale);
+    u.up.value.set(0,Math.cos(eye.rotation.x),-Math.sin(eye.rotation.x));
     u.sunset.value=settings.light==='sunset'?1:0;
     u.strength.value=settings.quality==='ultra'?1.12:1;
     renderer.setRenderTarget(this.target);
