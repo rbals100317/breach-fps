@@ -173,6 +173,23 @@ async function checkControls(browser){
   assert.deepEqual((await state()).mix,mix);
   await page.click('#frontPlay');
   await page.waitForFunction(()=>window.breachDiagnostics().seconds>.16);
+  if(await page.evaluate(()=>!!document.pointerLockElement))await page.keyboard.press('v');
+  await page.waitForSelector('#frontHint',{visible:true});
+  const before=await state();
+  await page.mouse.move(510,335);
+  await page.mouse.down({button:'middle'});
+  await page.mouse.move(591,353,{steps:4});
+  await page.mouse.up({button:'middle'});
+  await page.waitForFunction(t=>window.breachDiagnostics().seconds>t+.12,{},before.seconds);
+  const after=await state();
+  assert.ok(Math.abs(after.travel.yaw-before.travel.yaw)>.05,'free look did not turn');
+  assert.equal(after.ammo,before.ammo);assert.equal(after.ads,false);
+  assert.equal(await page.evaluate(()=>!!document.pointerLockElement),false);
+  await page.keyboard.down('Tab');
+  assert.ok((await state()).scoreboard);
+  assert.equal(await page.$eval('#frontHint',el=>el.hidden),true);
+  await page.keyboard.up('Tab');
+  await page.waitForSelector('#frontHint',{visible:true});
   await page.keyboard.down('w');
   await page.waitForFunction(()=>window.breachDiagnostics().travel.speed>1);
   await page.keyboard.press('p');
@@ -206,7 +223,7 @@ async function checkControls(browser){
   assert.equal((await state()).siege.role,'defend');
   assert.equal((await state()).mix.stepVolume,.15);
   assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('breach-settings')).stepVolume),.35);
-  console.log('CONTROL CHECK passed: settings, movement, pause, deployment, Mirage side, classic round trip');
+  console.log('CONTROL CHECK passed: settings, free look, scoreboard, movement, pause, deployment, Mirage side, classic round trip');
   await page.close();
 }
 

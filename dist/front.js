@@ -153,7 +153,7 @@ export function openFront(){
   let spawn=starts.includes(prefs.spawn)?prefs.spawn:map.desert?starts[0]:1;
   let ride=allowed.includes(prefs.ride)?prefs.ride:map.desert?allowed[0]:map.trench?'foot':'scout';
   let game=new FrontMatch(map,{spawn,ride});
-  let state='intro',fire=false,tap=false,aim=false,drag=false;
+  let state='intro',fire=false,tap=false,aim=false,drag=0,middle=null;
   const motion=new SaltMotion(),cadence=new SaltCadence();
   let now=0,acc=0,lastDraw=0,dropLock=false,lastLook=0,lastWheel=-1e4;
   const playing=()=>state==='play';
@@ -346,7 +346,7 @@ export function openFront(){
   };
 
   function resetInput(){
-    keys.clear();fire=tap=aim=drag=view.board=view.ads=false;
+    keys.clear();fire=tap=aim=view.board=view.ads=false;drag=0;middle=null;
     view.swayX=view.swayY=0;lastWheel=-1e4;
     if(game?.player)game.player.queued=false;
   }
@@ -354,22 +354,23 @@ export function openFront(){
     view.orbit=view.tilt=0;view.last=null;lastLook=game.time;
   }
   function cursor(){
-    const free=playing()&&game.player.alive&&!view.map&&!locked();
+    const free=playing()&&game.player.alive&&!view.map&&!view.board&&!locked();
     screen.classList.toggle('fr-locked',locked());
     screen.classList.toggle('fr-aim',free);
     el('frontHint').hidden=!free;
-    el('frontHint').textContent='V  마우스 고정    ·    드래그 또는 방향키로 시점 이동';
+    el('frontHint').textContent='V  마우스 고정    ·    휠 버튼 드래그 또는 방향키로 시점 이동';
   }
   function release(){
     if(locked()){dropLock=true;document.exitPointerLock();}
     cursor();
   }
   function capture(){
-    if(!playing()||view.map||!game.player.alive||locked())return;
+    if(!playing()||view.map||view.board||!game.player.alive||locked())return;
     try{screen.requestPointerLock?.()?.catch(()=>cursor());}catch{cursor();}
     cursor();
   }
   document.addEventListener('pointerlockchange',()=>{
+    middle=null;
     if(locked()&&(!playing()||view.map||!game.player.alive)){release();return;}
     if(!locked()&&!dropLock&&playing()&&!view.map&&game.player.alive)pause();
     dropLock=false;cursor();
@@ -561,7 +562,7 @@ export function openFront(){
       return;
     }
     if(code==='Tab'){
-      keys.scoreboard();lastDraw=0;view.board=true;fire=aim=tap=drag=false;
+      keys.scoreboard();lastDraw=0;view.board=true;fire=aim=tap=false;drag=0;middle=null;cursor();
       view.scorePage=frontRanking(game,0).indexOf(p)>=FRONT.teamSize/2?1:0;
       return;
     }
@@ -604,7 +605,7 @@ export function openFront(){
   });
   document.addEventListener('keyup',e=>{
     keys.delete(e.code);
-    if(e.code==='Tab'){if(view.board)keys.scoreboard();view.board=false;}
+    if(e.code==='Tab'&&view.board){keys.scoreboard();view.board=false;cursor();}
   });
   function look(dx,dy){
     const p=game.player;
@@ -617,7 +618,13 @@ export function openFront(){
     }
   }
   document.addEventListener('mousemove',e=>{
-    if(!playing()||view.map||view.board||!game.player.alive||!locked()&&!drag)return;
+    if(!playing()||view.map||view.board||!game.player.alive)return;
+    if(!locked()){
+      // Only buttons pressed on this canvas can start a camera gesture.
+      drag&=e.buttons;
+      if(!drag){middle=null;return;}
+      if(middle&&Math.hypot(e.clientX-middle.x,e.clientY-middle.y)>4)middle=null;
+    }
     const p=game.player;
     const speed=frontLookRate(settings,p.car,aim&&!p.reload&&!p.launcher,FRONT_ARMS[p.slot].scope);
     look(e.movementX*speed,e.movementY*speed*(settings.invert?-1:1));
@@ -627,15 +634,22 @@ export function openFront(){
     if(!playing()||view.board)return;
     e.preventDefault();
     if(view.map||!game.player.alive){if(e.button===0)pick(hud.select(e.clientX,e.clientY));return;}
-    drag=true;
+    if(e.button>2)return;
+    drag|=[1,4,2][e.button];
     if(e.button===0)fire=tap=true;
     if(e.button===2)aim=settings.aimToggle?!aim:true;
-    if(e.button===1)capture();
+    // Middle click still requests lock. Dragging it gives a look-only
+    // fallback on browsers that deny the request, without firing or aiming.
+    if(e.button===1&&!locked())middle={x:e.clientX,y:e.clientY};
   });
   document.addEventListener('mouseup',e=>{
     if(e.button===0)fire=false;
     if(e.button===2&&!settings.aimToggle)aim=false;
-    drag=!!(e.buttons&3);
+    drag&=e.buttons;
+    if(e.button===1){
+      const click=middle&&Math.hypot(e.clientX-middle.x,e.clientY-middle.y)<=4;
+      middle=null;if(click)capture();
+    }
   });
   screen.addEventListener('wheel',e=>{
     if(playing()&&view.board){
