@@ -1,10 +1,18 @@
-# BREACH 7.5 · FRONTLINE 128
+# BREACH 8.0 · FRONTLINE 128
 
 **[미라지 91 기갑 공격](https://rbals100317.github.io/breach-fps/?mode=frontline&map=mirage&role=attack)**　·　**[미라지 91 거점 수비](https://rbals100317.github.io/breach-fps/?mode=frontline&map=mirage&role=defend)**
 
 [애시폴 1917](https://rbals100317.github.io/breach-fps/?mode=frontline&map=ashfall)　·　[솔트윈드](https://rbals100317.github.io/breach-fps/?mode=frontline&map=saltwind)　·　[기존 로비](https://rbals100317.github.io/breach-fps/?mode=classic)　·　[단일 HTML](https://rbals100317.github.io/breach-fps/BREACH.html)
 
 키보드와 마우스로 즐기는 1인용 3D FPS입니다. FRONTLINE의 세 전장 모두 **64 대 64**입니다. 플레이어 한 명과 아군 봇 63명이 상대 봇 64명과 겨룹니다. 팀마다 4명씩 A부터 P까지 16개 분대가 있고, 모든 움직임과 경기 판정은 브라우저에서 처리합니다.
+
+## 8.0 · 점령지와 전장의 변화
+
+- **거점 보호**　깃발 주위 14m와 본부 중심 19m는 원래 높이를 유지합니다. 바깥쪽은 경계에서부터 지형 변형이 서서히 강해집니다. 주변 도로와 개활지에는 여전히 흔적이 남습니다.
+- **스킨**　차량 탭에서 기본 도장, 빙하, 흑연, 이끼 숲, 잔광 중 하나를 고르세요. 선택한 도장은 차고와 경기 화면에 반영되며 브라우저에 저장됩니다. 팀 식별띠는 유지됩니다.
+- **그래픽**　젖은 지면과 차체에 주변 풍경을 반사합니다. WebGL 2에서 화면에 보이는 깊이 정보를 이용하며, 화질과 프레임 여유에 맞춰 연산량을 조절합니다. 설정에서 반사를 끌 수 있습니다.
+- **AI와 판정**　같은 목표에 몰린 분대는 다른 거점의 상황을 살핍니다. 가까운 장애물이나 차량에 먼저 닿으면 궤적이 그 지점에서 끝납니다. 앉기와 점프 중에도 피격 위치가 달라집니다.
+- **사운드**　주변 발소리와 지나가는 소리에 방향과 거리를 반영하고, 장애물 뒤의 소리는 고음을 줄여 구분합니다.
 
 ## 7.5 · 이동 키와 모델링
 

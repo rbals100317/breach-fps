@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createHash} from 'node:crypto';
+import {Saltwind} from '../dist/saltwind.js';
+import {Mirage} from '../dist/mirage.js';
+import {Ashfall} from '../dist/ashfall.js';
+import {FrontMatch,FRONT} from '../dist/front-match.js';
+import {MIRAGE_RIDES} from '../dist/mirage-siege.js';
+import {FRONT_FOUNDATION,frontDig} from '../dist/front-earth.js';
+import {frontPick,frontClip,frontStreak} from '../dist/front-trace.js';
+import {frontSplit,frontLoad,frontReserve,frontDetour,frontArrival} from '../dist/front-flow.js';
+import {frontAudioClip,frontPass} from '../dist/front-audio.js';
+import {frontReflectionSteps} from '../dist/front-finish.js';
+import {frontLivery,FRONT_LIVERIES} from '../dist/front-livery.js';
+import {SaltMesh,saltRide} from '../dist/front-art.js';
+
+const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,a+' vs '+b);
+for(const [label,make] of [['salt',()=>new Saltwind()],['ash',()=>new Ashfall()],
+  ['attack',()=>new Mirage()],['defend',()=>new Mirage(true)]]){
+  test(label+' / all flags, bases and fractional boundary samples stay at their authored height',()=>{
+    const map=make(),game=new FrontMatch(map,{ride:'foot'});
+    map.resumeLog=[];
+    const at=(x,z)=>({x,z,y:map.height(x,z)});
+    const revision=map.revision;
+    for(const p of [...game.zones,...map.rules.bases])assert.equal(frontDig(game,at(p.x,p.z),'c4'),false);
+    assert.equal(map.earth.count,0);
+    assert.equal(map.resumeLog.length,0);
+    assert.equal(map.revision,revision);
+    assert.equal(map.earth.cells.size,0);
+    for(const [sites,radius] of [[game.zones,FRONT_FOUNDATION.zone],[map.rules.bases,FRONT_FOUNDATION.base]]){
+      for(const p of sites){
+        const atRing=(a,r)=>at(p.x+Math.cos(a)*r,p.z+Math.sin(a)*r);
+        for(let i=0;i<16;i++){
+          for(let j=0;j<3;j++)map.earth.dig(atRing(i*Math.PI/8,radius+3+j),'c4');
+        }
+        for(let i=0;i<80;i++){
+          for(const r of [0,3.75,7,11.999,radius-.001,radius]){
+            const q=atRing(i*.0785398,r);
+            assert.equal(map.earth.sample(q.x,q.z),0,label+' '+p.name+' '+i);
+            assert.equal(q.y,map.baseHeight(q.x,q.z));
+          }
+        }
+      }
+    }
+    assert.ok(map.earth.count>0);
+    for(const p of game.depots)assert.equal(map.earth.sample(p.x,p.z),0);
+    map.restore();
+    assert.equal(map.earth.cells.size,0);
+    assert.equal(map.earth.tiles.some(Boolean),false);
+  });
+}
+const flat={near:()=>[],height:()=>0,wet:()=>false,clear:()=>true};
+const body=(x,z=0,team=1)=>({x,z,y:0,team,alive:true,jump:0});
+test('Depth wins over array order, with separate lowered and airborne poses',()=>{
+  const p=body(0,0,0),a=body(7),b=body(20);
+  const g={actors:[p,b,a],cars:[],map:flat};
+  const pick=()=>frontPick(g,p,0,0,100);
+  assert.equal(pick().unit,a);
+  near(pick().x,7-.264);
+  a.crouch=true;assert.equal(pick().unit,b);
+  a.jump=.46;assert.equal(pick().unit,a);
+  a.jump=2.1;assert.equal(pick().unit,b);
+  a.alive=b.alive=false;assert.equal(pick().unit,null);near(pick().x,100);
+});
+test('Thin panels and sloping terrain stop the rendered line at the surface',()=>{
+  const b={x:5.131,z:0,y:0,w:.04,h:2,d:5};
+  const map={...flat,near:()=>[b]};
+  const p=frontPick({map,actors:[body(12)],cars:[]},body(0,0,0),0,0,14);
+  assert.equal(p.unit,null);assert.equal(p.block,b);near(p.x,5.111);
+  const h=frontClip({...flat,height:x=>x*.2},0,2,0,1,-.2,0,14);
+  assert.ok(h.ground&&Math.abs(h.x-5)<.02);
+});
+test('A parked rotated vehicle covers the correct extent, even without occupants',()=>{
+  const p=body(0,0,0),car={x:8,y:0,z:0,h:2.62,hp:500,type:'carrier',yaw:0};
+  const g={map:flat,actors:[p,body(11)],cars:[car]};
+  const pick=()=>frontPick(g,p,0,0,24);
+  assert.equal(pick().unit,null);near(pick().d,8-2.73);
+  car.yaw=Math.PI/2;near(pick().d,8-1.33);
+  car.hp=0;assert.equal(pick().unit,g.actors[1]);
+});
+test('Streak moves at render time and the head never overshoots the contact',()=>{
+  const f={x:0,y:1,z:0,u:100,h:1,v:0,start:1,life:.1};
+  for(const low of [true,false]){
+    let previous=-1;
+    for(const t of [0,.01,.03,.04,.06,.08,.09]){
+      const points=[];
+      frontStreak({beam(a,b){points.push(a[0],b[0]);}},f,1+t,low);
+      assert.equal(points.length,low?2:4);
+      assert.ok(Math.min(...points)>=0&&Math.max(...points)<=100);
+      assert.ok(points.at(-1)>=previous);previous=points.at(-1);
+    }
+    assert.equal(previous,100);
+    frontStreak({beam(){assert.fail('expired segment');}},f,1.15,low);
+  }
+});
+test('A full shot and a spread share the same occlusion test',()=>{
+  const g=new FrontMatch(new Saltwind(),{ride:'foot',spawn:1});
+  const p=g.player,b=g.actors[64],wall={x:8,z:0,y:0,w:.09,d:4,h:8};
+  Object.assign(p,body(0,0,0),{yaw:0,pitch:0,car:null,crouch:false});
+  Object.assign(b,body(10),{shield:0,health:100,car:null});
+  g.map={...flat,near:()=>[wall]};g.cars=[];g.actors=[p,b];
+  g.shoot(p);assert.equal(b.health,100);near(g.fx.find(f=>f.type==='line').u,7.955);
+  p.slot='briar';g.scatter(p,true);assert.equal(b.health,100);
+  assert.ok(g.fx.filter(f=>f.type==='line').every(f=>f.u<8));
+});
+test('A reassigned agent releases the prior reservation and keeps the active lane valid',()=>{
+  const a={id:6,squad:6,team:0,goal:4,alive:true};
+  const g={tick:1,actors:[a],siege:{open:[4,5],defend:1},distance:()=>100,
+    zones:Array.from({length:7},(_,id)=>({id,count:id===5?[1,12]:[18,3],progress:.5}))};
+  const f=frontLoad(g);assert.equal(f.lane[4],1);
+  a.goal=frontSplit(g,a,4);frontReserve(g,a);
+  assert.equal(a.goal,5);assert.equal(f.lane[4],0);assert.equal(f.lane[5],1);
+  g.siege.open=[4];assert.equal(frontSplit(g,a,4),4);
+});
+test('Arrival slots are valid and detours never commit a blocked waypoint',()=>{
+  const a={...body(3,0,0),id:1,squad:0,role:1};
+  const map={...flat,blocked:(x,z)=>x<0||z>1,route:()=>({x:2,z:0})};
+  const pt=frontArrival({actors:[a],cars:[],map,time:7},a,{x:0,z:0,id:1});
+  assert.ok(!map.blocked(pt.x,pt.z));
+  const q=frontDetour(map,a,0);assert.ok(q&&!map.blocked(q.x,q.z));
+  assert.equal(frontDetour({...map,blocked:()=>true},a,0),null);
+});
+test('Spatial channel direction, occlusion, and a finite segment near the listener',()=>{
+  const p={x:0,y:1.36,z:0},a=body(0,4);
+  const right=frontAudioClip(flat,a,p,0),left=frontAudioClip(flat,a,p,Math.PI);
+  near(right.pan,1);near(left.pan,-1);
+  const blocked=frontAudioClip({...flat,clear:()=>false},a,p,0);
+  assert.ok(blocked.blocked&&blocked.cutoff<right.cutoff);
+  const f={x:-10,y:1,z:1,u:10,h:1,v:1,life:.1};
+  assert.ok(frontPass(f,p,0).pan>0);
+  assert.equal(frontPass(f,{...p,x:-12},0),null);
+  assert.equal(frontPass(f,{...p,z:8},0),null);
+});
+test('Reflection budget steps down before contact shading is lost',()=>{
+  assert.deepEqual(['low','auto','high','ultra'].map(quality=>frontReflectionSteps({quality},1)),[0,7,11,16]);
+  for(const options of [{quality:'auto'},{quality:'high',fx:'off'},{quality:'ultra',reflections:'off'}])
+    assert.equal(frontReflectionSteps(options,.94),0);
+});
+test('All nine garage models support every livery, invalid entries resolve to stock',()=>{
+  assert.equal(frontLivery('__proto__'),FRONT_LIVERIES.stock);
+  for(const [model,spec] of Object.entries({...FRONT.rides,...MIRAGE_RIDES})){
+    const c=Object.freeze({...spec,type:spec.chassis||model,model,x:0,y:0,z:0,yaw:0,speed:0,team:0,odometer:0,arcAt:0,studio:true});
+    const hashes=new Set();
+    for(const key of Object.keys(FRONT_LIVERIES)){
+      const m=new SaltMesh();saltRide(m,c,true,0,flat,true,2,key);
+      const {xyz,rgb}=m.pack();
+      assert.ok(xyz.every(Number.isFinite)&&xyz.length===rgb.length*3&&xyz.length/9<11500);
+      hashes.add(createHash('sha256').update(rgb).digest('hex'));
+    }
+    assert.equal(hashes.size,5,model);
+  }
+});

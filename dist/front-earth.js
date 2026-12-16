@@ -44,7 +44,9 @@ export class FrontEarth{
   sample(x,z){
     const i=Math.floor((x+800)*.1),j=Math.floor((z+600)*.1);
     if(i<0||j<0||i>=160||j>=120)return 0;
-    const h=this.cells.get(i+j*160);if(!h)return 0;
+    const index=i+j*160;
+    if(!this.versions[index])return 0;
+    const h=this.cells.get(index);if(!h)return 0;
     const a=x+800-10*i,b=z+600-10*j,u=a|0,v=b|0,k=u+v*11,dx=a-u,dz=b-v;
     return dx+dz<=1?h[k]+dx*(h[k+1]-h[k])+dz*(h[k+11]-h[k]):
       h[k+12]+(1-dx)*(h[k+11]-h[k+12])+(1-dz)*(h[k+1]-h[k+12]);
