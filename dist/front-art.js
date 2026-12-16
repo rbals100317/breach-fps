@@ -463,7 +463,9 @@ function saltBridge(m,map,far=false){
         m.beam([j+7.5,7.71,z+(w+.228)*side],[j+15,6.26,z+(w+.228)*side],.116,orange);
       }
       for(const x of [-24,0,24]){
-        m.setOrigin(x,8,z+(w-.294)*side);saltBeacon(m,side);m.setOrigin(0,0,0);
+        m.setOrigin(x,8,z+(w-.294)*side);saltBeacon(m,side);
+        (m.lamps??=[]).push([...m.pos(0,8.1,-side*1.93),19]);
+        m.setOrigin(0,0,0);
       }
       m.box(0,8.24,z+(w-.28)*side,99,.51,.61,light);
       m.box(0,8.89,z+(w-.31)*side,99,.13,.12,steel,true);
@@ -511,6 +513,11 @@ function saltBridge(m,map,far=false){
     m.box(0,10.47,0,79,.42,.59,steel,true);
     m.box(0,11.76,0,79,.21,.48,steel,true);
     if(!far)for(let j=-15;j<15;j++)m.beam([j*2.62,j%2?11.7:10.45,0],[(j+1)*2.62,j%2?10.45:11.7,0],.104,steel);
+    if(!far)for(const lane of [-7,7]){
+      m.box(lane,10.12,0,2.6,.32,.88,0x303c48);
+      m.box(lane,9.91,0,2.38,.14,.75,0xffdc84);
+      m.lamps.push([...m.pos(lane,9.76,0),23]);
+    }
     m.box(0,9.94,0,8.51,3.44,.382,steel,true);
     coastFaceAt(m,s<0?22:21,8.41,3.31,.205,8.29);
     m.setOrigin(46*s,8,0,s*Math.PI*.5);coastFaceAt(m,23,8.41,3.31,.205,8.29);

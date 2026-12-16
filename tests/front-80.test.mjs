@@ -1,3 +1,5 @@
+import {frontIlluminant} from '../dist/front-night.js';
+import {SaltShade} from '../dist/front-shadows.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
@@ -14,7 +16,7 @@ import {frontReflectionSteps} from '../dist/front-finish.js';
 import {frontLivery,FRONT_LIVERIES} from '../dist/front-livery.js';
 import {frontMast,frontSurvey} from '../dist/front-marker.js';
 import {FrontShadowArea,frontShadowTiles} from '../dist/front-sun.js';
-import {SaltMesh,saltRide} from '../dist/front-art.js';
+import {SaltMesh,saltRide,saltTiles} from '../dist/front-art.js';
 
 const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,a+' vs '+b);
 for(const [label,make] of [['salt',()=>new Saltwind()],['ash',()=>new Ashfall()],
@@ -189,4 +191,27 @@ test('Static sun captures only update for changes to actual nearby casters',()=>
     m.earth.tiles.fill(0);m.revision++;
     assert.equal(cache.changed(m,x,z),true);
   }
+});
+
+test('The moon and sunset highlights follow the panorama while overcast glints stay diffuse',()=>{
+  const day=frontIlluminant('day'),moon=frontIlluminant('moon'),dusk=frontIlluminant('sunset');
+  for(const {x,y,ray,shadow} of [day,moon,dusk,frontIlluminant('cloud')]){
+    near(Math.hypot(...ray),1);
+    near(Math.atan2(ray[2],ray[0])*4096/(2*Math.PI),x);
+    near(896*.78-Math.asin(ray[1])*4096/(2*Math.PI),y);
+    near(ray[0]*shadow[2],ray[2]*shadow[0]);
+  }
+  assert.ok(moon.yaw<day.yaw&&dusk.ray[1]<day.ray[1]);
+  assert.ok(moon.specular[2]>moon.specular[0]&&dusk.specular[0]>dusk.specular[2]);
+  assert.ok(Math.max(...frontIlluminant('cloud').specular)<.25);
+});
+
+test('A stationary bridge view has live lamps and changes shadow direction at night',()=>{
+  const map=new Saltwind(),{bridge}=saltTiles(map);
+  for(const x of [-46,46])for(const z of [-7,7])
+    assert.ok(bridge.lamps.some(([u,y,v,r])=>Math.abs(x-u)<.01&&Math.abs(z-v)<.01&&y>8&&r>y-8));
+  const day=new SaltShade(map),moon=new SaltShade(map,null,'moon');
+  assert.ok(day.dx<moon.dx&&day.dz>moon.dz);
+  assert.notDeepEqual(day.data,moon.data);
+  assert.equal(moon.sync(map),false);
 });

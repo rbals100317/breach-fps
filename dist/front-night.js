@@ -85,6 +85,20 @@ export const frontNightShader=`
   }
 `;
 
+// The panorama, water, window glass and clear coat share one bearing.
+// Keep the local shadow frustum steeper than the visible disc to avoid
+// stretching its finite footprint across the entire valley.
+export function frontIlluminant(light){
+  const moon=light==='moon',dusk=light==='sunset',cloud=light==='cloud';
+  const x=moon?310:620,y=moon?488:dusk?554:484;
+  const rad=2*Math.PI/4096,yaw=x*rad,elevation=(896*.78-y)*rad;
+  const dx=Math.cos(yaw),dz=Math.sin(yaw),flat=Math.cos(elevation);
+  const reach=dusk?1.45:.96;
+  return {x,y,yaw,ray:[dx*flat,Math.sin(elevation),dz*flat],
+    shadow:[dx*reach,1,dz*reach],
+    specular:moon?[.51,.73,.94]:cloud?[.105,.15,.19]:dusk?[1.,.59,.27]:[1.,.847,.63]};
+}
+
 // Paint a seeded sky behind the cloud layer. Its coordinates agree with the
 // equirectangular reflection texture as well as the CPU panorama.
 export function frontStars(ctx,w,h){
@@ -97,7 +111,7 @@ export function frontStars(ctx,w,h){
     ctx.fillRect(x,y,size,size);
   }
   ctx.globalAlpha=1;
-  const x=310,y=488,r=17;
+  const {x,y}=frontIlluminant('moon'),r=17;
   const halo=ctx.createRadialGradient(x,y,r,x,y,166);
   halo.addColorStop(0,'#d6efffb9');halo.addColorStop(.17,'#8cbfff4c');halo.addColorStop(1,'#84b1f400');
   ctx.fillStyle=halo;ctx.fillRect(x-170,y-170,340,340);

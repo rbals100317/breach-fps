@@ -118,6 +118,15 @@ async function checkLighting(browser){
         const x=i*w,y=rows.length*h;
         ctx.drawImage(sky,x,y);ctx.drawImage(world,x,y);
         const pixels=ctx.getImageData(x,y+168,w,84).data;
+        if(!i){
+          // The visible moon lies left of centre and the sun to the
+          // right. Integrate each column to ignore single-pixel noise.
+          const columns=new Float64Array(w);
+          for(let k=0;k<pixels.length;k+=4)columns[(k/4)%w]+=pixels[k]+pixels[k+1]+pixels[k+2];
+          const peak=Math.max(...columns);
+          row.highlight=columns.indexOf(peak)/w;
+          row.peak=Math.round(peak/(3*84));
+        }
         let r=0,g=0,b=0;
         for(let k=0;k<pixels.length;k+=4){r+=pixels[k];g+=pixels[k+1];b+=pixels[k+2];}
         row[i?'road':'water']=[r,g,b].map(v=>Math.round(v/(w*84)));
@@ -129,6 +138,8 @@ async function checkLighting(browser){
   await page.close();
   console.log('LIGHTING RGB',JSON.stringify(rows));
   fs.writeFileSync('frames/lighting.jpg',Buffer.from(jpeg,'base64'));
+  assert.ok(rows[0].highlight>.5&&rows[2].highlight<.5&&rows[3].highlight>.5,'reflection follows disc');
+  assert.ok(rows[1].peak<rows[0].peak,'overcast water suppresses direct sunlight');
   for(const field of ['road','water']){
     const [day,rain,moon,sunset]=rows.map(row=>row[field]);
     assert.ok(moon[2]>moon[0]&&moon[1]<day[1],field+' moonlight');

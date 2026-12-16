@@ -1,5 +1,5 @@
 import {paintVehicleUV} from './front-coach.js';
-import {FrontNight,frontNightShader} from './front-night.js';
+import {FrontNight,frontNightShader,frontIlluminant} from './front-night.js';
 import {FrontSun,frontSunShader,frontShadowTiles} from './front-sun.js';
 import {FrontFinish,useFrontFinish} from './front-finish.js';
 import {frontSeat} from './front-drive.js';
@@ -133,8 +133,10 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
   const patchBox={value:new T.Vector3()};
   const sunlight=new FrontSun(T,atlas),lamps=new FrontNight(T),night={value:false};
   const lights=new FrontLights(T),emitters={value:lights.slots},atmosphere={value:true};
+  const lightDir={value:new T.Vector3()},specularTint={value:new T.Vector3()};
+  let illuminant;
   const makeMat=road=>new T.ShaderMaterial({
-    side:T.DoubleSide,uniforms:{night,...lamps.uniforms,...sunlight.uniforms,linearTarget:finish.linear,horizon:{value:horizon},land:{value:texture},facades:{value:atlas},clock,mood,emitters,atmosphere,grit:{value:grit},shade:{value:shade},patchBox,contact:{value:contact},groundPass:{value:road}},
+    side:T.DoubleSide,uniforms:{night,lightDir,specularTint,keyDirection:{value:key.position},...lamps.uniforms,...sunlight.uniforms,linearTarget:finish.linear,horizon:{value:horizon},land:{value:texture},facades:{value:atlas},clock,mood,emitters,atmosphere,grit:{value:grit},shade:{value:shade},patchBox,contact:{value:contact},groundPass:{value:road}},
     vertexShader:`
       attribute vec3 ink;
       varying vec2 facade;
@@ -161,20 +163,19 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
       uniform vec4 emitters[4];
       ${frontSunShader}
       ${frontNightShader}
-      const vec3 lightDir=vec3(.549,.326,.770);
-      const vec3 amber=vec3(1.,.847,.63);
+      uniform vec3 lightDir,specularTint,keyDirection;
       vec3 skyMirror(vec3 r){
         vec2 uv=vec2(atan(r.z,r.x)*.159154943,.78-asin(clamp(r.y,-1.,1.))*.72756);
         return texture2D(horizon,vec2(fract(uv.x),clamp(uv.y,0.,.823))).rgb;
       }
       void main(){
         vec3 c=tone;
-        float mirror=0.;
+        float mirror=0.,rainMask=0.;
         vec3 v=normalize(cameraPosition-where);
         vec3 n=normalize(cross(dFdx(where),dFdy(where)));
         float side=max(0.,dot(n,lightDir));
         float edge=1.-clamp(dot(n,v),0.,1.);
-        float exposure=sunlight(n,max(0.,dot(n,normalize(vec3(.56,mood>.5&&mood<1.5?.66:1.,.78)))));
+        float exposure=sunlight(n,max(0.,dot(n,normalize(keyDirection))));
         float sunward=max(0.,dot(-v,lightDir));
         float glare=sunward*sunward;
         float facing=1.-smoothstep(42.,242.,depth);
@@ -201,7 +202,10 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
           c=mix(deep+vec3(.04,.088,.08)*(sea.g+wind.b-1.),sky,reflection);
           mirror=(.33+.43*reflection)*(.81+.19*sea.r);
           c*=.62+.38*occlusion;
-          c+=amber*(pow(glint,192.)*1.3+pow(glint,26.)*.127)*occlusion;
+          // A broken path of light on the strait. The broad lobe survives
+          // at distance while the wave normals split the near highlights.
+          float sparkle=pow(glint,192.)*1.3+pow(glint,26.)*.127;
+          c+=specularTint*sparkle*occlusion*exposure;
           float foam=(1.-smoothstep(.04,2.94,min(bank,50.-d)))*smoothstep(.93,1.63,sea.r+wind.r+.15);
           c+=vec3(.68,.79,.71)*foam;
         }else if(groundPass){
@@ -232,7 +236,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
               float mineral=clamp(1.-3.4*abs(c.r-c.b),0.,1.);
               stone+=nearDetail*(pores.r*.117+pores.b*.122);
               float spec=pow(max(0.,dot(reflect(-v,normalize(bump+pores*.165)),lightDir)),32.);
-              c+=nearDetail*min(1.,exposure)*(.065*mineral+.026)*spec;
+              c+=specularTint*nearDetail*exposure*(.065*mineral+.026)*spec;
               if(${map.desert?'true':'false'}){
                 float sandMask=smoothstep(.073,.213,c.r-c.b);
                 float drift=sin(where.x*.55+where.z*.79+macro.r*6.)+rough.r*.64;
@@ -255,17 +259,22 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
             c+=facing*mix(vec3(stone),vec3(1.,1.1,.63)*grass,turf);
             c*=1.+.162*macro.g*facing;
             if((mood>1.5||${map.trench?'true':'false'})&&wetness>.075){
+              // Dark soaked aggregate between brighter pools. Avoid
+              // painting a mirror on banks, grass and exposed crater walls.
+              float level=smoothstep(.96,.998,abs(n.y));
               if(mood<1.5)wetness*=.59;
+              else rainMask=level*wetness*facing;
               float film=wetness*facing*(.115+.29*edge*edge);
-              c=mix(c*.94,skyMirror(reflect(-v,bump)),film);
+              c*=1.-.21*rainMask;
+              c=mix(c*(1.-.06*wetness*facing),skyMirror(reflect(-v,bump)),film);
               if(linearTarget){
-                float puddle=smoothstep(.115,.31,macro.g+.061*rough.b+.03*grain.r)*abs(n.y)*facing;
+                float puddle=smoothstep(.055,.26,macro.g+.061*rough.b+.03*grain.r)*level*wetness*facing;
                 vec3 sheen=skyMirror(reflect(-v,normalize(n+vec3(grain.r,.0,grain.b)*.063)));
                 c=mix(c*.98,sheen,puddle*(.12+.34*edge)*cover);
-                mirror=(puddle*.73+film*.46)*smoothstep(.96,.998,abs(n.y))*(.45+.47*edge)*step(.01,facing);
+                mirror=(puddle*.82+film*.46*level)*(.45+.47*edge)*cover;
               }
             }
-            c+=facing*cover*wetness*(amber*pow(shine,76.)*.51+vec3(.087,.133,.168)*pow(edge,3.));
+            c+=facing*cover*wetness*(specularTint*exposure*pow(shine,76.)*.51+vec3(.087,.133,.168)*pow(edge,3.));
           }
           c*=mix(vec3(.942,.991,1.059),vec3(1.116,1.064,.976),side);
         }else{
@@ -296,7 +305,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
               float ridge=max(0.,dot(reflect(-v,n),lightDir));
               float worn=dirt.r*.092+flecks.r*.081+flecks.b*.047;
               c+=fine*(worn*(.55+.7*stone)+vec3(.038,.023,.01)*dirt.g);
-              c+=amber*(.042*pow(ridge,12.)+.195*pow(ridge,94.))*fine;
+              c+=specularTint*exposure*(.042*pow(ridge,12.)+.195*pow(ridge,94.))*fine;
               if(vehicle){
                 // Faded finish on top, darker silt near the ground.
                 vec3 marks=texture2D(grit,uv*vec2(.421,.118)).rgb;
@@ -318,7 +327,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
                   vec3 tint=skyMirror(ray);
                   c=mix(c,tint,gloss*fresnel);
                   float hot=pow(max(.0,dot(ray,lightDir)),160.);
-                  c+=gloss*exposure*(hot*.36+seam*.056)*amber;
+                  c+=gloss*exposure*(hot*.36+seam*.056)*specularTint;
                 }
               }
               if(glass>.025){
@@ -341,13 +350,13 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
           float cover=texture2D(grit,canopy+drift).g;
           float shadeBand=smoothstep(.28,.73,cover);
           c*=mix(vec3(.82,.861,.923),vec3(1.052,1.029,1.),shadeBand);
-          if(mood>1.5&&groundPass&&depth<56.&&${map.desert?'false':'true'}){
+          if(rainMask>.01&&depth<56.){
             vec2 q=where.xz*1.37;
             float id=fract(sin(dot(floor(q),vec2(63.13,47.08)))*7821.133);
             vec2 center=fract(q)-(.26+.48*vec2(id,fract(id*12.03)));
             float age=fract(clock*1.66+id*11.);
             float ring=1.-smoothstep(.0,.045,abs(length(center)-age*.317));
-            c+=vec3(.117,.166,.188)*ring*(1.-age)*smoothstep(.65,1.,abs(n.y))*(1.-smoothstep(12.,56.,depth));
+            c+=vec3(.117,.166,.188)*ring*(1.-age)*rainMask*(1.-smoothstep(12.,56.,depth));
           }
         }
         vec3 albedo=c;
@@ -388,7 +397,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
           air=vec3(.639,.729,.78);
         }else if(mood>.5){
           c=c*vec3(.89+.30*max(0.,c.r),.756,.66)+vec3(.012,.016,.082);
-          c+=vec3(.137,.057,.006)*side*side;
+          c+=vec3(.166,.069,.009)*side*side*exposure;
           air=mix(vec3(.842,.57,.533),vec3(1.,.726,.395),glare);
         }
         if(${map.trench?'true':'false'}){
@@ -405,7 +414,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
           c=c*vec3(1.043,.986,.94)+vec3(.031,.025,.016)*sunward;
         }
         c=mix(c,air,fog);
-        c+=amber*pow(sunward,25.)*(mood<.5?.037:mood>1.5?.007:.092);
+        c+=specularTint*pow(sunward,25.)*(mood<.5?.037:mood>1.5?.007:.092);
         c=max(c,vec3(0.));
         gl_FragColor=linearTarget?vec4(c*c,1.-.5*clamp(mirror,0.,1.)):vec4(c,1.);
       }`
@@ -447,6 +456,10 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
     setLight(light,replacement){
       const dusk=light==='sunset',cloud=light==='cloud';
       night.value=light==='moon';
+      illuminant=frontIlluminant(light);
+      lightDir.value.fromArray(illuminant.ray);
+      specularTint.value.fromArray(illuminant.specular);
+      key.position.fromArray(illuminant.shadow);
       mood.value=dusk?1:cloud?2:0;
       key.color.set(dusk?0xffb06f:cloud?0xcae0fa:0xfff3da);
       key.intensity=dusk?2.48:cloud?1.9:3.1;
@@ -458,6 +471,10 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
         skyFill.color.set(0x809cd2);rim.color.set(0x73adf9);
       }
       if(replacement){
+        if(illuminant.shadow[0]!==shadows.dx){
+          shadows=new SaltShade(map,null,light);
+          shade.image.data=shadows.data;shade.needsUpdate=true;
+        }
         strip.getContext('2d').drawImage(replacement,0,0,1024,224);
         horizon.needsUpdate=true;
       }
@@ -467,7 +484,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
       atmosphere.value=settings.quality!=='low'&&scale>.765;
       lights.update(game,cam,settings.quality,scale,settings.dim);
       if(night.value)lamps.update(game,cam,batches);
-      if(foot.update(game,cam,settings.quality,scale,mood.value))contact.needsUpdate=true;
+      if(foot.update(game,cam,settings.quality,scale,night.value?3:mood.value))contact.needsUpdate=true;
       patchBox.value.set(foot.x,foot.z,foot.on?1:0);
       if(shadows.sync(map))shade.needsUpdate=true;
       if(canvas.width!==width||canvas.height!==height)renderer.setSize(width,height,false);
@@ -484,10 +501,10 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
           if(current)hands.remove(current.g);
           hands.add(model.g);current=model;
         }
-        const angle=.947-cam.yaw,sx=Math.sin(angle),sz=Math.cos(angle);
+        const angle=illuminant.yaw-cam.yaw,sx=Math.sin(angle),sz=Math.cos(angle);
         const patch=shadows.data[Math.floor(600+cam.z)*1600+Math.floor(800+cam.x)]??255;
-        const daylight=night.value?.235:patch<250?.31:1;
-        sun.position.set(sx,1,-sz);sun.intensity=daylight*3.1;
+        const daylight=night.value?.235:(patch<250?.31:1)*(key.intensity/3.1);
+        sun.position.set(sx,mood.value===1?.69:1,-sz);sun.intensity=daylight*3.1;
         rim.position.set(-sx,.45,sz);rim.intensity=1.22+daylight*.44;
         skyFill.intensity=1.59+daylight*.48;
         getKit().reflectedLight(.75+daylight*.44,.31+.33*daylight,angle);
@@ -509,7 +526,7 @@ export function saltView(map,canvas,back,settings){
   let kit=null;
   const raster=context?null:new SaltRaster(canvas,texture,sheet,true);
   if(raster&&light!=='day')raster.setLight(light,texture,sheet);
-  let shadows=new SaltShade(map,raster);
+  let shadows=new SaltShade(map,raster,light);
   const gpu=context?saltGL(canvas,context,texture,sheet,map,()=>kit??=modelFactory(THREE,null,FRONT_SERIES,frontEdition),shadows,sky):null;
   const softFoot=gpu?null:new SaltContact();
   const closeCast=gpu?null:new SaltCast(new THREE.Group(),map,()=>kit??=modelFactory(THREE,null,FRONT_SERIES,frontEdition));
@@ -538,7 +555,7 @@ export function saltView(map,canvas,back,settings){
     if(gpu)gpu.setLight(light,sky);
     else{
       raster.setLight(light,texture,sheet);
-      shadows=new SaltShade(map,raster);
+      shadows=new SaltShade(map,raster,light);
       pose.rw=-1;hasBackdrop=false;
     }
     skyYaw=undefined;
@@ -678,7 +695,7 @@ export function saltView(map,canvas,back,settings){
     const cast=(gpu?.cast||closeCast).draw(game,cam,batches.sight,quality,view.scale,!gpu);
     metrics.actors=cast?.size||0;metrics.width=rw;metrics.height=rh;
     stream.softContact=!cam.overview&&detail!=='low'&&(gpu||quality==='high'||quality==='ultra')&&view.scale>=.81;
-    if(stream.softContact&&softFoot)softFoot.update(game,cam,quality,view.scale,light==='sunset'?1:light==='cloud'?2:0);
+    if(stream.softContact&&softFoot)softFoot.update(game,cam,quality,view.scale,light==='sunset'?1:light==='cloud'?2:light==='moon'?3:0);
     stream.livery=settings.livery;
     saltMoving(game,cam,!gpu,stream,cast,batches.sight,detail);
     if(closeCast)stitchCloth(closeCast,stream,cam);

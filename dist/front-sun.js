@@ -1,3 +1,4 @@
+import {frontIlluminant} from './front-night.js';
 import {SaltDeck} from './front-sight.js';
 
 // Sun-facing local depth maps. The static neighbourhood ignores the view
@@ -97,11 +98,11 @@ export class FrontSun{
       u.penumbra.value.set(1/size,4/(3*size));this.angle=null;
     }
     const x=16*Math.round(cam.x/16),z=16*Math.round(cam.z/16);
-    const angle=settings.light==='sunset'?1.51:1;
+    const angle=settings.light==='sunset'||settings.light==='moon'?settings.light:'day';
     if(this.area.changed(map,x,z)||this.angle!==angle){
       this.angle=angle;
       const y=map.height(x,z)+4,eye=this.eye;
-      eye.position.set(.56*angle,1,.78*angle).normalize().multiplyScalar(142);
+      eye.position.fromArray(frontIlluminant(angle).shadow).normalize().multiplyScalar(142);
       eye.position.x+=x;eye.position.y+=y;eye.position.z+=z;
       eye.lookAt(x,y,z);eye.updateMatrixWorld(true);
       u.sunVP.value.multiplyMatrices(eye.projectionMatrix,eye.matrixWorldInverse);

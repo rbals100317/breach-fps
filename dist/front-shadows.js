@@ -1,14 +1,19 @@
+import {frontIlluminant} from './front-night.js';
 // One byte per metre. Each structure owns a small stamp, including a
 // two-metre margin. Only stamps intersecting an edit can contribute to it.
 export class SaltShade {
-  constructor(map,raster=null){
+  constructor(map,raster=null,light='day'){
+    const [dx,,dz]=frontIlluminant(light).shadow;
+    this.dx=dx;this.dz=dz;
+    const inv=1/Math.hypot(dx,dz);
+    this.nx=dz*inv;this.nz=dx*inv;
     this.revision=-1;this.raster=raster;
     this.data=new Uint8Array(1600*1200).fill(255);
     this.items=[];
     for(const b of map.blocks){
       if(b.type==='rock')continue;
-      const x=Math.max(0,Math.floor(800+b.x-b.w/2-b.h*.56-2));
-      const z=Math.max(0,Math.floor(600+b.z-b.d/2-b.h*.78-2));
+      const x=Math.max(0,Math.floor(800+b.x-b.w/2-b.h*dx-2));
+      const z=Math.max(0,Math.floor(600+b.z-b.d/2-b.h*dz-2));
       const w=Math.min(1600,Math.ceil(800+b.x+b.w/2+2))-x;
       const d=Math.min(1200,Math.ceil(600+b.z+b.d/2+2))-z;
       const item={b,x,z,w,d,stamp:new Uint8Array(w*d)};
@@ -28,7 +33,7 @@ export class SaltShade {
   }
   project({x,z,w,d,stamp},b){
     const u=b.x+800-x,v=b.z+600-z,W=b.w*.5,D=b.d*.5;
-    const run=.56*b.h,rise=.78*b.h;
+    const run=this.dx*b.h,rise=this.dz*b.h,{nx,nz}=this;
     const r=Math.min(1.65,.46+b.h*.063);
     for(let j=Math.max(0,Math.floor(v-D-rise-2));j<Math.min(d,v+D+2);j++){
       const dz=v-j-.5;
@@ -37,7 +42,7 @@ export class SaltShade {
       for(let i=Math.max(0,Math.floor(u-W-run-2));i<Math.min(w,u+W+2);i++){
         const dx=u-i-.5;
         const edge=Math.max(-dx-W,dx-W-run,-dz-D,dz-D-rise,
-          Math.abs(.812*dx-.583*dz)-.812*W-.583*D);
+          Math.abs(nx*dx-nz*dz)-nx*W-nz*D);
         const rim=Math.max(Math.abs(dx)-W,Math.abs(dz)-D);
         if(edge>=r&&rim>1.7)continue;
         const t=Math.max(0,Math.min(1,.5-.5*edge/r));
@@ -137,6 +142,10 @@ export class SaltShade {
 // A 64 m patch anchored to the world grid. An 8-bit mask combines soft
 // projected silhouettes by maximum opacity and follows the terrain in
 // the ground pass. It needs no camera, shadow-map render or new draw call.
+const contactRays=['day','sunset','cloud','moon'].map(light=>{
+  const [x,,z]=frontIlluminant(light).shadow,k=light==='cloud'?-2.32:-4;
+  return {dx:x*k,dz:z*k};
+});
 export class SaltContact {
   constructor(){
     this.data=new Uint8Array(256*256);
@@ -171,7 +180,7 @@ export class SaltContact {
     if(this.on&&this.x===x&&this.z===z&&game.tick===this.tick&&game===this.game&&mood===this.mood)return false;
     this.x=x;this.z=z;this.on=true;this.game=game;this.tick=game.tick;this.mood=mood;
     this.data.fill(0);
-    const length=mood===1?1.51:mood===2?.58:1,dx=-2.24*length,dz=-3.12*length;
+    const {dx,dz}=contactRays[mood]||contactRays[0];
     for(const a of game.actors){
       if(!a.alive||a.car)continue;
       const u=4*(a.x-x),v=4*(a.z-z);

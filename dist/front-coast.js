@@ -1,4 +1,4 @@
-import {frontStars} from './front-night.js';
+import {frontStars,frontIlluminant} from './front-night.js';
 import {saltQuayAtlas,saltQuayFace} from './front-harbour.js';
 import {saltNursery} from './front-grove.js';
 // Original Saltwind district finishes. Each projection stays on its own
@@ -337,7 +337,8 @@ export function coastSky(make,mood='day',pixelsOnly=false,trench=false){
   // Cirrus above a second, billowing cloud bank. Advect the noise along
   // the coast, fading towards the zenith and the horizon.
   const field=coastNoise(2048,512,26122,128,1,.625),light=make(2048,480),g=light.getContext('2d');
-  const cloud=g.createImageData(2048,480),d=cloud.data,sun=310;
+  const disc=frontIlluminant(mood);
+  const cloud=g.createImageData(2048,480),d=cloud.data,sun=disc.x/2;
   for(let y=0,o=0;y<480;y++)for(let x=0;x<2048;x++,o+=4){
     const i=x+y*2048,t=y/480;
     const billow=field[i],sx=(x+(billow*31|0)+Math.floor(53*t))&2047;
@@ -362,11 +363,15 @@ export function coastSky(make,mood='day',pixelsOnly=false,trench=false){
     }else{
       d[o]=value+24*warm;d[o+1]=value+7;d[o+2]=value+15-warm*42;
     }
-    d[o+3]=fade*clamp(cloudiness+upper*.23)*242;
+    // Let the lunar disc show through thin cloud without clearing
+    // the whole bank. Convert low-resolution cloud texels to sky pixels.
+    const dy=9+t*668-disc.y;
+    const veil=moon?(.19+.81*clamp((gap*gap*4+dy*dy)/18225)):1;
+    d[o+3]=fade*clamp(cloudiness+upper*.23)*242*veil;
   }
   g.putImageData(cloud,0,0);ctx.drawImage(light,0,9,w,668);
   if(!moon)for(const x of [sun*2,w+sun*2]){
-    const y=dusk?554:484;
+    const y=disc.y;
     const glow=ctx.createRadialGradient(x,y,0,x,y,812);
     const stops=dusk?[[0,'#fffdeb'],[.023,'#fff9d1'],[.025,'#fff0aed9'],[.057,'#ffcc7ec2'],[.217,'#ff975c7d'],[.55,'#fd616633'],[1,'#c2395b00']]:
       rain?[[0,'#eaf9ff66'],[.26,'#c2dcea39'],[1,'#adcbde00']]:
