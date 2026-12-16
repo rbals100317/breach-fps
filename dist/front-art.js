@@ -1,3 +1,4 @@
+import {frontLivery,frontCoachTrim,FRONT_LIVERIES} from './front-livery.js';
 import {frontStreak} from './front-trace.js';
 import {coachFinish,coachPaint} from './front-coach.js';
 import {mirageSurface,mirageTiles} from './mirage-art.js';
@@ -560,8 +561,8 @@ export function saltTiles(map){
 
 // Procedural fenders, lights, split windows and wheel hubs distinguish each
 // vehicle in third person. The medical livery uses a mint-coloured plus.
-function saltVector(m,c,detail,t,close){
-  const green=c.model==='atlas'?0xb09968:c.team?0xaf573a:0x375856,trim=c.team?0xff784d:0x60c8c8;
+function saltVector(m,c,detail,t,close,coat){
+  const green=coat!==FRONT_LIVERIES.stock?coat.base:c.model==='atlas'?0xb09968:c.team?0xaf573a:0x375856,trim=c.team?0xff784d:0x60c8c8;
   if(!c.studio&&!m.softContact)m.box(0,.038,0,5.94,.026,3.471,0x353938);
   if(detail){
     saltShell(m,[0,.51,5.433,2.581,.48],[-.134,1.201,5.924,2.827,.26],0x243b42);
@@ -588,7 +589,7 @@ function saltVector(m,c,detail,t,close){
   }
   const grade=m.grade,roll=m.roll,turn=(c.turret??c.yaw)-c.yaw;
   m.setOrigin(c.x,c.y,c.z,c.yaw+turn,grade*Math.cos(turn)+roll*Math.sin(turn),roll*Math.cos(turn)-grade*Math.sin(turn));
-  fleetCrown(m,c,detail,close,trim,green);
+  fleetCrown(m,c,detail,close,trim,green,coat);
   m.setOrigin(c.x,c.y,c.z,c.yaw,grade,roll);
   const charge=Math.max(0,1-(c.arcAt-t)/3.4);
   if(detail)for(let i=-3;i<=3;i++)m.box(-2.86,1.27,i*.25,.08,.19,.18,(i+4)/7<=charge?trim:0x263944);
@@ -670,10 +671,11 @@ function frontMountArt(m,c,t,detail){
   }
   m.setOrigin(c.x,c.y,c.z,c.yaw);
 }
-export function saltRide(m,c,detail,t,map,close=detail,finish=0){
+export function saltRide(m,c,detail,t,map,close=detail,finish=0,scheme='stock'){
+  const livery=frontLivery(scheme);
   const carrier=c.type==='carrier',aid=c.type==='medic',bug=!carrier&&!aid;
   const orca=c.model==='orca',dart=c.model==='dart',haven=c.model==='haven';
-  const paint=c.team?0xf4844f:0x55bfbe,body=orca?0xb99d77:dart?0x4b635d:haven?0xb5bba1:aid?0xe6e8d9:carrier?0x566468:0xcf8839;
+  const paint=c.team?0xf4844f:0x55bfbe,body=livery!==FRONT_LIVERIES.stock?livery.base:orca?0xb99d77:dart?0x4b635d:haven?0xb5bba1:aid?0xe6e8d9:carrier?0x566468:0xcf8839;
   const black=0x18232d,rim=0x849398,glass=0x557889;
   const w=orca?5.78:carrier?5.46:aid?4.95:3.98,d=carrier?2.61:aid?2.34:2.03;
   const z=d*.5,h=c.h;
@@ -685,8 +687,9 @@ export function saltRide(m,c,detail,t,map,close=detail,finish=0){
   const coat=finish&&close&&detail&&m.paintRuns&&!m.software;
   if(coat)m.layerStart=m.count;
   if(finish&&close&&detail)coachFinish(m,c,finish);
+  if(detail&&!c.fixed&&(finish||livery!==FRONT_LIVERIES.stock))frontCoachTrim(m,c,livery,w,d,finish>1);
   if(c.fixed||c.type==='vector'){
-    if(c.fixed)fleetBattery(m,c,detail,close,t);else saltVector(m,c,detail,t,close);
+    if(c.fixed)fleetBattery(m,c,detail,close,t,livery,finish);else saltVector(m,c,detail,t,close,livery);
     frontMountArt(m,c,t,detail);
     if(coat)coachPaint(m,true);
     return;
@@ -910,7 +913,7 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
   for(let i=0;i<nearby.length;i++){
     const {item:c,d:near}=nearby[i],own=c===game.player.car;
     const coat=low?0:own?2:software?0:i<(ultra?4:2)&&near<(ultra?30:20)?(near<12?2:1):0;
-    saltRide(m,c,own||i<midRides&&near<(software?32:98),t,game.map,own||i<fineRides&&near<(software?10:38),coat);
+    saltRide(m,c,own||i<midRides&&near<(software?32:98),t,game.map,own||i<fineRides&&near<(software?10:38),coat,own?m.livery:'stock');
     if(c.hp<c.max*.34&&dist(c)<135){
       for(let j=0;j<4;j++){
         const k=(t*.96+j*.25)%1;

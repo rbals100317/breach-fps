@@ -409,3 +409,15 @@
  #front .fr-tune-tabs{margin-top:8px}
  #front #frConfig .fr-config{gap:8px 16px}
 }
+
+/* Vehicle finish selector, also reachable with Tab and Space. */
+#frLivery{margin-top:16px;padding:13px 0 0;border-top:1px solid #89b5c23a}
+#frLivery[hidden]{display:none}
+#frLivery>div:first-child{display:flex;align-items:center;justify-content:space-between;color:var(--mist);font-size:13px;font-weight:700}
+#frLiveryName{color:#e7f7f6}
+#frSwatches{margin:9px 2px 3px;display:grid;grid-template-columns:repeat(5,1fr);gap:9px}
+#frSwatches button{position:relative;min-width:0;width:100%;height:34px;padding:0;border:1px solid #ffffff40;border-radius:4px;background:linear-gradient(121deg,var(--low) 0 27%,var(--base) 27% 54%,var(--pin) 54% 58%,var(--ink) 58% 72%,var(--base) 72%);cursor:pointer}
+#frSwatches button[aria-pressed=true]{outline:2px solid var(--aqua);outline-offset:2px}
+#frSwatches button:focus-visible{outline:2px dashed white;outline-offset:3px}
+#frSwatches button[aria-pressed=true]:after{content:'✓';position:absolute;right:3px;bottom:3px;background:#0e222c;color:white;width:15px;height:15px;line-height:15px;border-radius:50%;font-size:11px}
+@media(max-height:790px){#frLivery{margin-top:10px;padding-top:9px}#frSwatches button{height:28px}}

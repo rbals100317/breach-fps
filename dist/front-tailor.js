@@ -216,6 +216,7 @@ export function tailorFront(body,h,ally,v){
   const dark=tailorCoal;
   if(v!==2)stormMantle(body,h,ally,v);
   newCoronet(h,ally,v);
+  tailorInsignia(body,h,ally,v);
   // A wide utility belt with webbing, keeper loops and folding pouches.
   body.contour([[-.011,0,.002,.435,.352,.55],[.002,0,.004,.448,.355,.88],[.04,0,.005,.451,.349],[.052,0,.005,.424,.337,.71]],vest,16,.68);
   body.shell(0,.021,-.177,.102,.056,.018,.009,tailorBuckles);
@@ -313,4 +314,44 @@ export function tailorLeg(a,s,ally,v,part){
     a.box(0,.057,.087,.052,.11,.023,pack);
     a.box(0,.069,.101,.038,.019,.008,accent);
   }
+}
+
+// Raised enamel ID, collar piping, and integrated audio harness.
+// All details remain in the shared body and head meshes.
+function tailorInsignia(body,h,ally,v){
+  const {accent,trim,band,edge,vest}=CAST_COLORS[+!ally];
+  const ink=0x12232f,glint=ally?0xdcfbff:0xffe9c6;
+  body.shell(0,.371,-.245,.143,.057,.009,.005,ink);
+  const mark=(u,y,x,b,tone,size=.004)=>body.link([u,y,-.252],[x,b,-.252],size,size,tone);
+  for(let j=0;j<3;j++){
+    const x=(j-1)*.039;
+    if(ally){
+      mark(x-.014,.376,x,.365,j===v?glint:accent);
+      mark(x,.365,x+.014,.376,j===v?glint:accent);
+    }else{
+      mark(x-.010,.36,x+.006,.382,j===v?glint:accent,.005);
+      mark(x-.001,.36,x+.015,.382,j===v?edge:trim);
+    }
+  }
+  for(const s of [-1,1]){
+    const hem=[[.062*s,.453,-.183],[.113*s,.465,-.171],[.157*s,.45,-.16],[.186*s,.404,-.152],[.19*s,.363,-.147]];
+    stitchPath(body,hem,.012,ink);
+    stitchPath(body,hem.map(([x,y,z])=>[x,y+.003,z-.006]),.004,trim);
+    if(v===1){
+      stitchPath(h,[[s*.117,.165,-.137],[s*.13,.207,-.105],[s*.109,.255,-.065],[s*.083,.284,.006]],.004,accent);
+      continue;
+    }
+    const badge=[s*.178,.111,.019];
+    for(let i=0;i<6;i++){
+      const a=i*Math.PI/3,b=a+.88;
+      h.link([badge[0],badge[1]+.031*Math.sin(a),badge[2]+.031*Math.cos(a)],
+        [badge[0],badge[1]+.031*Math.sin(b),badge[2]+.031*Math.cos(b)],.004,.004,i<2?edge:accent);
+    }
+  }
+  const s=ally?-1:1;
+  const lead=[[s*.151,.09,-.021],[s*.155,.063,-.075],[s*.127,.048,-.142],[s*.078,.038,-.176],[s*.05,.045,-.186]];
+  stitchPath(h,lead,.011,ink);
+  stitchPath(h,lead.map(([x,y,z])=>[x,y+.004,z-.004]),.003,trim);
+  h.shell(.047*s,.044,-.187,.047,.028,.024,.008,vest,[0,-s*.21,0]);
+  for(let i=0;i<5;i++)h.box((.033+.007*i)*s,.044,-.201,.003,.015,.004,i===0?band:ink);
 }

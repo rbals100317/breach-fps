@@ -581,7 +581,7 @@ export function saltView(map,canvas,back,settings){
       prime(code,0,true);
       return shots.get(code+'0').out;
     }
-    const key=code+(reverse?'-':'+')+turn+':'+tilt+(frame?'/'+frame.zoom+'/'+frame.x+'/'+frame.y:'');
+    const key=code+'@'+settings.livery+(reverse?'-':'+')+turn+':'+tilt+(frame?'/'+frame.zoom+'/'+frame.x+'/'+frame.y:'');
     if(gallery.has(key))return gallery.get(key);
     const width=draft?512:1024;
     const height=draft?283:566;
@@ -612,7 +612,7 @@ export function saltView(map,canvas,back,settings){
       else if(Object.hasOwn(FRONT.rides,code)||Object.hasOwn(MIRAGE_RIDES,code)){
         const spec=MIRAGE_RIDES[code]||FRONT.rides[code];
         const c={...spec,x:0,z:0,y:0,yaw:0,type:spec.chassis||code,model:code,team:0,odometer:0,speed:0,arcAt:0,studio:true};
-        saltRide(prop,c,true,0,{height:()=>0},true,2);
+        saltRide(prop,c,true,0,{height:()=>0},true,2,settings.livery);
       }else return null;
       const mesh=saltDisplayMesh(THREE,prop.pack());
       art=saltBake(THREE,mesh,width,height,{studio:true,draft,vehicle:true,reverse,turn,tilt,frame});
@@ -679,6 +679,7 @@ export function saltView(map,canvas,back,settings){
     metrics.actors=cast?.size||0;metrics.width=rw;metrics.height=rh;
     stream.softContact=!cam.overview&&detail!=='low'&&(gpu||quality==='high'||quality==='ultra')&&view.scale>=.81;
     if(stream.softContact&&softFoot)softFoot.update(game,cam,quality,view.scale,light==='sunset'?1:light==='cloud'?2:0);
+    stream.livery=settings.livery;
     saltMoving(game,cam,!gpu,stream,cast,batches.sight,detail);
     if(closeCast)stitchCloth(closeCast,stream,cam);
     tracks.draw(stream,game,cam,detail==='low');

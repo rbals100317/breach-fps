@@ -1,5 +1,6 @@
 // Vehicle meshes are emitted into one stream. Flank-facing detail can be
 // omitted from the hidden side without altering a turntable or the other LODs.
+import {frontCoachTrim,FRONT_LIVERIES} from './front-livery.js';
 const fleetCircle=new Map();
 function fleetRing(n){
   if(!fleetCircle.has(n))fleetCircle.set(n,Array.from({length:n+1},(_,i)=>[Math.cos(i*2*Math.PI/n),Math.sin(i*2*Math.PI/n)]));
@@ -103,8 +104,8 @@ export function fleetTracks(m,c,close){
 
 // A sloping shell built from two octagonal decks and inset feature panels.
 // The housing, hatch, stripe and optical window turn in a single local frame.
-export function fleetCrown(m,c,fine,close,trim,body){
-  const dark=0x19272f,steel=0x71827d,roof=c.team?0x8d5647:0x4f6866;
+export function fleetCrown(m,c,fine,close,trim,body,livery){
+  const dark=0x19272f,steel=0x71827d,roof=livery&&livery!==FRONT_LIVERIES.stock?livery.low:c.team?0x8d5647:0x4f6866;
   const base=[[-1.77,-.77],[-1.31,-1.165],[.39,-1.08],[1.38,-.593],[1.38,.593],[.39,1.08],[-1.31,1.165],[-1.77,.77]];
   const ring=(height,k,dx)=>base.map(([x,z])=>m.pos(x*k+dx,height,z*k));
   const low=ring(1.73,.91,0),mid=ring(2.125,1,0),top=ring(2.684,.803,-.19);
@@ -222,9 +223,9 @@ export function fleetScreen(m,c,w,d,bug,close){
 
 // The stationary Spire has a concrete foundation, a four-sided plinth,
 // a rotating arc collar, and two luminous fins. There is no wheel geometry.
-export function fleetBattery(m,c,fine,close,t){
+export function fleetBattery(m,c,fine,close,t,livery=FRONT_LIVERIES.stock,finish=0){
   const dark=0x263237,edge=0x667775,paint=c.team?0xf68249:0x56d4cd;
-  const body=c.team?0x956046:0x607976;
+  const body=livery!==FRONT_LIVERIES.stock?livery.base:c.team?0x956046:0x607976;
   const glow=c.mainAt>t?0xf2ac4f:0xb2fcfa;
   m.cone(0,-.42,0,2.69,2.59,.84,0x9e9077,fine?16:8);
   m.cone(0,.42,0,2.4,2.03,.39,0xc1b197,fine?16:8);
@@ -245,6 +246,7 @@ export function fleetBattery(m,c,fine,close,t){
     }
   }
   m.setOrigin(c.x,c.y,c.z,c.turret??c.yaw);
+  if(fine&&(finish||livery!==FRONT_LIVERIES.stock))frontCoachTrim(m,c,livery,0,0,finish>1);
   m.cone(0,1.658,0,1.346,1.42,.455,body,10);
   m.box(-.291,2.284,0,2.335,.956,1.456,dark,true);
   m.box(-.47,2.825,0,1.726,.179,1.27,body,true);

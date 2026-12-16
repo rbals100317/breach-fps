@@ -1,3 +1,4 @@
+import {FRONT_LIVERIES} from './front-livery.js';
 import {beginInterruption,interruptionGuard,findInterruption} from './front-recover.js';
 import {createPlayGuard,skipPlayShortcut} from './play-guard.js';
 import {FrontKeys,frontLookRate} from './front-control.js';
@@ -33,6 +34,8 @@ export function openFront(){
   let sharedLight=['day','sunset','cloud','moon'].includes(lightParam);
   const num=(n,value,min,max)=>Number.isFinite(+n)?clamp(+n,min,max):value;
   const settings={
+    livery:Object.hasOwn(FRONT_LIVERIES,saved.livery)?saved.livery:'stock',
+    reflections:saved.reflections==='off'?'off':'auto',
     quality:levels.includes(saved.quality)?saved.quality:'auto',
     light:sharedLight?lightParam:['sunset','cloud','moon'].includes(saved.light)?saved.light:'day',
     fov:num(saved.fov??classic.fov,75,55,105),
@@ -157,7 +160,7 @@ export function openFront(){
       side:side.value,difficulty:difficulty.value,volume:settings.volume,
       fov:settings.fov,zoomSense:settings.zoomSense,driveSense:settings.driveSense,motion:settings.motion,
       invert:settings.invert,runToggle:settings.runToggle,crouchToggle:settings.crouchToggle,
-      aimToggle:settings.aimToggle,driveMode:settings.driveMode,fx:settings.fx,
+      aimToggle:settings.aimToggle,driveMode:settings.driveMode,fx:settings.fx,reflections:settings.reflections,livery:settings.livery,
       sensitivity:settings.sensitivity,quality:settings.quality,light:sharedLight?saved.light:settings.light,stats:view.stats}));}catch{}
   }
   const desk=saltDesk(el,()=>({
@@ -167,7 +170,25 @@ export function openFront(){
     labels:[FRONT_ARMS[primary.value].name,FRONT_ARMS[side.value].name,'의료 가방','지뢰','충격 수류탄','아크 런처',gadget.value==='c4'?'C4':'다이너마이트'],
     summary:el('frontPerk').textContent
   }),(...args)=>graphics.portrait(...args),(...args)=>graphics.finish(...args));
+  const swatches=el('frSwatches');
+  const toCss=n=>'#'+n.toString(16).padStart(6,'0');
+  for(const [key,scheme] of Object.entries(FRONT_LIVERIES)){
+    const button=document.createElement('button');
+    button.type='button';button.dataset.scheme=key;
+    button.setAttribute('aria-label',scheme.name);button.title=scheme.name;
+    for(const k of ['base','low','ink','pin'])button.style.setProperty('--'+k,toCss(scheme[k]));
+    button.onclick=()=>{
+      settings.livery=key;swatchState();desk.update();save();lastDraw=0;
+    };
+    swatches.append(button);
+  }
+  function swatchState(){
+    el('frLivery').hidden=!fleet[ride];
+    el('frLiveryName').textContent=FRONT_LIVERIES[settings.livery].name;
+    for(const b of swatches.children)b.setAttribute('aria-pressed',String(b.dataset.scheme===settings.livery));
+  }
   function select(){
+    swatchState();
     for(const b of el('frontSites').querySelectorAll('button'))b.setAttribute('aria-pressed',String(Number(b.dataset.site)===spawn));
     for(const b of el('frontFleet').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.ride===ride));
     const v=fleet[ride];
@@ -244,7 +265,7 @@ export function openFront(){
   sense.oninput=()=>{settings.sensitivity=+sense.value;desk.values(settings,view);save();};
   const tunePages=root.querySelectorAll('[data-options]'),tuneButtons=root.querySelectorAll('[data-tune]');
   const descriptions={
-    image:'정밀 음영은 WebGL 2에서 적용돼요. 성능 모드에서는 꺼집니다.',
+    image:'물과 젖은 노면의 물체 반사는 WebGL 2와 정밀 음영을 켜면 적용돼요. 성능 모드에서는 꺼집니다.',
     look:'확대·차량 감도는 기본 감도에 곱해져요.',
     move:'달리다가 C로 슬라이딩합니다. 차량에서 Z로 정면을 봅니다.'
   };
@@ -264,6 +285,7 @@ export function openFront(){
       el(id).value=settings[k];el(id+'Read').textContent=label(settings[k]);
     }
     for(const [id,k] of switches)el(id).value=settings[k]?'on':'off';
+    el('frReflections').value=settings.reflections;
     el('frFX').value=settings.fx;el('frDriveMode').value=settings.driveMode;
     view.fov=settings.fov;view.motion=reduce.matches?0:settings.motion;
     if(reduce.matches)el('frMotionRead').textContent='동작 줄이기';
@@ -276,10 +298,11 @@ export function openFront(){
   for(const [id,k] of slides)el(id).oninput=()=>{settings[k]=+el(id).value;applyTune();};
   for(const [id,k] of switches)el(id).onchange=()=>{settings[k]=el(id).value==='on';applyTune();};
   el('frDriveMode').onchange=()=>{settings.driveMode=el('frDriveMode').value;applyTune();};
+  el('frReflections').onchange=()=>{settings.reflections=el('frReflections').value;applyTune();};
   el('frFX').onchange=()=>{settings.fx=el('frFX').value;applyTune();};
   el('frDefaults').onclick=()=>{
     if(group==='image'){
-      Object.assign(settings,{quality:'auto',fx:'auto',volume:.6});
+      Object.assign(settings,{quality:'auto',fx:'auto',reflections:'auto',volume:.6});
       adaptive.reset();view.stats=false;audio.volume(.6);
     }else if(group==='look')Object.assign(settings,{sensitivity:1,zoomSense:1,driveSense:1,fov:75,invert:false,motion:.8});
     else Object.assign(settings,{runToggle:false,crouchToggle:false,aimToggle:false,driveMode:'follow'});
@@ -681,7 +704,7 @@ export function openFront(){
   addEventListener('resize',()=>{lastDraw=0;if(!playing())draw(.04);});
   // Read-only status for the same diagnostics surface as classic modes.
   window.breachDiagnostics=()=>({
-    ready:true,mode:'frontline',state,field:map.rules.id,
+    ready:true,mode:'frontline',state,field:map.rules.id,livery:settings.livery,reflections:settings.reflections,
     primary:view.overview?primary.value:game.loadout,side:view.overview?side.value:game.sidearm,gadget:view.overview?gadget.value:game.gadget,
     hull:game.player.car?.yaw,turret:game.player.car?.turret,
     travel:{x:game.player.x,z:game.player.z,yaw:game.player.yaw,pitch:game.player.pitch,speed:game.player.car?.speed??game.player.move,

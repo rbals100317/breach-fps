@@ -142,6 +142,10 @@
     </div>
    </div>
     <output id="frontPerk"></output>
+    <div id="frLivery" role="group" aria-label="차량 스킨">
+     <div><span>차량 스킨</span><output id="frLiveryName" aria-live="polite">기본 도장</output></div>
+     <div id="frSwatches"></div>
+    </div>
    </section>
    <section role="tabpanel" id="frGear" aria-labelledby="frNav2" class="fr-pane" hidden>
     <div class="fr-kicker"><i></i>LOADOUT</div>
@@ -207,6 +211,7 @@
      <div class="fr-config" data-options="image">
       <label>화질<select id="frontQuality"><option value="auto">자동</option><option value="low">성능</option><option value="high">높음</option><option value="ultra">최고</option></select></label>
       <label>정밀 음영 · 외곽선 보정<select id="frFX"><option value="auto">화질에 맞춤</option><option value="off">끄기</option></select></label>
+      <label>물 · 노면 반사<select id="frReflections"><option value="auto">화질에 맞춤</option><option value="off">하늘만 반사</option></select></label>
       <label>성능 표시<select id="frMeter"><option value="off">끄기</option><option value="on">켜기</option></select></label>
       <label><span>음량<output id="frVolume"></output></span><input id="frontVol" type="range" min="0" max="1" step=".05" value=".6"></label>
      </div>
