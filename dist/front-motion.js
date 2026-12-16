@@ -19,6 +19,7 @@ export class SaltMotion {
       const s=r.item;
       r.x=s.x;r.y=s.y;r.z=s.z;r.yaw=s.yaw;
       r.step=r.isCar?s.odometer:s.step;
+      if(r.isCar){r.steer=s.steer||0;r.speed=s.speed;}
       r.jump=s.jump;r.car=s.car;r.alive=r.isCar?s.hp>0:s.alive;
     }
     this.tick=game.tick;
@@ -33,8 +34,14 @@ export class SaltMotion {
       p.x=blend?a.x+blend*dx:a.x;p.y=blend?a.y+blend*dy:a.y;p.z=blend?a.z+blend*dz:a.z;
       const turn=r.yaw-a.yaw;
       p.yaw=blend&&a!==game.player&&a!==game.player.car?a.yaw+blend*Math.atan2(Math.sin(turn),Math.cos(turn)):a.yaw;
-      if(r.isCar)p.odometer=blend?a.odometer+(r.step-a.odometer)*blend:a.odometer;
-      else{
+      if(r.isCar){
+        p.odometer=blend?a.odometer+(r.step-a.odometer)*blend:a.odometer;
+        // Smooth steering knuckles, body roll and aerial between ticks.
+        // Player yaw and control input continue to use the current tick.
+        const steer=a.steer||0;
+        p.steer=steer+(r.steer-steer)*blend;
+        p.speed=blend?a.speed+(r.speed-a.speed)*blend:a.speed;
+      }else{
         p.car=a.car?f.cars[a.car.id]:null;
         p.jump=blend?a.jump+(r.jump-a.jump)*blend:a.jump;
         p.step=blend?a.step+(r.step-a.step)*blend:a.step;

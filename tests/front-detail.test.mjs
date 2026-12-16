@@ -1,9 +1,11 @@
+import {FRONT_LIVERIES} from '../dist/front-livery.js';
+import {SaltMotion} from '../dist/front-motion.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as T from '../dist/vendor/three.module.js';
-import {FRONT} from '../dist/front-match.js';
+import {FRONT,FrontMatch} from '../dist/front-match.js';
 import {MIRAGE_RIDES} from '../dist/mirage-siege.js';
-import {SaltMesh,SaltStream,saltRide} from '../dist/front-art.js';
+import {SaltMesh,SaltStream,saltRide,saltMoving} from '../dist/front-art.js';
 import {frontGroundEdit} from '../dist/front-earth.js';
 import {SaltCast,stitchCloth} from '../dist/front-cast.js';
 import {SaltRaster} from '../dist/front-software.js';
@@ -11,7 +13,7 @@ import {SaltShade,SaltContact} from '../dist/front-shadows.js';
 import {SaltDeck} from '../dist/front-sight.js';
 import {Mirage} from '../dist/mirage.js';
 import {saltRotor,saltWindWorks,saltSurvey} from '../dist/front-harbour.js';
-import {paintVehicleUV} from '../dist/front-coach.js';
+import {coachFinish,paintVehicleUV} from '../dist/front-coach.js';
 import {CREW_CARDS} from '../dist/regalia.js';
 import {modelFactory} from '../dist/actors.js';
 import {frontEdition,FRONT_SERIES} from '../dist/front-kit.js';
@@ -274,4 +276,65 @@ test('Moving contact shadows affect ground only and never accumulate in the reus
     assert.deepEqual(raster.pixels,raster.baseInk);
   }
   mask.update(game,cam,'low',1,0);assert.equal(raster.contacts(mask,map),0);
+});
+
+test('All deployed models match the garage panel colours after interpolation and repeated paint changes',()=>{
+  const attack=new Mirage(),defence=new Mirage(true);
+  for(const model of Object.keys(fleet)){
+    const game=new FrontMatch(model==='spire'?defence:attack,{ride:model});
+    assert.equal(game.player.car?.model,model);
+    const motion=new SaltMotion();
+    motion.capture(game);game.tick++;
+    const frame=motion.sample(game,.5,1/30),car=frame.player.car;
+    // Isolate the selected vehicle in a flat, evenly oriented scene.
+    // Only the first packet is compared: the garage has extra hub faces.
+    frame.actors=[];frame.cars=[frame.cars[car.id]];frame.zones=[];frame.depots=[];
+    frame.map={...flat,rules:{},blocks:[]};
+    Object.assign(car,{x:0,y:0,z:0,yaw:0,turret:0});
+    const view={x:-8,y:3,z:0,yaw:0,pitch:0,fov:1};
+    const stream=new SaltStream(),stock=new SaltMesh();
+    coachFinish(stock,vehicle(model),2);
+    const original=stock.pack().rgb;
+    for(const key of [...Object.keys(FRONT_LIVERIES),'stock']){
+      const preview=new SaltMesh();
+      saltRide(preview,vehicle(model),true,0,flat,true,2,key);
+      const expected=preview.pack().rgb.subarray(0,original.length);
+      stream.livery=key;
+      const live=saltMoving(frame,view,false,stream).rgb.subarray(0,original.length);
+      assert.deepEqual(live,expected,model+' / '+key);
+      if(key==='stock')assert.deepEqual(live,original);
+      else assert.ok(live.reduce((n,c,i)=>n+(c!==original[i]),0)>120,model+' still has stock fittings');
+    }
+  }
+});
+
+test('Steering and body motion blend without delaying player yaw or mutating the car',()=>{
+  const game=new FrontMatch(new Mirage(),{ride:'dart'}),motion=new SaltMotion();
+  const c=game.player.car;
+  c.speed=12;c.steer=-.5;motion.capture(game);
+  c.steer=.5;c.speed=14;c.yaw+=.1;game.tick++;
+  const mid=motion.sample(game,.5,1/30).player.car;
+  assert.equal(mid.steer,0);assert.equal(mid.speed,13);assert.equal(mid.yaw,c.yaw);
+  assert.equal(c.steer,.5);assert.equal(c.speed,14);
+  c.x+=40;
+  const snap=motion.sample(game,.5,1/30).player.car;
+  assert.equal(snap.steer,.5);assert.equal(snap.speed,14);
+});
+
+test('A close rig inherits stride and clears foot planting in the air',()=>{
+  const floor=()=>0,actor={id:2,team:0,alive:true,x:4,y:0,z:0,yaw:0,move:5,step:.8,jump:0};
+  const samples=[];
+  const cast=new SaltCast(new T.Group(),{height:floor,clear:()=>true},()=>({
+    bot:()=>({g:new T.Group(),tick(p,dt,t,studio,ground){
+      if(p.alive)samples.push({phase:p.stridePhase,ground});
+    }})
+  }));
+  const game={time:1,actors:[actor]};
+  for(const height of [0,.3,0]){
+    actor.jump=height;game.time+=1/30;
+    cast.draw(game,{x:0,y:1,z:0},{check:()=>1},'high',1);
+  }
+  assert.equal(samples.length,3);
+  assert.deepEqual(samples.map(p=>!!p.ground),[true,false,true]);
+  for(const p of samples)assert.equal(p.phase,actor.step+Math.PI*1.5);
 });

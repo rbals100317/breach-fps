@@ -41,6 +41,12 @@ export function createFootwork(T,id,left,right){
    }
    state.phase=(state.phase+dt*min(4.85,a.move||0)*3.04)%cycle;
   }
+  // FRONTLINE supplies distance-interpolated stride phase. A pooled
+  // rig must not restart on its template's foot when crossing a LOD.
+  if(!studio&&Number.isFinite(a.stridePhase)){
+   state.phase=a.stridePhase%cycle;
+   if(reset)state.speed=min(1,(a.move||0)/3.5);
+  }
   const crouch=state.crouch=reset?Number(!!a.crouch):damp(state.crouch,Number(!!a.crouch),17,dt);
   const {speed,phase,across,forward}=state;
   const lateral=across*speed,drive=forward*speed;

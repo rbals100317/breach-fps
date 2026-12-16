@@ -579,7 +579,7 @@ function saltVector(m,c,detail,t,close,coat){
   }else m.box(0,1.05,0,5.6,1.2,2.69,green,true);
   for(const s of [-1,1]){
     if(!detail)m.box(0,.698,s*1.35,5.65,1.185,.67,0x202931,true);
-    m.box(0,1.36,s*1.38,5.95,.44,.94,0x516166,true);
+    m.box(0,1.36,s*1.38,5.95,.44,.94,coat===FRONT_LIVERIES.stock?0x516166:coat.low,true);
     m.box(-2.95,1.31,s*1.13,.12,.21,.43,0xff6441);
     m.box(2.99,1.42,s*1.32,.07,.17,.55,0xffebb3);
     if(detail){
@@ -592,7 +592,7 @@ function saltVector(m,c,detail,t,close,coat){
   }
   if(detail){
     fleetTracks(m,c,close);
-    if(c.model==='atlas')fleetAtlas(m,c,close,trim);
+    if(c.model==='atlas')fleetAtlas(m,c,close,trim,coat);
     else if(close)saltLivery(m,c,6,3.8);
   }
   const grade=m.grade,roll=m.roll,turn=(c.turret??c.yaw)-c.yaw;
@@ -694,7 +694,7 @@ export function saltRide(m,c,detail,t,map,close=detail,finish=0,scheme='stock'){
   m.setOrigin(c.x,c.y,c.z,c.yaw,incline(rise(2*dx,2*dz)),incline(rise(-2*dz,2*dx))+lean);
   const coat=finish&&close&&detail&&m.paintRuns&&!m.software;
   if(coat)m.layerStart=m.count;
-  if(finish&&close&&detail)coachFinish(m,c,finish);
+  if(finish&&close&&detail)coachFinish(m,c,finish,livery);
   if(detail&&!c.fixed&&(finish||livery!==FRONT_LIVERIES.stock))frontCoachTrim(m,c,livery,w,d,finish>1);
   if(c.fixed||c.type==='vector'){
     if(c.fixed)fleetBattery(m,c,detail,close,t,livery,finish);else saltVector(m,c,detail,t,close,livery);
@@ -737,7 +737,7 @@ export function saltRide(m,c,detail,t,map,close=detail,finish=0,scheme='stock'){
   }else{
     const f=w*.5;
     saltShell(m,[-.739,1.226,w*.693,d-.104,.132],[-.739,h-.147,w*.693-.044,d-.235,.15],body);
-    saltShell(m,[-.739,h-.156,w*.693,d-.157,.099],[-.739,h,w*.693-.226,d-.294,.115],0xb1bab6);
+    saltShell(m,[-.739,h-.156,w*.693,d-.157,.099],[-.739,h,w*.693-.226,d-.294,.115],livery===FRONT_LIVERIES.stock?0xb1bab6:livery.base);
     saltShell(m,[f-1.105,1.224,1.75,d*.886,.156],[f-1.278,2.17,1.27,d*.795,.121],glass,true);
     m.box(f-1.289,2.202,0,1.387,.14,d*.849,body);
     m.box(-f+.022,1.773,0,.133,1.438,d*.819,black);
@@ -777,7 +777,7 @@ export function saltRide(m,c,detail,t,map,close=detail,finish=0,scheme='stock'){
       m.box(-.527,1.502,edge*.884,.098,.564,.121,black);
       m.box(-.271,1.213,edge*.948,.211,.038,.054,black);
     }else{
-      if(carrier)fleetFlanks(m,s,z,paint,close);
+      if(carrier)fleetFlanks(m,s,z,paint,close,livery);
       else for(let j=1;j<=2;j++){
         const side=edge*.947;
         m.box(-.728+j*.579,1.963,side,.478,.53,.072,black);
@@ -809,16 +809,16 @@ export function saltRide(m,c,detail,t,map,close=detail,finish=0,scheme='stock'){
   }
   for(const s of [-1,1]){
     if(orca){
-      m.box(-.551,1.665,s*(z+.083),3.426,.276,.157,0x8f7d62,true);
+      m.box(-.551,1.665,s*(z+.083),3.426,.276,.157,livery===FRONT_LIVERIES.stock?0x8f7d62:livery.low,true);
       m.box(-.551,1.683,s*(z+.171),3.312,.092,.025,paint);
     }else if(dart){
-      m.box(-.369,1.192,s*z,2.223,.297,.171,0x60736b,true);
+      m.box(-.369,1.192,s*z,2.223,.297,.171,livery===FRONT_LIVERIES.stock?0x60736b:livery.low,true);
       m.box(-.335,1.234,s*(z+.087),1.961,.076,.05,paint);
       for(let j=0;j<4;j++)m.box(-.638+j*.306,1.978,s*.603,.251,.22,.375,j%2?0x454e43:0x57695c,true);
       m.beam([-1.482,1.348,s*.677],[-1.886,2.739,s*.828],.019,black);
     }else if(haven){
-      m.box(-.803,h+.153,s*.762,2.057,.354,.581,0x536158,true);
-      m.box(-.876,h+.346,s*.758,1.136,.051,.421,0xc7cdad);
+      m.box(-.803,h+.153,s*.762,2.057,.354,.581,livery===FRONT_LIVERIES.stock?0x536158:livery.low,true);
+      m.box(-.876,h+.346,s*.758,1.136,.051,.421,livery===FRONT_LIVERIES.stock?0xc7cdad:livery.base);
       for(let i=-1;i<=1;i++)m.box(-.803+i*.611,h+.164,s*.765,.087,.416,.642,0x404d4d);
       m.box(-.7,1.26,s*(z+.12),2.78,.122,.106,0xe8863b);
     }
@@ -830,8 +830,18 @@ export function saltRide(m,c,detail,t,map,close=detail,finish=0,scheme='stock'){
   m.box(w*.506,.982,0,.076,.309,.846,black);
   for(const i of [-1,0,1])m.box(w*.519,1+i*.073,0,.042,.025,.761,rim);
   m.box(-w*.532,.731,-.567,.047,.116,.262,0xffddb4);
-  m.box(-w*.31,h+.343,z*.71,.023,.796,.023,black);
-  m.box(-w*.31,h+.739,z*.71,.047,.082,.047,paint);
+  // Travel bends the flexible aerial. Use interpolated wheel travel so
+  // it freezes at rest and never jumps between simulation ticks.
+  const mast=-w*.31,root=z*.71,travel=c.odometer||0;
+  const wind=close?Math.max(-1,Math.min(1,(c.speed||0)/24)):0;
+  const bend=wind*(.154+.034*Math.sin(travel*1.31));
+  const sway=wind*(.034*Math.sin(travel*.82)+.084*(c.steer||0));
+  if(wind){
+    const joint=[mast-.22*bend,h+.345,root+.22*sway];
+    m.beam([mast,h-.055,root],joint,.023,black);
+    m.beam(joint,[mast-bend,h+.739,root+sway],.018,black);
+  }else m.box(mast,h+.343,root,.023,.796,.023,black);
+  m.box(mast-bend,h+.739,root+sway,.047,.082,.047,paint);
   frontMountArt(m,c,t,true);
   if(coat)coachPaint(m,true);
 }

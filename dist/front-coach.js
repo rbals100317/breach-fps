@@ -1,3 +1,4 @@
+import {FRONT_LIVERIES} from './front-livery.js';
 // Author small fittings once in vehicle space, then submit only facing
 // triangles through the existing dynamic stream. No scene nodes per bolt.
 const coachCache=new Map();
@@ -8,7 +9,7 @@ const coachSub=(a,b)=>a.map((v,i)=>v-b[i]);
 const coachAdd=(p,u,r,v=upAxis,s=0,n=upAxis,h=0)=>p.map((x,i)=>x+r*u[i]+s*v[i]+h*n[i]);
 const coachMetal=0x9ca99e,coachShadow=0x101a20,coachRubber=0x232e32,coachLight=0xd6d2b5,coachAmber=0xe7a352;
 function coachBuild(fine){
-  const pos=[],inks=[],planes=[];
+  const pos=[],inks=[],planes=[],panels=[];
   function tri(a,b,c,ink,light=1){
     const n=coachCross(coachSub(b,a),coachSub(c,a)),length=Math.hypot(...n);
     if(length<.0000001)return;
@@ -16,6 +17,10 @@ function coachBuild(fine){
     pos.push(...a,...b,...c);
     planes.push(nx,ny,nz,a[0]*nx+a[1]*ny+a[2]*nz);
     const shade=light*(.84+.17*ny+.08*nz+.052*nx);
+    if(typeof ink==='object'){
+      panels.push(inks.length,ink.role,shade);
+      ink=ink.stock;
+    }
     inks.push((ink>>>16)*shade,((ink>>8)&255)*shade,(ink&255)*shade);
   }
   function quad(a,b,c,d,ink,l){
@@ -120,7 +125,7 @@ function coachBuild(fine){
   const flank=(x,y,z,s)=>face([x,y,z],[s,0,0],upAxis);
   const end=(x,y,z,s)=>face([x,y,z],[0,0,-s],upAxis);
   return {top,flank,end,face,tube,quad,fine,
-    pack:()=>({xyz:new Float32Array(pos),rgb:new Uint8ClampedArray(inks),plane:new Float32Array(planes)})};
+    pack:()=>({panels,coats:new Map(),xyz:new Float32Array(pos),rgb:new Uint8ClampedArray(inks),plane:new Float32Array(planes)})};
 }
 
 // A canvas roll is wrinkled across its length with two compressed straps.
@@ -179,7 +184,7 @@ function coachCase(b,x,y,z,w,l,h,col){
 }
 
 function coachCrawler(b,c,rotating){
-  const heavy=c.model==='atlas',body=heavy?0xa38d65:c.team?0x924e39:0x455f5b;
+  const heavy=c.model==='atlas',body={stock:heavy?0xa38d65:c.team?0x924e39:0x455f5b,role:'base'};
   const accent=c.team?0xff844b:0x65d6cd,cloth=heavy?0x787454:0x616d57;
   if(rotating){
     const top=b.top(0,2.687,0),rear=b.end(-1.857,2.33,0,-1);
@@ -198,7 +203,7 @@ function coachCrawler(b,c,rotating){
       for(let i=0;i<3;i++){
         const x=(i-1)*.471;
         flank.plate(x,.033,.464,.42,0,.068,coachShadow,.043);
-        flank.plate(x,.049,.444,.382,.063,.092,i===1?body:heavy?0xc0ad83:0x697972,.049,.019);
+        flank.plate(x,.049,.444,.382,.063,.092,i===1?body:{stock:heavy?0xc0ad83:0x697972,role:'low'},.049,.019);
         flank.plate(x,-.034,.407,.056,.158,0,accent);
         if(i===1)flank.numerals(x,.094,.141,heavy?81:32,.159,coachLight);
         if(b.fine){
@@ -236,7 +241,7 @@ function coachCrawler(b,c,rotating){
     for(let i=0;i<6;i++){
       const x=-2.417+i*.95;
       side.plate(x,0,.881,.583,-.028,.051,coachShadow,.061);
-      side.plate(x,.002,.833,.534,.025,.057,i%2?body:heavy?0xb7a079:0x546560,.039,.024);
+      side.plate(x,.002,.833,.534,.025,.057,i%2?body:{stock:heavy?0xb7a079:0x546560,role:'low'},.039,.024);
       side.plate(x,.154,.745,.058,.084,0,accent);
       side.plate(x,-.015,.668,.209,.085,0,0x3e4745,.025);
       if(i===1||i===4)side.numerals(x,-.018,.149,heavy?81:32,.088,coachLight);
@@ -281,7 +286,7 @@ function coachWheels(b,c){
   const length=orca?5.78:bug?3.98:aid?4.95:5.46;
   const half=length/2,z=bug?1.015:aid?1.17:1.305;
   const radius=bug?.463:.538;
-  const body=orca?0xa38b6c:haven?0x969e85:aid?0xb7c7bb:dart?0x49615b:bug?0xbb7631:0x556669;
+  const body={stock:orca?0xa38b6c:haven?0x969e85:aid?0xb7c7bb:dart?0x49615b:bug?0xbb7631:0x556669,role:'base'};
   const accent=c.team?0xf38556:0x4abbb7;
   const num=({orca:48,haven:17,medic:26,scout:3,dart:57,carrier:64})[key];
   const nose=b.end(half+.123,.835,0,1),tail=b.end(-half-.168,.985,0,-1);
@@ -398,7 +403,7 @@ function coachStation(b,c){
   for(let j=0;j<12;j++){
     const a=2*Math.PI*j/12,co=Math.cos(a),si=Math.sin(a);
     const rail=b.face([2.591*co,.209,2.591*si],[si,0,-co],upAxis);
-    rail.plate(0,.01,1.132,.304,.008,.072,0x606966,.056,.027);
+    rail.plate(0,.01,1.132,.304,.008,.072,{stock:0x606966,role:'low'},.056,.027);
     rail.plate(0,.01,.971,.196,.083,0,coachRubber,.024);
     if(j%3){
       for(let i=-2;i<=2;i++)rail.stripe(-.101+i*.148,-.052,.086,.129,.087,.093,coachAmber);
@@ -422,8 +427,23 @@ function coachPacket(c,fine,upper){
   }
   return coachCache.get(key);
 }
-function coachStamp(m,pack){
-  const {xyz,rgb,plane}=pack,hasEye=!!m.eye;
+// Bake only a small colour buffer per requested finish. The cockpit,
+// trim, tyres, safety marks and all geometry stay shared across skins.
+function coachColours(pack,coat){
+  if(coat===FRONT_LIVERIES.stock)return pack.rgb;
+  if(pack.coats.has(coat))return pack.coats.get(coat);
+  const rgb=pack.rgb.slice(),p=pack.panels;
+  for(let i=0;i<p.length;i+=3){
+    const j=p[i],dye=coat[p[i+1]],shade=p[i+2];
+    rgb[j]=(dye>>>16)*shade;
+    rgb[j+1]=((dye>>8)&255)*shade;
+    rgb[j+2]=(dye&255)*shade;
+  }
+  pack.coats.set(coat,rgb);
+  return rgb;
+}
+function coachStamp(m,pack,coat){
+  const {xyz,plane}=pack,hasEye=!!m.eye,rgb=coachColours(pack,coat);
   const ex=m.eyeX,ey=m.eyeY,ez=m.eyeZ;
   const stream=m.count!==undefined;
   if(stream)m.reserve(m.count+xyz.length/9);
@@ -487,13 +507,13 @@ export function paintVehicleUV(batch,uv){
   if(last>first){uv.addUpdateRange(first,last-first);uv.needsUpdate=true;}
 }
 
-export function coachFinish(m,c,quality){
+export function coachFinish(m,c,quality,coat=FRONT_LIVERIES.stock){
   const fine=quality>1;
-  coachStamp(m,coachPacket(c,fine,false));
+  coachStamp(m,coachPacket(c,fine,false),coat);
   if(c.type!=='vector'||c.fixed)return;
   const g=m.grade,r=m.roll,heading=c.turret??c.yaw,a=heading-c.yaw;
   const co=Math.cos(a),si=Math.sin(a);
   m.setOrigin(c.x,c.y,c.z,heading,g*co+r*si,r*co-g*si);
-  coachStamp(m,coachPacket(c,fine,true));
+  coachStamp(m,coachPacket(c,fine,true),coat);
   m.setOrigin(c.x,c.y,c.z,c.yaw,g,r);
 }

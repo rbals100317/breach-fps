@@ -175,14 +175,14 @@ export function fleetWheel(m,x,z,r,phase,side,mid){
 
 // Layered panels lean back from the fenders. The recessed glass sits under
 // the visor and the pair of contrasting chevrons stays visible at mid distance.
-export function fleetFlanks(m,s,z,trim,close){
+export function fleetFlanks(m,s,z,trim,close,coat=FRONT_LIVERIES.stock){
   if(m.eye&&s*m.eyeZ<z-.14)return;
   const pt=(x,y,off=0)=>m.pos(x,y,s*(z+.036-.096*(y-1.32)+off));
   const slab=(x,l,y,h,color,t=0,k=0)=>m.quad(pt(x,y,t),pt(x+l,y,t),pt(x+l+k,y+h,t),pt(x+k,y+h,t),color,s>0?.99:.88);
   for(let i=0;i<4;i++){
     const u=-2.422+i*.804;
     slab(u,.78,1.282,1.039,0x29373b,0,.057);
-    slab(u+.017,.741,1.343,.824,i%2?0x5b6d6e:0x657577,.006,.054);
+    slab(u+.017,.741,1.343,.824,coat===FRONT_LIVERIES.stock?(i%2?0x5b6d6e:0x657577):(i%2?coat.low:coat.base),.006,.054);
     slab(u+.034,.713,1.769,.403,0x43585e,.011,.024);
     slab(u+.112,.595,1.831,.273,0x17282f,.016,.022);
     slab(u+.147,.524,1.906,.151,0x446678,.022,.012);
@@ -268,19 +268,20 @@ export function fleetBattery(m,c,fine,close,t,livery=FRONT_LIVERIES.stock,finish
   m.setOrigin(c.x,c.y,c.z,c.yaw);
 }
 
-export function fleetAtlas(m,c,close,trim){
-  const bronze=c.team?0xa86b46:0xbe9d67,slate=0x4b4a42;
+export function fleetAtlas(m,c,close,trim,coat=FRONT_LIVERIES.stock){
+  const stock=coat===FRONT_LIVERIES.stock;
+  const bronze=stock?(c.team?0xa86b46:0xbe9d67):coat.base,slate=stock?0x4b4a42:coat.low;
   for(const s of [-1,1]){
     for(let j=0;j<6;j++){
       const q=-2.417+j*.95;
-      m.box(q,1.211,s*1.91,.919,.81,.164,j%2?0x92714f:bronze);
+      m.box(q,1.211,s*1.91,.919,.81,.164,j%2?(stock?0x92714f:coat.low):bronze);
       if(close){
         m.box(q,1.503,s*2,.889,.125,.034,trim);
         m.box(q,1.187,s*2.001,.762,.366,.051,slate);
         for(let i=0;i<3;i++){
           const pt=(x,y)=>m.pos(x,y,2.038*s);
           const x=q-.226+i*.18;
-          m.quad(pt(x,1.061),pt(x+.065,1.061),pt(x+.21,1.31),pt(x+.145,1.31),0xc6ad7b);
+          m.quad(pt(x,1.061),pt(x+.065,1.061),pt(x+.21,1.31),pt(x+.145,1.31),stock?0xc6ad7b:coat.ink);
         }
       }
     }

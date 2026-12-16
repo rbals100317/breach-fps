@@ -67,13 +67,16 @@ export class SaltCast {
       const p=rig.pose;
       p.x=a.x;p.z=a.z;p.y=a.y+a.jump;p.yaw=-a.yaw-Math.PI*.5;
       p.reloadAt=a.reload;p.move=a.move;p.slot=a.slot;
+      // Match the planted side of the streamed legs on a tier change.
+      p.stridePhase=a.step+Math.PI*1.5;
+      p.airborne=a.jump>.04;
       const now=game.animationTime??game.time;
       const dt=now-(rig.clock??-1);
       if(dt>.24||dt<0||rig.owner!==a){
         rig.tick({alive:false});rig.g.rotation.y=p.yaw;
       }
       p.crouch=!!a.crouch;
-      rig.tick(p,dt>0&&dt<=.24?dt:1/30,now,null,this.floor);
+      rig.tick(p,dt>0&&dt<=.24?dt:1/30,now,null,p.airborne?null:this.floor);
       rig.owner=a;rig.clock=now;active.add(a.id);
     }
     return active;
@@ -296,7 +299,7 @@ export function saltOperator(m,a,fine,tailored=false){
   }
   for(const s of [-1,1]){
     const stride=phase*speed*s,knee=.092+.157*stride-dy*.493;
-    const foot=.32*stride-.045+dy*.31,up=Math.max(0,-Math.cos(a.step)*s)*.19*speed;
+    const foot=.32*stride-.045+dy*.31,up=Math.max(0,Math.cos(a.step)*s)*.19*speed;
     saltSegment(m,0,.906+y,.124*s,knee,.489+dy*.46,.157*s,.156,.124,pants);
     saltSegment(m,knee,.525+dy*.46,.157*s,foot,.121+up,.166*s,.125,.093,pants);
     m.box(foot+.048,.092+up,.166*s,.287,.169,.164,gear);
@@ -337,6 +340,29 @@ export function saltOperator(m,a,fine,tailored=false){
   const packY=y+(variant===0?1.135:1.227),rear=-.299+lean*.65;
   m.box(rear+.083,packY,0,.188,variant===0?.292:.392,.356,pack);
   m.box(rear-.017,packY+.098,0,.025,.053,.262,band);
+  if(fine){
+    if(variant===2){
+      if(a.team){
+        m.box(rear+.05,1.29+y,-.19,.164,.34,.172,pack);
+        m.box(rear+.05,1.475+y,-.19,.041,.091,.125,trim);
+      }else for(const s of [-1,1]){
+        m.box(rear+.04,1.276+y,s*.211,.121,.351,.123,pack);
+        m.box(rear+.04,1.371+y,s*.211,.13,.029,.13,band);
+      }
+    }else if(variant===1){
+      const swing=.045*phase*speed;
+      for(const s of [-1,1]){
+        if(a.team&&s<0)continue;
+        const hem=1.365+y-(a.team?.314:.182);
+        const tip=rear+s*swing;
+        m.quad(m.pos(lean-.068,1.43+y,s*.212),m.pos(lean-.065,1.35+y,s*.35),
+          m.pos(tip,hem,s*.382),m.pos(tip,hem+.078,s*.25),pack);
+        m.beam([tip,hem,s*.382],[tip,hem+.078,s*.25],.013,band);
+      }
+    }else if(a.team){
+      for(const s of [-1,1])m.box(lean,1.493+y,s*.163,.206,.176,.048,pack);
+    }else m.box(head+.205,1.663+y,0,.123,.017,.226,vest);
+  }
   if(fine&&tailored)castClose(m,a,variant,y,lean,head,rear,packY);
   if(a.launcher){
     // A low-cost silhouette in the moving stream, including the charge tell.
@@ -375,7 +401,7 @@ export function saltFar(m,a){
   m.box(lean,1.339+dy,0,.357,.084,.668,c.band);
   for(const s of [-1,1]){
     const knee=.073+.144*s*swing-.47*dy;
-    const lift=.124*Math.max(0,-s*Math.cos(a.step))*Math.min(1,a.move*.19);
+    const lift=.124*Math.max(0,s*Math.cos(a.step))*Math.min(1,a.move*.19);
     saltSegment(m,0,.898+dy,.117*s,knee,.48+dy*.46,.143*s,.158,.128,c.pants);
     saltSegment(m,knee,.515+dy*.46,.143*s,.3*swing*s-.046+.28*dy,.033+lift,.158*s,.13,.099,c.pants);
     saltSegment(m,lean,1.376+dy,s*.234,.219,1.128+dy,s*.27,.143,.102,cloth);

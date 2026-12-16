@@ -60,6 +60,7 @@ try{
       await page.click('#frNav3');
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r()))));
       await shot('crew');
+      await checkCrew(page);
       await page.click('#frNav4');
       await page.waitForSelector('#frReflections',{visible:true});
       for(const mode of ['off','auto']){
@@ -145,4 +146,39 @@ async function checkLighting(browser){
     assert.ok(moon[2]>moon[0]&&moon[1]<day[1],field+' moonlight');
     assert.ok(rain[2]-rain[0]>sunset[2]-sunset[0],field+' rain vs sunset');
   }
+}
+
+// Compare the backlit outlines, ignoring team colour. Use the same preview
+// controls a player uses, including the jump from bust to full figure.
+async function checkCrew(page){
+  const {jpeg,areas,deltas}=await page.evaluate(async()=>{
+    const canvas=document.querySelector('#frModel'),ctx=canvas.getContext('2d');
+    const sheet=document.createElement('canvas');
+    sheet.width=1080;sheet.height=680;
+    const g=sheet.getContext('2d'),masks=[],areas=[],deltas=[];
+    g.fillStyle='#384959';g.fillRect(0,0,sheet.width,sheet.height);
+    document.querySelector('#frWorn').click();
+    document.querySelector('#frAngle').click();
+    for(let i=0;i<6;i++){
+      document.querySelector('#frMember'+i).click();
+      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>r())));
+      const w=canvas.width,h=canvas.height,rgba=ctx.getImageData(0,0,w,h).data;
+      const mask=new Uint8Array(w*h);
+      let area=0;
+      for(let j=0;j<mask.length;j++)area+=mask[j]=Number(rgba[j*4+3]>160);
+      areas.push(area);
+      for(const other of masks){
+        let delta=0;
+        for(let j=0;j<mask.length;j++)delta+=other[j]^mask[j];
+        deltas.push(delta);
+      }
+      masks.push(mask);
+      g.drawImage(canvas,(w-h)/2,0,h,h,360*(i%3),340*Math.floor(i/3),340,340);
+    }
+    return {jpeg:sheet.toDataURL('image/jpeg',.89).split(',')[1],areas,deltas};
+  });
+  fs.writeFileSync('frames/crew-outlines.jpg',Buffer.from(jpeg,'base64'));
+  console.log('CREW MASKS',areas.join(','),'minimum difference',Math.min(...deltas));
+  assert.ok(areas.every(n=>n>12000),'empty full-body preview');
+  assert.ok(Math.min(...deltas)>300,'duplicate uniform outlines');
 }

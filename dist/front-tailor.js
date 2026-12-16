@@ -217,6 +217,45 @@ export function tailorFront(body,h,ally,v){
   if(v!==2)stormMantle(body,h,ally,v);
   newCoronet(h,ally,v);
   tailorInsignia(body,h,ally,v);
+  // Match the outer contours used by saltOperator. Everything is baked
+  // into its parent joint, including the contrasting edges on the back.
+  if(v===2){
+    if(ally){
+      // NOVA carries a pair of vertically strapped rescue rolls.
+      for(const side of [-1,1]){
+        const x=side*.211;
+        body.sweep([x,.172,.232],[x,.533,.232],[[0,.094,.097],[.12,.122,.124],[.91,.122,.124],[1,.082,.088]],pack,8);
+        for(const y of [.237,.443])body.box(x,y,.234,.128,.028,.134,band);
+      }
+    }else{
+      // KITE has a single, offset survey pack with a raised loop.
+      body.box(-.182,.355,.236,.169,.342,.164,pack,[0,0,.08]);
+      body.box(-.19,.429,.239,.177,.039,.174,band);
+      stitchPath(body,[[-.25,.498,.249],[-.249,.593,.249],[-.145,.593,.249],[-.145,.5,.249]],.024,trim);
+    }
+  }else if(v===1){
+    // ECHO's two short folds and ONYX's one long shoulder drape.
+    for(const side of ally?[-1,1]:[1]){
+      const length=ally?.182:.314;
+      const fold=(u,t)=>{
+        if(side>0)u=1-u;
+        return [side*(.215+.133*u+.034*t),.502-length*t-.077*u,.066+.132*t+.034*Math.sin(9*u),.83+.14*Math.sin(9*u)];
+      };
+      body.drape(9,4,fold,pack);
+      body.drape(9,1,(u,t)=>{
+        const p=fold(u,.88+.085*t);p[2]+=.004;return p;
+      },band);
+    }
+  }else{
+    // FLINT wears a long peak. GHOST has a turned-up neck guard.
+    if(ally){
+      h.box(0,.186,-.203,.226,.017,.126,vest,[.12,0,0]);
+      h.box(0,.193,-.265,.22,.009,.009,band);
+    }else for(const side of [-1,1]){
+      body.box(side*.153,.56,.012,.049,.177,.202,pack,[.19,0,-side*.21]);
+      body.box(side*.165,.62,.027,.053,.021,.201,trim,[.19,0,-side*.21]);
+    }
+  }
   // A wide utility belt with webbing, keeper loops and folding pouches.
   body.contour([[-.011,0,.002,.435,.352,.55],[.002,0,.004,.448,.355,.88],[.04,0,.005,.451,.349],[.052,0,.005,.424,.337,.71]],vest,16,.68);
   body.shell(0,.021,-.177,.102,.056,.018,.009,tailorBuckles);
