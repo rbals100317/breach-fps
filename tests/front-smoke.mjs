@@ -478,10 +478,17 @@ async function checkBlastFrames(browser){
       const cam={x,y:y+2.1,z,yaw:0,pitch:-.06,fov:1.17};
       sheet.width=w*2;sheet.height=h*2;
       const pen=sheet.getContext('2d'),rows=[];
+      // Restoring a pristine map is intentionally a no-op. Dig a real
+      // unprotected patch so this frame also exercises cache invalidation.
+      map.earth.dig({x:-26,z:0,y:map.height(-26,0)},'orb');
+      if(map.earth.count!==1)throw Error('Expected one terrain edit before reset');
       game.fx.length=0;game.effect('burst',{x:-19,y:map.height(-19,2),z:2},2.58,{seed:34,large:true});
       for(const [i,t] of [.18,.55,.55,3].entries()){
         game.time=t;view.effects=i===2?'calm':'cinema';
-        if(i===3)map.restore();
+        if(i===3){
+          const before=map.revision;map.restore();
+          if(map.revision===before||map.earth.count)throw Error('Terrain reset failed');
+        }
         graphics.render(game,cam,view,w,h);hud.paint(game,cam,view,graphics,w,h);
         const u=i%2*w,v=(i>>1)*h;
         for(const layer of [sky,world,haze,hudLayer])if(!layer.hidden)pen.drawImage(layer,u,v,w,h);
