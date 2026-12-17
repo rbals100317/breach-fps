@@ -107,6 +107,7 @@ try{
   await checkControls(browser);
   await checkStandalone(browser);
   await checkLighting(browser);
+  await checkBlastFrames(browser);
   await checkFrontAudio(browser);
   assert.deepEqual(errors,[]);
   console.log('Browser and shader checks passed');
@@ -132,7 +133,7 @@ async function checkStandalone(browser){
     assert.equal(await page.$eval('#frCaption',el=>el.textContent),'LARK-17');
     await page.click('#frontGuide');
     await page.click('#frSub2');
-    await page.select('#frontQuality','low');
+    await page.select('#frontQuality','low');await page.select('#frEffects','cinema');
     assert.equal((await saved()).weapon,'ar','preview leaked through a settings save');
     await page.click('#frontResume');
     await page.click('#frEquipShared');
@@ -199,12 +200,14 @@ async function checkControls(browser){
   await page.keyboard.press('Enter');
   assert.equal((await state()).state,'intro');
   await slider('#frShotVolume',.7);
+  await slider('#frBlastVolume',.3);await slider('#frAmbience',.2);
+  await page.click('[data-tune="move"]');await page.select('#frRunMode','auto');
   await slider('#frontVol',.4);
   const mix={volume:.4,stepVolume:.25,shotVolume:.7,spatial:'stereo'};
   await page.click('[data-tune="image"]');
   await page.click('#frDefaults');
   assert.deepEqual((await state()).mix,mix);
-  await page.select('#frontQuality','low');
+  await page.select('#frontQuality','low');await page.select('#frEffects','cinema');
   await page.click('#frNav0');
   await navigate('[data-battle="saltwind"]');
   assert.equal((await state()).field,'saltwind');
@@ -220,6 +223,9 @@ async function checkControls(browser){
   assert.equal(new URL(page.url()).searchParams.has('role'),false);
   assert.deepEqual((await read()).saltwind,{spawn:2,ride:'medic'});
   assert.deepEqual((await read()).ashfall,{spawn:0,ride:'foot'});
+  const profile=await state();
+  assert.ok(profile.autoRun);assert.equal(profile.effectMode,'cinema');
+  assert.equal(profile.blastVolume,.3);assert.equal(profile.ambience,.2);
   assert.equal(await page.$eval('#frontSites [aria-pressed="true"]',b=>b.dataset.site),'0');
   assert.equal(await page.$eval('#frontFleet [aria-pressed="true"]',b=>b.dataset.ride),'foot');
   assert.deepEqual((await state()).mix,mix);
@@ -244,6 +250,12 @@ async function checkControls(browser){
   await page.waitForSelector('#frontHint',{visible:true});
   await page.keyboard.down('w');
   await page.waitForFunction(()=>window.breachDiagnostics().travel.speed>1);
+  await page.waitForFunction(()=>window.breachDiagnostics().travel.running);
+  await page.keyboard.down('Shift');
+  await page.waitForFunction(()=>!window.breachDiagnostics().travel.running);
+  await page.keyboard.up('Shift');
+  await page.keyboard.press('j');assert.equal((await state()).minimal,true);
+  await page.keyboard.press('j');assert.equal((await state()).minimal,false);
   await page.keyboard.press('p');
   await page.keyboard.up('w');
   await page.waitForSelector('#frSub2',{visible:true});
@@ -258,6 +270,7 @@ async function checkControls(browser){
   await page.click('#frDefaults');
   assert.deepEqual((await state()).mix,{volume:.6,stepVolume:.85,shotVolume:1,spatial:'headphones'});
   assert.equal((await read()).quality,'low');
+  assert.equal((await state()).blastVolume,.85);assert.equal((await state()).ambience,.35);
   await slider('#frStepVolume',.15);
   const paused=(await state()).seconds;
   await page.click('#frontResume');
@@ -381,9 +394,9 @@ async function checkFrontAudio(browser){
   await page.goto('http://127.0.0.1:4173/front.css');
   const result=await page.evaluate(async()=>{
     const {frontAudio}=await import('/front-audio.js');
-    async function render(kind,z,blocked=false,paused=false){
+    async function render(kind,z,blocked=false,paused=false,extra={}){
       const ctx=new OfflineAudioContext(2,24000,32000);
-      const settings={volume:.7,shotVolume:1,stepVolume:.85,spatial:'stereo',light:'cloud'};
+      const settings={volume:.7,shotVolume:1,stepVolume:.85,spatial:'stereo',light:'cloud',...extra};
       const audio=frontAudio(settings,ctx);
       const p={id:0,x:0,y:0,z:0,yaw:0,alive:true,jump:0,move:0,step:1,hurt:-100,justLanded:-100};
       const at={...p,id:1,z};
@@ -413,6 +426,11 @@ async function checkFrontAudio(browser){
     for(const kind of ['toss','board','exit','reload','bump','fall','burst','arc','pack','mine']){
       data[kind]=await render(kind,7);
     }
+    data.mutedBlast=await render('burst',7,false,false,{blastVolume:0});
+    data.mutedFall=await render('fall',7,false,false,{blastVolume:0});
+    data.softBlast=await render('burst',7,false,false,{blastVolume:.2});
+    data.rain=await render('parked',7,false,false,{ambience:.75});
+    data.breeze=await render('parked',7,false,false,{ambience:.75,light:'day'});
     data.traffic=await render('traffic',7);data.parked=await render('parked',7);
     data.behindWall=await render('traffic',7,true);
     data.pair=await render('pair',7);data.convoy=await render('convoy',7);
@@ -424,13 +442,60 @@ async function checkFrontAudio(browser){
   console.log('AUDIO CHECK',JSON.stringify(result));
   for(const [kind,[left,right]] of Object.entries(result)){
     assert.ok(Number.isFinite(left+right),kind);
-    if(kind==='paused'||kind==='parked')assert.equal(left+right,0);
+    if(['paused','parked','mutedBlast','mutedFall'].includes(kind))assert.equal(left+right,0);
+    else if(kind==='rain'||kind==='breeze')assert.ok(left>.01&&right>.01&&left!==right);
     else if(kind==='left')assert.ok(left>right*2,kind);
     else if(kind==='slide'||kind==='land')assert.ok(left+right>.01,kind);
     else assert.ok(right>left*2,kind);
   }
+  assert.ok(result.softBlast[1]<result.burst[1]*.2);
+  assert.notDeepEqual(result.rain,result.breeze);
   assert.ok(result.blocked[1]<result.toss[1]*.5);
   assert.ok(result.behindWall[1]<result.traffic[1]*.25);
   assert.deepEqual(result.pair,result.convoy);
   await page.close();
+}
+
+// Capture the actual render passes in front of the Saltwind bridge. A
+// reused tile list must still redraw moving objects, visibility and light.
+async function checkBlastFrames(browser){
+  const page=await browser.newPage();
+  page.on('pageerror',e=>errors.push(String(e)));
+  page.on('console',e=>{if(e.type()==='error'&&!e.text().includes('Failed to load resource'))errors.push(e.text());});
+  try{
+    await page.goto('http://127.0.0.1:4173/front.css');
+    const {rows,jpeg}=await page.evaluate(async()=>{
+      const {Saltwind}=await import('/saltwind.js'),{FrontMatch}=await import('/front-match.js');
+      const {saltView}=await import('/front-view.js'),{saltHUD}=await import('/front-hud.js');
+      const map=new Saltwind(),game=new FrontMatch(map,{ride:'foot',seed:8170});
+      const make=()=>document.createElement('canvas');
+      const world=make(),sky=make(),sheet=make(),hudLayer=make(),haze=make(),w=704,h=396;
+      const settings={light:'sunset',quality:'high',dim:true};
+      const view={...settings,scale:1,motion:.8,zoom:0,effects:'cinema',feed:[]};
+      const graphics=saltView(map,world,sky,settings),hud=saltHUD(map,hudLayer,make(),haze);
+      const x=-43,z=0,y=map.height(x,z);
+      Object.assign(game.player,{x,y,z,yaw:0,pitch:-.065,fire:-100});
+      const cam={x,y:y+2.1,z,yaw:0,pitch:-.06,fov:1.17};
+      sheet.width=w*2;sheet.height=h*2;
+      const pen=sheet.getContext('2d'),rows=[];
+      game.fx.length=0;game.effect('burst',{x:-19,y:map.height(-19,2),z:2},2.58,{seed:34,large:true});
+      for(const [i,t] of [.18,.55,.55,3].entries()){
+        game.time=t;view.effects=i===2?'calm':'cinema';
+        if(i===3)map.restore();
+        graphics.render(game,cam,view,w,h);hud.paint(game,cam,view,graphics,w,h);
+        const u=i%2*w,v=(i>>1)*h;
+        for(const layer of [sky,world,haze,hudLayer])if(!layer.hidden)pen.drawImage(layer,u,v,w,h);
+        const m=graphics.metrics;
+        rows.push({wave:m.wave,layers:m.plumes,rays:m.blastRays,reused:m.reused,smoke:!haze.hidden});
+      }
+      return {rows,jpeg:sheet.toDataURL('image/jpeg',.87).split(',')[1]};
+    });
+    fs.writeFileSync('frames/pressure.jpg',Buffer.from(jpeg,'base64'));
+    assert.deepEqual(rows.map(r=>r.wave),[true,true,false,false]);
+    assert.deepEqual(rows.map(r=>r.layers),[1,1,1,0]);
+    assert.deepEqual(rows.map(r=>r.rays),[1,1,1,0]);
+    assert.deepEqual(rows.map(r=>r.reused),[0,1,2,2]);
+    assert.deepEqual(rows.map(r=>r.smoke),[true,true,true,false]);
+    console.log('BLAST CHECK passed',JSON.stringify(rows));
+  }finally{await page.close();}
 }

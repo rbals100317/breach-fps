@@ -157,3 +157,14 @@ export function strideCamera(f,amount,zoomed=false){
  return {height:scale*(lift-.046*f.landing-.043*f.slide),
   roll:scale*(f.bank*.0084+Math.sin(f.phase)*pace*.0024+.019*f.slide)};
 }
+
+// Preserve the player's calibrated hip and optic endpoints. The rendered
+// focal length determines the ratio during the transition in either direction.
+export function strideLookScale(display,wide,scope){
+ const tight=scope||54,ratio=scope?tight/wide:.65;
+ if(!Number.isFinite(display)||display>=wide||wide<=tight)return 1;
+ if(display<=tight)return ratio;
+ const rad=Math.PI/360,top=Math.tan(wide*rad);
+ const t=(top-Math.tan(display*rad))/(top-Math.tan(tight*rad));
+ return 1+(ratio-1)*t;
+}

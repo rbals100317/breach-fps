@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ko">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="64대64 사막 공방전 미라지 91, 대형 점령전 애시폴과 솔트윈드, 기존 전장 5개, FRONTLINE 전용 총기 5종과 공용 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 8.0 — FRONTLINE 128</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=8267d2b2e5bf"></head>
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101c23"><meta name="description" content="64대64 사막 공방전 미라지 91, 대형 점령전 애시폴과 솔트윈드, 기존 전장 5개, FRONTLINE 전용 총기 5종과 공용 총기 7종, 근접 무기 1종과 투척 장비 3종으로 CPU와 즐기는 3D FPS. 데스매치, 5대5 폭파전, 거점전과 코어 회수전. 경기 리플레이와 3D 관전, 대원 6명과 1인칭 모션, 입체 스킨 6종과 18가지 색상, 표적 연습장을 즐겨 보세요."><title>BREACH 8.1 — FRONTLINE 128</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%23121f27'/%3E%3Cpath d='M27 21h29q26 0 20 24l-9 6q17 23-10 29H27zM41 34v12h14q12-6 0-12zm0 25v11h16q11-5 0-11z' fill='%2379ddd2'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=c33398965416"><link rel="stylesheet" href="./front.css?v=8267d2b2e5bf"></head>
 <body>
 <canvas id="game" aria-label="3D 게임 화면"></canvas>
 <output id="fps" class="hidden"></output><div id="loading"><span class="brandmark">B</span><p>전장 준비 중<span class="dots">...</span></p><small>BREACH   /   TACTICAL FPS</small></div>
@@ -86,7 +86,7 @@
   <div class="fr-stage" id="frStage">
    <section role="tabpanel" id="frDeploy" aria-labelledby="frNav0" class="fr-pane">
     <div class="fr-brief">
-     <div class="fr-kicker"><i></i>FRONTLINE 8.0 &nbsp; / &nbsp; 64 vs 64</div>
+     <div class="fr-kicker"><i></i>FRONTLINE 8.1 &nbsp; / &nbsp; 64 vs 64</div>
      <div class="fr-fields" role="group" aria-label="전장 선택">
       <button type="button" data-battle="ashfall"><span>01</span>애시폴 1917</button>
       <button type="button" data-battle="saltwind"><span>02</span>솔트윈드</button>
@@ -213,6 +213,8 @@
       <label>화질<select id="frontQuality"><option value="auto">자동</option><option value="low">성능</option><option value="high">높음</option><option value="ultra">최고</option></select></label>
       <label>정밀 음영 · 외곽선 보정<select id="frFX"><option value="auto">화질에 맞춤</option><option value="off">끄기</option></select></label>
       <label>물 · 노면 반사<select id="frReflections"><option value="auto">화질에 맞춤</option><option value="off">하늘만 반사</option></select></label>
+      <label>전투 효과<select id="frEffects"><option value="auto">자동</option><option value="cinema">강화</option><option value="calm">섬광 · 잔상 줄이기</option></select></label>
+      <label>화면 정보 · J<select id="frMinimal"><option value="off">기본</option><option value="on">간소화</option></select></label>
       <label>성능 표시<select id="frMeter"><option value="off">끄기</option><option value="on">켜기</option></select></label>
      </div>
      <div class="fr-config" data-options="audio" hidden>
@@ -220,6 +222,8 @@
       <label>공간 음향<select id="frSpatial"><option value="headphones">헤드폰 · 3D</option><option value="stereo">스피커 · 스테레오</option></select></label>
       <label><span>발소리<output id="frStepVolumeRead"></output></span><input id="frStepVolume" type="range" min="0" max="1" step=".05" value=".85"></label>
       <label><span>총성 · 통과음<output id="frShotVolumeRead"></output></span><input id="frShotVolume" type="range" min="0" max="1" step=".05" value="1"></label>
+      <label><span>폭발 · 붕괴<output id="frBlastVolumeRead"></output></span><input id="frBlastVolume" type="range" min="0" max="1" step=".05" value=".85"></label>
+      <label><span>바람 · 빗소리<output id="frAmbienceRead"></output></span><input id="frAmbience" type="range" min="0" max="1" step=".05" value=".35"></label>
      </div>
      <div class="fr-config" data-options="look" hidden>
       <label><span>기본 감도<output id="frSensitivity"></output></span><input id="frontSense" type="range" min=".15" max="3" step=".05" value="1"></label>
@@ -230,7 +234,7 @@
       <label>마우스 상하 반전<select id="frInvert"><option value="off">끄기</option><option value="on">켜기</option></select></label>
      </div>
      <div class="fr-config" data-options="move" hidden>
-      <label>달리기 · Shift<select id="frRunMode"><option value="off">누르는 동안</option><option value="on">한 번 눌러 전환</option></select></label>
+      <label>달리기 · Shift<select id="frRunMode"><option value="off">누르는 동안</option><option value="on">한 번 눌러 전환</option><option value="auto">자동 질주 · Shift 걷기</option></select></label>
       <label>앉기 · C<select id="frLowMode"><option value="off">누르는 동안</option><option value="on">한 번 눌러 전환</option></select></label>
       <label>확대 · 우클릭<select id="frAimMode"><option value="off">누르는 동안</option><option value="on">한 번 눌러 전환</option></select></label>
       <label>차량 시점<select id="frDriveMode"><option value="follow">차체 따라가기</option><option value="free">시선 방향 유지</option></select></label>
@@ -328,6 +332,7 @@
      <div><b>이동 · 시점</b><span>WASD · 마우스 / 방향키</span></div>
      <div><b>승하차 · 차량 시점 복귀</b><span>E · Z</span></div>
      <div><b>가속 · 달리기</b><span>Shift</span></div>
+     <div><b>화면 정보 간소화</b><span>J</span></div>
      <div><b>제동 · 점프</b><span>Space</span></div>
      <div><b>충격 수류탄</b><span>G</span></div>
      <div><b>의료 가방</b><span>F</span></div>
@@ -350,7 +355,7 @@
     </div>
     <div id="frRules" role="tabpanel" aria-labelledby="frSub1" hidden>
     <p>B로 언제든 로드아웃을 바꿀 수 있습니다. T로 C4를 배치하고 다시 T를 누르면 폭발합니다. 다이너마이트는 T를 누른 뒤 2.5초가 지나면 폭발합니다. 폭발로 패인 땅은 경기가 끝날 때까지 남습니다.</p>
-    <p>달릴 때는 Shift, 앉기와 슬라이딩은 C를 누르세요. 일반 탭에서는 브라우저가 Ctrl+W로 창을 닫을 수 있습니다. 게임의 전체 화면 버튼을 누르면 지원하는 브라우저에서 경기 중 단축키 보호를 요청합니다.</p>
+    <p>기본 달리기는 Shift, 앉기와 슬라이딩은 C입니다. 자동 질주를 켜면 W로 뛰고 Shift를 누르는 동안 걷습니다. 일반 탭에서는 브라우저가 Ctrl+W로 창을 닫을 수 있습니다. 게임의 전체 화면 버튼을 누르면 지원하는 브라우저에서 경기 중 단축키 보호를 요청합니다.</p>
     <p>경기가 중단됐다면 같은 브라우저에서 같은 전장과 진영을 선택하세요. 복구 기록이 있으면 이어하기 버튼이 나타납니다. 기록은 이 기기에 한 경기만 남습니다.</p>
     <p id="frRuleA">거점 안에 아군만 남으면 점령을 시작합니다. 전력 900으로 출발해 대원 한 명이 탈락하면 1씩 줄고, 거점 수가 밀리면 추가로 줄어듭니다. 먼저 0이 되면 패배하며, 12분이 지나면 남은 전력으로 승부를 가립니다.</p>
     <p id="frRuleB">금색으로 표시된 격전지를 점령하고 아군만 12초간 지키면 적 전력이 18 줄고 현장의 아군은 120점을 받습니다. 교전이 시작되거나 아군이 모두 떠나면 시간이 초기화됩니다.</p>
@@ -765,29 +770,29 @@
   "./crew.js": "./crew.js?v=611d84cc5752",
   "./districts.js": "./districts.js?v=619b7e6ef818",
   "./edition.js": "./edition.js?v=5152cbaf7bdf",
-  "./effects.js": "./effects.js?v=78aee7c8454f",
+  "./effects.js": "./effects.js?v=34b82b90a4bf",
   "./environment.js": "./environment.js?v=5ba35ac11b58",
   "./feedback.js": "./feedback.js?v=dd29050e33fd",
   "./finish.js": "./finish.js?v=310435949ef3",
   "./flair.js": "./flair.js?v=559d1dd6b318",
   "./foley.js": "./foley.js?v=344b2bf2f90f",
   "./footfalls.js": "./footfalls.js?v=25bd43af37d4",
-  "./front-art.js": "./front-art.js?v=aa58f9373f41",
-  "./front-audio.js": "./front-audio.js?v=b6bec753ca04",
-  "./front-bursts.js": "./front-bursts.js?v=0cf2d9b8d4e1",
+  "./front-art.js": "./front-art.js?v=efd5bd72de29",
+  "./front-audio.js": "./front-audio.js?v=05cc621ebd7f",
+  "./front-bursts.js": "./front-bursts.js?v=cf455e7d0ab3",
   "./front-cast.js": "./front-cast.js?v=ce89338847a8",
-  "./front-coach.js": "./front-coach.js?v=1fe3ddffd455",
+  "./front-coach.js": "./front-coach.js?v=b24856112cf6",
   "./front-coast.js": "./front-coast.js?v=5edcc9e8f292",
-  "./front-control.js": "./front-control.js?v=da655b1d01a5",
+  "./front-control.js": "./front-control.js?v=dcb6a23920cc",
   "./front-desk.js": "./front-desk.js?v=4e532b5de096",
   "./front-drive.js": "./front-drive.js?v=a056878ad363",
   "./front-earth.js": "./front-earth.js?v=f562fa674c94",
-  "./front-finish.js": "./front-finish.js?v=592b08fa7a64",
+  "./front-finish.js": "./front-finish.js?v=57323a791f7e",
   "./front-fleet.js": "./front-fleet.js?v=850823e7cd51",
   "./front-flow.js": "./front-flow.js?v=3288cf5d0dc9",
   "./front-grove.js": "./front-grove.js?v=321909352947",
   "./front-harbour.js": "./front-harbour.js?v=e245904251a1",
-  "./front-hud.js": "./front-hud.js?v=5c16935b01d6",
+  "./front-hud.js": "./front-hud.js?v=83214e35648c",
   "./front-kit.js": "./front-kit.js?v=0fa284ce04b9",
   "./front-launcher.js": "./front-launcher.js?v=6e7666313027",
   "./front-livery.js": "./front-livery.js?v=903db1779664",
@@ -809,15 +814,15 @@
   "./front-sun.js": "./front-sun.js?v=109286bd4fbb",
   "./front-surface.js": "./front-surface.js?v=949d09a65860",
   "./front-surge.js": "./front-surge.js?v=3cc31860d91c",
-  "./front-tailor.js": "./front-tailor.js?v=663327cff054",
+  "./front-tailor.js": "./front-tailor.js?v=4886d743699b",
   "./front-tour.js": "./front-tour.js?v=15023903824f",
   "./front-trace.js": "./front-trace.js?v=917c7db13299",
-  "./front-view.js": "./front-view.js?v=1efd0f407b36",
+  "./front-view.js": "./front-view.js?v=3e08fcfdf184",
   "./front-village.js": "./front-village.js?v=19693d98e15b",
   "./front-vista.js": "./front-vista.js?v=5698fd6a040c",
   "./front-weather.js": "./front-weather.js?v=6f3036053761",
-  "./front.js": "./front.js?v=663f6599cb0b",
-  "./game.js": "./game.js?v=1042d8acf7ef",
+  "./front.js": "./front.js?v=4d64a42f8d84",
+  "./game.js": "./game.js?v=f4ef17bedd6f",
   "./gloves.js": "./gloves.js?v=73f7374a1167",
   "./halo.js": "./halo.js?v=f9fac46786e9",
   "./hands.js": "./hands.js?v=c21a5763a7ac",
@@ -855,7 +860,7 @@
   "./skins.js": "./skins.js?v=b833704f32ed",
   "./sound.js": "./sound.js?v=c365c52d7c84",
   "./station.js": "./station.js?v=5ea29d416417",
-  "./stride.js": "./stride.js?v=2ceaa33995fa",
+  "./stride.js": "./stride.js?v=e563e46fe24b",
   "./tape-file.js": "./tape-file.js?v=96221d0d4143",
   "./terrain.js": "./terrain.js?v=4e428f8a8741",
   "./textiles.js": "./textiles.js?v=d410a4927f67",

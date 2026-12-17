@@ -1,7 +1,7 @@
 name: FRONTLINE candidate checks
 on:
   push:
-    branches: [breach-80-rc, breach-80-soak]
+    branches: [breach-80-rc, breach-80-soak, breach-81-rc, breach-81-soak]
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,12 +27,12 @@ jobs:
           node tests/frontline-season.mjs 1 810 ashfall
           node tests/frontline-season.mjs 1 811 saltwind
       - name: Exercise both soak clients before the release freeze
-        if: github.ref == 'refs/heads/breach-80-rc'
+        if: github.ref == 'refs/heads/breach-80-rc' || github.ref == 'refs/heads/breach-81-rc'
         run: |
           node tests/front-soak.mjs .105 8170
           node tests/front-soak.mjs .105 8171 mirage
   soak:
-    if: github.ref == 'refs/heads/breach-80-soak'
+    if: github.ref == 'refs/heads/breach-80-soak' || github.ref == 'refs/heads/breach-81-soak'
     runs-on: ubuntu-latest
     timeout-minutes: 205
     steps:

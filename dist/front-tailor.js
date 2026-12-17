@@ -217,6 +217,7 @@ export function tailorFront(body,h,ally,v){
   if(v!==2)stormMantle(body,h,ally,v);
   newCoronet(h,ally,v);
   tailorInsignia(body,h,ally,v);
+  tailorOptics(body,h,ally,v);
   // Match the outer contours used by saltOperator. Everything is baked
   // into its parent joint, including the contrasting edges on the back.
   if(v===2){
@@ -393,4 +394,47 @@ function tailorInsignia(body,h,ally,v){
   stitchPath(h,lead.map(([x,y,z])=>[x,y+.004,z-.004]),.003,trim);
   h.shell(.047*s,.044,-.187,.047,.028,.024,.008,vest,[0,-s*.21,0]);
   for(let i=0;i<5;i++)h.box((.033+.007*i)*s,.044,-.201,.003,.015,.004,i===0?band:ink);
+}
+
+// All six models keep the same skeleton and draw calls. Visor highlights
+// hug the curved surface, while the hooded pair keep their eyes unobstructed.
+function tailorOptics(body,h,ally,v){
+  const {accent,band,edge,vest}=CAST_COLORS[+!ally];
+  const black=0x101c26,glass=ally?0x418a9f:0xa66835;
+  if(v!==1){
+    for(const side of [-1,1]){
+      const lens=(u,t)=>{
+        const x=.009+u*.092,y=.114+.039*t+.003*Math.sin(3.15*u);
+        const z=-.106-.06*Math.pow(1-(x/.111)**2,.43)+.002*(1-t);
+        return [side*x,y,z,.42+.66*t+.11*Math.cos(u*6)];
+      };
+      h.drape(12,4,lens,glass);
+      h.drape(12,1,(u,t)=>{
+        const [x,y,z]=lens(u,.54+.066*t+.09*u);
+        return [x,y,z-.0008,.56+.43*Math.cos(2.42*u)];
+      },ally?0xbbe7e8:0xffd497);
+      for(let i=0;i<3;i++){
+        const a=lens(.21+i*.133,.17),b=lens(.226+i*.133,.28);
+        h.link(a.slice(0,3),b.slice(0,3),.0017,.0014,i===0?edge:band);
+      }
+    }
+  }else{
+    // Woven border and opposing seam tape follow the fold at each temple.
+    for(const s of [-1,1]){
+      const fold=(u,t)=>[s*(.091+.032*u+.006*t),.201-.161*u+.008*t,-.133+.036*u-.007*t,.81+.16*Math.cos(19*u)];
+      h.drape(10,2,fold,vest);
+      for(let i=0;i<6;i++){
+        const pt=fold(.076+.151*i,.84);
+        h.box(pt[0],pt[1],pt[2]-.002,.006,.009,.004,i===1?band:edge,[0,-s*.17,s*.28]);
+      }
+    }
+  }
+  // Torso-mounted recorder with a chamfered cover and a recessed lens.
+  const x=(ally?1:-1)*.102,y=.376;
+  body.shell(x,y,-.22,.075,.082,.042,.009,black);
+  body.box(x,y,-.242,.064,.068,.009,vest);
+  body.sweep([x,y+.006,-.245],[x,y+.006,-.26],[[0,.049,.049],[.75,.046,.046],[1,.04,.04]],black,12);
+  body.sweep([x,y+.006,-.259],[x,y+.006,-.262],[[0,.033,.033],[1,.031,.031]],glass,10);
+  body.box(x-.006,y+.012,-.263,.009,.005,.002,0xd2ebe6,[0,0,.43]);
+  for(let j=0;j<3;j++)body.box(x-.019+j*.019,y-.023,-.248,.011,.005,.003,j===v?accent:black);
 }

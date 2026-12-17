@@ -34,7 +34,7 @@ export class FrontKeys{
       if(settings.crouchToggle&&slide)this.low=!this.low;
       if(this.edges.has('Space'))this.low=false;
     }
-    const out={forward,right,fast:!vehicle&&settings.runToggle?this.run:shift,
+    const out={forward,right,fast:vehicle?shift:settings.autoRun?forward>0&&!shift&&!this.down.has('KeyH'):settings.runToggle?this.run:shift,
       crouch:!vehicle&&settings.crouchToggle?this.low:low,
       jump:vehicle?held('Space'):this.edges.has('Space'),aid:this.down.has('KeyH')};
     this.edges.clear();
@@ -56,12 +56,19 @@ export function frontDeployments(saved){
 
 // Match screen displacement to the focal length of the current optics.
 // Never filter mouse deltas through character or camera inertia.
-export function frontLookRate(options,car,zoom,scope){
+export function frontLookRate(options,car,zoom,scope,display=null){
   const base=.0021*options.sensitivity*(car?options.driveSense:1);
-  if(!zoom)return base;
   const wide=car?1.14:options.fov*Math.PI/180;
   const tight=car?.545:(scope||48)*Math.PI/180;
-  return base*options.zoomSense*Math.tan(tight*.5)/Math.tan(wide*.5);
+  // Mouse events arrive between draws. Match the image actually on screen
+  // through both directions of the zoom, including a reversal mid-transition.
+  // Sprint FOV and the long lens from a previous mount never alter hip look.
+  if(display&&!display.overview&&display.kind===!!car&&Number.isFinite(display.fov)){
+    const fov=Math.min(wide,Math.max(tight,display.fov));
+    const blend=(wide-fov)/(wide-tight);
+    return base*(1+(options.zoomSense-1)*blend)*Math.tan(fov*.5)/Math.tan(wide*.5);
+  }
+  return zoom?base*options.zoomSense*Math.tan(tight*.5)/Math.tan(wide*.5):base;
 }
 export function frontStrideReset(a){
   a.velX=a.velZ=a.slideLeft=a.slideLock=a.jumpBuffer=a.running=0;

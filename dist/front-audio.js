@@ -94,9 +94,71 @@ function frontTrafficAudio(ctx,master){
   }
   return {update,pause(){for(const slot of slots)quiet(slot);}};
 }
+// Filtered stereo beds for the valley, coast and desert. Overlap the head
+// and tail, so both the samples and the filter slopes join at the seam.
+export function frontWindBed(kind,channel,rate=16000){
+  let seed=79423+channel*5183;
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2147483648-1);
+  const span=rate*5,overlap=Math.floor(rate*.2);
+  const data=new Float32Array(span+overlap);
+  const rain=kind==='rain',sand=kind==='sand',coast=kind==='coast';
+  const rateA=rain?.42:sand?.14:coast?.077:.043;
+  let low=0,base=0,body=0,drip=0;
+  for(let i=0;i<data.length;i++){
+    const n=rand();
+    body+=rateA*(n-body);low+=.041*(body-low);base+=.009*(low-base);
+    const phase=2*Math.PI*i/span;
+    const gust=.68+.18*Math.sin(phase*2+.87*channel)+.11*Math.sin(phase*5-.48*channel);
+    let v=2.7*(low-base)+(body-low)*(sand?.72:coast?.62:.33);
+    if(rain){
+      if(rand()>.994)drip=.6+.35*rand();
+      drip*=.975;
+      v=.68*v+(n-body)*(.19+drip*.4);
+    }else if(sand)v+=(n-body)*.043*gust;
+    data[i]=Math.max(-1,Math.min(1,v*gust));
+  }
+  for(let i=0;i<overlap;i++){
+    const k=.5-.5*Math.cos(Math.PI*i/overlap);
+    data[i]=data[i]*k+data[i+span]*(1-k);
+  }
+  return data.subarray(0,span);
+}
+
+function frontWeatherBus(ctx,master){
+  let profile,bed,loop,volume;
+  function stop(){
+    if(!loop)return;
+    const source=loop,level=volume;
+    loop=volume=null;
+    level.gain.setTargetAtTime(0,ctx.currentTime,.012);
+    source.onended=()=>{source.disconnect();level.disconnect();};
+    source.stop(ctx.currentTime+.066);
+  }
+  function update(game,settings){
+    const {map,player:p}=game;
+    if(!settings.ambience||!settings.volume){stop();return;}
+    const kind=settings.light==='cloud'?(map.desert?'sand':'rain'):map.rules?.water?'coast':'wind';
+    if(profile!==kind){
+      stop();profile=kind;bed=ctx.createBuffer(2,80000,16000);
+      for(let i=0;i<2;i++)bed.getChannelData(i).set(frontWindBed(kind,i));
+    }
+    if(!loop){
+      loop=ctx.createBufferSource();volume=ctx.createGain();volume.gain.value=0;
+      loop.buffer=bed;loop.loop=true;loop.connect(volume);volume.connect(master);
+      loop.start(ctx.currentTime,game.time%5);
+    }
+    const storm=kind==='rain'||kind==='sand';
+    const pace=p.car?Math.min(1,Math.abs(p.car.speed||0)/26):Math.min(.42,p.move/26);
+    const level=(storm?.129:.079)*settings.ambience*(p.car?.74:1)*(1+pace*.57);
+    volume.gain.setTargetAtTime(level,ctx.currentTime,.16);
+    loop.playbackRate.setTargetAtTime(.92+.09*pace+.038*Math.sin(game.time*.293),ctx.currentTime,.26);
+  }
+  return {update,stop};
+}
+
 export function frontAudio(settings,offline=null){
   let ctx,master,rack,motor,purr,hum,traffic,beat=0,lastHurt=-100;
-  let airBuffer,lastPass=-1,nextFoot=0;
+  let airBuffer,lastPass=-1,nextFoot=0,weather,nextBed=0,lastHeading=0,nextTraffic=0,lastEcho=-1;
   let sliding=false;
   const tones=new Set();
   const walking=new Float32Array(128),passes=new Set();
@@ -137,7 +199,7 @@ export function frontAudio(settings,offline=null){
       master.connect(fxCeiling(ctx)).connect(ctx.destination);
       rack=soundRack(ctx,master);
       if(!offline)rack.warm(FRONT_SERIES[weapon]?.rig||weapon);
-      traffic=frontTrafficAudio(ctx,master);
+      traffic=frontTrafficAudio(ctx,master);weather=frontWeatherBus(ctx,master);
       motor=ctx.createGain();motor.gain.value=0;motor.connect(master);
       purr=ctx.createOscillator();purr.type='triangle';purr.connect(motor);purr.start();
       hum=ctx.createOscillator();hum.type='sine';hum.connect(motor);hum.start();
@@ -146,7 +208,7 @@ export function frontAudio(settings,offline=null){
     rack.stage.mode(settings.spatial);
     rack.mix(settings.shotVolume);rack.foley.mix(settings.stepVolume,0);
     if(!offline&&ctx.state!=='running'){rack.prime();ctx.resume().catch(()=>{});}
-    beat=0;lastHurt=-100;lastPass=-1;nextFoot=0;walking.fill(0);sliding=false;
+    nextTraffic=nextBed=0;lastEcho=-1;beat=0;lastHurt=-100;lastPass=-1;nextFoot=0;walking.fill(0);sliding=false;
   }
   function tone(f,to,d,level,delay=0,shape='sine',clip=null){
     if(!ctx||!settings.volume||level<=0||clip&&!clip.local&&tones.size>=18)return;
@@ -173,7 +235,13 @@ export function frontAudio(settings,offline=null){
     const heading=c?.turret??p.yaw;
     const listener={x:p.x,y:p.y+p.jump+(c?1.75:p.crouch?1.1:1.59),z:p.z};
     rack.stage.view(listener,-Math.PI*.5-heading);
-    if(game.cars)traffic.update(game,listener,heading);
+    // AudioParams interpolate smoothly between these spatial samples. A fast
+    // turn still updates immediately, while regular travel uses fewer rays.
+    if(game.cars&&(game.time>=nextTraffic||Math.abs(heading-lastHeading)>.15)){
+      traffic.update(game,listener,heading);nextTraffic=game.time+.085;lastHeading=heading;
+    }
+    if(game.time>=nextBed){weather.update(game,settings);nextBed=game.time+.18;}
+    const blastMix=settings.blastVolume??1;
     if(game.time>=lastPass+.155&&p.alive&&settings.shotVolume>0){
       for(const f of game.fx){
         if(f.type!=='line'||f.start!==game.time||f.team===p.team)continue;
@@ -243,15 +311,24 @@ export function frontAudio(settings,offline=null){
         const force=(clip.blocked?.42:1)/(1+d*.05);
         rack.foley.contact('metal',.57*force,clip);
         tone(109,31,.26,.16*force,0,'triangle',clip);
-      }else if(kind==='fall'&&d<155){
+      }else if(kind==='fall'&&d<155&&blastMix>0){
         const clip=frontAudioClip(game.map,at,listener,heading,false,1);
-        const level=(value===2?.67:.43)*(clip.blocked?.54:1)/(1+d*.028);
+        const level=blastMix*(value===2?.67:.43)*(clip.blocked?.54:1)/(1+d*.028);
         rack.foley.blast(pan,level,t+.092,clip);rack.foley.glass(pan,level*.69,t+.27,clip);
         tone(85,26,.91,level*.24,.1,'triangle',clip);tone(116,52,.52,level*.13,.39,'triangle',clip);
-      }else if((kind==='wreck'||kind==='burst')&&d<205){
+      }else if((kind==='wreck'||kind==='burst')&&d<205&&blastMix>0){
         const clip=frontAudioClip(game.map,at,listener,heading,false,kind==='wreck'?1:.42);
-        const level=.96*(clip.blocked?.52:1)/(1+d*.022);
-        rack.foley.blast(pan,level,t,clip);tone(109,33,.65,level*.28,0,'triangle',clip);
+        const wreck=kind==='wreck',level=blastMix*.96*(clip.blocked?.52:1)/(1+d*.022);
+        rack.foley.blast(pan,level,t,clip);
+        tone(wreck?92:109,wreck?28:33,wreck?.88:.65,level*.28,0,'triangle',clip);
+        // One late reflection at most per group. Use the original position
+        // and mixer propagation delay, even when the vehicle has despawned.
+        if(d<76&&game.time-lastEcho>.21){
+          lastEcho=game.time;
+          const lag=clip.room.type==='lane'?.104:game.map.desert?.32:.235;
+          if(wreck)rack.foley.contact('metal',level*.63,clip,t+.142);
+          tone(67,32,.54,level*(clip.blocked?.06:.119),lag,'sine',clip);
+        }
       }else if(kind==='arc'&&d<98){
         const clip=frontAudioClip(game.map,who,listener,heading,who===p);
         const level=.105*settings.shotVolume*(clip.blocked?.47:1)/(1+.06*d);
@@ -294,13 +371,13 @@ export function frontAudio(settings,offline=null){
       if(!ctx)return;
       motor.gain.setTargetAtTime(0,ctx.currentTime,.035);
       for(const finish of tones)finish(true);
-      traffic.pause();rack.clear();
+      traffic.pause();weather.stop();rack.clear();
       for(const s of passes)s.stop();
       passes.clear();
     },
     volume(v){
       if(!ctx)return;
-      if(!v)traffic.pause();
+      if(!v){traffic.pause();weather.stop();}
       master.gain.setTargetAtTime(v,ctx.currentTime,.02);
     }
   };

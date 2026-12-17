@@ -30,7 +30,7 @@ import {createPractice} from './range.js';
 import {createArmory,iconFor} from './armory.js';
 import * as THREE from './vendor/three.module.js';
 import {Match,WEAPONS,PRIMARY,SIDEARMS,clamp,dist,lineBlocked} from './core.js';
-import {createStepView,createStride,playSurface,strideCamera} from './stride.js';
+import {createStepView,createStride,playSurface,strideCamera,strideLookScale} from './stride.js';
 import {stepSurface,createFootprints} from './footfalls.js';
 import {LEVELS,locationName,groundY,BOUNDS} from './maps.js';
 import {drawFloorPlan,planX,planZ,planWidth,planHeight} from './cartography.js';
@@ -705,7 +705,7 @@ document.addEventListener('keydown',e=>{
  }
  if(e.code==='Tab')show('scoreboard');});
 document.addEventListener('keyup',e=>{keys.delete(e.code);if(e.code==='Tab')show('scoreboard',false);});
-document.addEventListener('mousemove',e=>{if(!started||paused||shopOpen||settingsOpen||match.phase==='ended'||!match.player.alive)return;if(!locked&&!dragLook)return;const sens=settings.sensitivity*.002*(ads&&WEAPONS[match.player.slot].scope?WEAPONS[match.player.slot].scope/settings.fov:ads?.65:1);swayX=clamp(swayX+e.movementX*.000044,-.014,.014);swayY=clamp(swayY-e.movementY*.000041,-.011,.011);yaw-=e.movementX*sens;pitch=clamp(pitch-e.movementY*sens,-1.5,1.5);});
+document.addEventListener('mousemove',e=>{if(!started||paused||shopOpen||settingsOpen||match.phase==='ended'||!match.player.alive)return;if(!locked&&!dragLook)return;const sens=settings.sensitivity*.002*strideLookScale(camera.fov,+settings.fov,WEAPONS[match.player.slot].scope);swayX=clamp(swayX+e.movementX*.000044,-.014,.014);swayY=clamp(swayY-e.movementY*.000041,-.011,.011);yaw-=e.movementX*sens;pitch=clamp(pitch-e.movementY*sens,-1.5,1.5);});
 document.addEventListener('mousedown',e=>{
  if(!started||paused||shopOpen||settingsOpen||match.phase==='ended')return;
  if(!match.player.alive){

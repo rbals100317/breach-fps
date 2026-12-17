@@ -178,7 +178,7 @@ export function createBursts(T,scene,light=null){
  }
  const haze=pool(false),glow=pool(true);
  let cursor=0,lightweight=false;
- const slots=Array.from({length:count},()=>({age:0,duration:0}));
+ const slots=Array.from({length:count},()=>({age:0,duration:0,pattern:new Float64Array(154),patternSeed:-1}));
  const pulse={life:1,x:0,y:0,z:0,power:0};
  function illuminate(point,power){
   pulse.life=0;pulse.x=point.x;pulse.y=point.y;pulse.z=point.z;pulse.power=power;
@@ -199,6 +199,13 @@ export function createBursts(T,scene,light=null){
  }
  function frame(s){
   const {x,y,z,ground,seed,kind,dim}=s,a=s.age,u=a/s.duration;
+  // All random coefficients belong to the event. Reuse the existing
+  // eight slots on every replay seek, including a jump back to tick zero.
+  const pattern=s.pattern;
+  if(s.patternSeed!==seed){
+   for(let i=0;i<pattern.length;i++)pattern[i]=rand(seed+i);
+   s.patternSeed=seed;
+  }
   const flash=kind==='flash',smoke=kind==='smoke',frag=kind==='frag';
   const base=ground+.029;
   if(flash){
@@ -228,10 +235,10 @@ export function createBursts(T,scene,light=null){
     if(w<1)haze.write(4,x,base+.022,z,w,r,r,seed,.79*(1-w),seed);
     if(w<1)glow.write(4,x,base+.052,z,w,r*.952,r*.952,seed,.61*(1-w)**2*soft,seed);
     for(let i=0;i<11;i++){
-     const j=i+seed,c=rand(56+j),ang=j*2.4,t=(a-.014*c)/(.86+.51*c);
+     const j=i+seed,c=pattern[i+56],ang=j*2.4,t=(a-.014*c)/(.86+.51*c);
      if(t<0||t>=1)continue;
      const d=(1-(1-t)**4)*(1.65+2.05*c);
-     const w=.57+t*1.89+.81*rand(31+j);
+     const w=.57+t*1.89+.81*pattern[i+31];
      haze.write(1,x+Math.cos(ang)*d,base+.09+.37*t,z+Math.sin(ang)*d,t,
       w,w*(.26+.31*t),.24*Math.cos(ang)*(1-t),.84*(1-t)**1.6,c,.18);
     }
@@ -239,7 +246,7 @@ export function createBursts(T,scene,light=null){
   }
   const n=flash?4:smoke?13:11;
   for(let i=0;i<n;i++){
-   const j=seed+i,b=rand(j),c=rand(j+37),ang=2.4*j,
+   const j=seed+i,b=pattern[i],c=pattern[i+37],ang=2.4*j,
     t=(u-i*.005)/(.7+.24*c),grow=1-(1-t)**4;
    if(t<0||t>=1)continue;
    const d=(smoke?2.3:flash?.45:2.41)*grow*(.43+.61*b);
@@ -251,34 +258,47 @@ export function createBursts(T,scene,light=null){
   // Rising, individually cooled lobes. Order the outer lobes after the
   // hot centre, so the fire breaks into distinct scalloped fronts.
   for(let i=0;i<13;i++){
-   const j=seed+i,b=rand(j+2),c=rand(j+29),ang=j*2.4;
+   const j=seed+i,b=pattern[i+2],c=pattern[i+29],ang=j*2.4;
    const t=(a-.006*i)/(1.18+.72*c);
    if(t<0||t>=1)continue;
    const lift=1-(1-t)**8,d=i===0?0:lift*(.411+1.273*b);
    const size=(i?1.18:1.83)*(.401+lift*1.041+t*.91+b*.39);
    const up=i===0?.461:i%4===1?1.53:.173+c*.957;
    haze.write(0,x+Math.sin(ang)*d+.453*t*t+.17*t*Math.cos(8*t+ang),y+.127+lift*up+t*(.96+1.95*c),z+Math.cos(ang)*d,
-    t,size,size*(1+.36*c),b*6+(b-.5)*3*t,1-t**1.8,c,i===0?1:rand(j+33));
+    t,size,size*(1+.36*c),b*6+(b-.5)*3*t,1-t**1.8,c,i===0?1:pattern[i+33]);
   }
   // Silhouetted grit drops behind the bright trails. Each is a spun,
   // irregular shape in the dust draw, with no new geometry at runtime.
   for(let i=0;i<22;i++){
     // Project a smaller, sharp-edged silhouette against the hot gas.
-   const j=i+seed,b=rand(j+14),c=rand(j+7),ang=2.4*j;
+   const j=i+seed,b=pattern[i+14],c=pattern[i+7],ang=2.4*j;
    const t=a/(.65+.85*b);
    if(t>=1)continue;
-   const d=(1.43+c*3.46)*(1-(1-t)**2.4),size=.042+.14*rand(j+132);
+   const d=(1.43+c*3.46)*(1-(1-t)**2.4),size=.042+.14*pattern[i+132];
    const height=y+.216+4*t*(1-t)*(.491+1.957*b)-t*(y-ground);
    haze.write(8,x+Math.sin(ang)*d,height,z+Math.cos(ang)*d,t,
     size,size*(.317+.568*b),ang+t*(7+13*b),.978*(1-t**3),b,c);
   }
+  // Hot specks linger in the wake of the plume using the same two
+  // instanced draw calls. The low profile keeps the original short pass.
+  if(!lightweight&&a>.41){
+   for(let i=0;i<4;i++){
+    const phase=pattern[i+33],t=(a-.41-.28*phase)/1.24;
+    if(t<=0||t>=1)continue;
+    const ang=2.4*(i+seed),d=.58+1.76*pattern[i+16]+.42*t;
+    const px=x+Math.sin(ang)*d+t*(.39+.56*phase),pz=z+Math.cos(ang)*d+.11*Math.sin(ang+8*t);
+    const py=y+.23+(1.42+3.11*phase)*t-.87*t*t,heat=Math.sin(Math.PI*t)*(dim?.46:.8);
+    glow.write(6,px,py,pz,t,.114,.114,0,heat*.7);
+    glow.write(2,px,py,pz,t,.089,.027,0,heat,ang,1.26);
+   }
+  }
   for(let i=0;i<(lightweight?40:96);i++){
-   const j=seed+i,b=rand(j+7),c=rand(j+39),ang=j*2.39996;
-   const t=(a-.023*rand(j+5))/(.551+b*.727);
+   const j=seed+i,b=pattern[i+7],c=pattern[i+39],ang=j*2.39996;
+   const t=(a-.023*pattern[i+5])/(.551+b*.727);
    if(t<0||t>=1)continue;
    const radius=1.342+4.16*c,drift=1-(1-t)**2.63,d=radius*drift;
    const h=.129+3.46*b*b+.346*c,vy=4*h*(1-2*t)/Math.max(.25,2.63*radius*(1-t)**1.63);
-   const foil=rand(j+54);
+   const foil=pattern[i+54];
    const size=.017+foil*.051,span=.035+(.23+1.13*c)*(.21+foil*foil)*(1-t)**3.37;
    const sy=y+.178+4*t*(1-t)*h-t*(y-ground);
    glow.write(2,x+Math.sin(ang)*d,sy,z+Math.cos(ang)*d,t,

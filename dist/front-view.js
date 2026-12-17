@@ -1,3 +1,4 @@
+import {FrontBlastFrame} from './front-bursts.js';
 import {paintVehicleUV} from './front-coach.js';
 import {FrontNight,frontNightShader,frontIlluminant} from './front-night.js';
 import {FrontSun,frontSunShader,frontShadowTiles} from './front-sun.js';
@@ -24,6 +25,26 @@ import {coastAtlas,coastMaterial} from './front-coast.js';
 import {SaltDeck,saltScenery} from './front-sight.js';
 import {SaltRaster,saltSnapshot} from './front-software.js';
 
+// A parked or fixed vehicle otherwise repeats the identical chain of
+// collision queries for every display frame. Cache the safe end point only.
+// The actual boom still responds to input and extends continuously.
+export function frontChaseProbe(map,c,view,yaw,pitch,len){
+  const result=view.probe??={};
+  if(result.map===map&&result.clear===map.clear&&result.height===map.height&&
+    result.revision===map.revision&&result.cx===c.x&&result.cy===c.y&&result.cz===c.z&&
+    result.h===c.h&&result.yaw===yaw&&result.pitch===pitch&&result.len===len)return result;
+  const co=Math.cos(yaw),si=Math.sin(yaw),rise=-Math.sin(pitch);
+  let x=c.x,z=c.z,y=c.y+c.h+.9;
+  for(let i=1;i<=16;i++){
+    const dist=len*i/16,u=c.x-co*dist,v=c.z-si*dist;
+    const h=Math.max(c.y+c.h+.83+rise*dist,map.height(u,v)+1.5);
+    if(!map.clear(c.x,c.y+c.h+.48,c.z,u,h,v))break;
+    x=u;y=h;z=v;
+  }
+  return Object.assign(result,{map,clear:map.clear,height:map.height,revision:map.revision,
+    cx:c.x,cy:c.y,cz:c.z,h:c.h,yaw,pitch,len,x,y,z,co,si});
+}
+
 export function saltCamera(game,view,dt){
   const p=game.player,c=p.car,t=game.time;
   let cam;
@@ -49,14 +70,7 @@ export function saltCamera(game,view,dt){
     }else{
     const velocity=Math.min(1,Math.abs(c.speed)/c.top)||0;
     const len=(c.type==='scout'?8.15:10.6)+velocity*weight*.85;
-    const co=Math.cos(yaw),si=Math.sin(yaw);
-    let x=c.x,z=c.z,y=c.y+c.h+.9;
-    for(let i=1;i<=16;i++){
-      const dist=len*i/16,u=c.x-co*dist,v=c.z-si*dist;
-      const h=Math.max(c.y+c.h+.83-Math.sin(pitch)*dist,game.map.height(u,v)+1.5);
-      if(!game.map.clear(c.x,c.y+c.h+.48,c.z,u,h,v))break;
-      x=u;y=h;z=v;
-    }
+    let {x,y,z,co,si}=frontChaseProbe(game.map,c,view,yaw,pitch,len);
     // Retract instantly on contact. Let the boom extend progressively once
     // clear so passing a wall does not throw the camera back in one frame.
     const safe=Math.hypot(x-c.x,z-c.z);
@@ -115,6 +129,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
   const sun=new T.DirectionalLight(0xfff4de,2.94);
   const rim=new T.DirectionalLight(0xaccff4,1.42);
   const skyFill=new T.HemisphereLight(0xdaeeff,0x8d7d6c,1.84);
+  const rimBase=rim.color.clone(),ember=new T.Color(0xff813b);
   rim.position.set(.73,.34,-.62);hands.add(sun,rim,skyFill);
   const texture=new T.CanvasTexture(ground),atlas=new T.CanvasTexture(sheet);
   atlas.flipY=false;atlas.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
@@ -470,6 +485,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
         key.color.set(0x8dcaff);key.intensity=1.65;sun.color.set(0xa2d5ff);
         skyFill.color.set(0x809cd2);rim.color.set(0x73adf9);
       }
+      rimBase.copy(rim.color);
       if(replacement){
         if(illuminant.shadow[0]!==shadows.dx){
           shadows=new SaltShade(map,null,light);
@@ -479,7 +495,7 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
         horizon.needsUpdate=true;
       }
     },
-    render(width,height,cam,batches,dynamic,model,settings,time,game,scale){
+    render(width,height,cam,batches,dynamic,model,settings,time,game,scale,blasts,same){
       clock.value=time;
       atmosphere.value=settings.quality!=='low'&&scale>.765;
       lights.update(game,cam,settings.quality,scale,settings.dim);
@@ -491,9 +507,10 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
       eye.aspect=close.aspect=width/height;eye.fov=cam.fov*180/Math.PI;
       eye.rotation.set(cam.pitch,-cam.yaw-Math.PI/2,0,'YXZ');eye.position.set(cam.x,cam.y,cam.z);
       eye.updateProjectionMatrix();close.updateProjectionMatrix();
-      staticSet.sync(batches.props);land.sync(batches.terrain);moving(dynamic);
+      if(!same){staticSet.sync(batches.props);land.sync(batches.terrain);}
+      moving(dynamic);
       sunlight.draw(renderer,cam,map,batches,buffer,dynamic.bodies,settings,useFrontFinish(settings,scale));
-      finish.begin(renderer,width,height,eye,settings,scale);
+      finish.begin(renderer,width,height,eye,settings,scale,blasts);
       renderer.clear();renderer.render(world,eye);
       finish.resolve(renderer);
       if(model){
@@ -505,7 +522,8 @@ function saltGL(canvas,context,ground,sheet,map,getKit,shadows,sky){
         const patch=shadows.data[Math.floor(600+cam.z)*1600+Math.floor(800+cam.x)]??255;
         const daylight=night.value?.235:(patch<250?.31:1)*(key.intensity/3.1);
         sun.position.set(sx,mood.value===1?.69:1,-sz);sun.intensity=daylight*3.1;
-        rim.position.set(-sx,.45,sz);rim.intensity=1.22+daylight*.44;
+        rim.position.set(-sx,.45,sz);rim.intensity=1.22+daylight*.44+blasts.energy*3.7;
+        rim.color.copy(rimBase).lerp(ember,Math.min(1,blasts.energy*2.5));
         skyFill.intensity=1.59+daylight*.48;
         getKit().reflectedLight(.75+daylight*.44,.31+.33*daylight,angle);
         hands.scale.x=settings.left?-1:1;
@@ -531,6 +549,7 @@ export function saltView(map,canvas,back,settings){
   const softFoot=gpu?null:new SaltContact();
   const closeCast=gpu?null:new SaltCast(new THREE.Group(),map,()=>kit??=modelFactory(THREE,null,FRONT_SERIES,frontEdition));
   gpu?.setLight(light);
+  const blasts=new FrontBlastFrame();
   const {tiles,bridge}=saltTiles(map),stream=new SaltStream(),tracks=new FrontTreads();
   saltGround(map,tiles);
   const batches=saltScenery(map,tiles,bridge,!gpu),metrics={staticDraws:0,triangles:0,reused:0};
@@ -673,25 +692,29 @@ export function saltView(map,canvas,back,settings){
   function render(game,cam,view,w,h){
     frame++;camera=cam;cam.aspect=w/h;
     const quality=settings.quality;
+    blasts.select(game,cam,w,h,view,!!gpu,saltProject);
+    metrics.plumes=blasts.visible.length;metrics.blastRays=blasts.rays;
+    stream.effects=view.effects;
     const detail=quality==='auto'&&view.scale<.81?'low':quality;
     const limit=gpu?(quality==='low'?900000:quality==='ultra'?4500000:2300000):cam.overview?720000:quality==='low'?190000:quality==='ultra'?655000:386000;
     const scale=Math.min(gpu?Math.min(devicePixelRatio,1.45):1,Math.sqrt(limit/(w*h)))*(view.scale||1);
     const rw=Math.max(1,Math.round(w*scale)),rh=Math.max(1,Math.round(h*scale));
     if(!view.board&&!view.map)panorama(cam,rw,rh);
-    // Reuse depth as well as colour. Moving geometry still goes through
-    // depth testing, so a stationary player cannot see through a wall.
-    const same=!gpu&&pose.x===cam.x&&pose.y===cam.y&&pose.z===cam.z&&pose.pitch===cam.pitch&&
+    // A still camera reuses the tile selection and GPU ranges. Software
+    // also keeps a clean depth/colour snapshot. Dynamic geometry never
+    // enters the snapshot. All map edits and round resets bump revision.
+    const same=pose.x===cam.x&&pose.y===cam.y&&pose.z===cam.z&&pose.pitch===cam.pitch&&
       pose.yaw===cam.yaw&&pose.fov===cam.fov&&pose.rw===rw&&pose.rh===rh&&pose.aspect===cam.aspect&&
       pose.revision===map.revision&&pose.quality===detail;
     if(!same){
       hasBackdrop=false;
-      if(!gpu)Object.assign(pose,cam,{rw,rh,revision:map.revision,quality:detail});
+      Object.assign(pose,cam,{rw,rh,revision:map.revision,quality:detail});
       batches.select(cam,detail);
-    }
-    metrics.range=batches.range;metrics.staticDraws=gpu?Number(!!batches.terrain.length)+Number(!!batches.props.length):batches.terrain.length+batches.props.length;
-    metrics.triangles=0;
-    for(const b of batches.terrain)metrics.triangles+=b.xyz.length/9;
-    for(const b of batches.props)metrics.triangles+=b.xyz.length/9;
+      metrics.range=batches.range;metrics.staticDraws=gpu?Number(!!batches.terrain.length)+Number(!!batches.props.length):batches.terrain.length+batches.props.length;
+      metrics.triangles=0;
+      for(const b of batches.terrain)metrics.triangles+=b.xyz.length/9;
+      for(const b of batches.props)metrics.triangles+=b.xyz.length/9;
+    }else if(gpu)metrics.reused++;
     const cast=(gpu?.cast||closeCast).draw(game,cam,batches.sight,quality,view.scale,!gpu);
     metrics.actors=cast?.size||0;metrics.width=rw;metrics.height=rh;
     stream.softContact=!cam.overview&&detail!=='low'&&(gpu||quality==='high'||quality==='ultra')&&view.scale>=.81;
@@ -725,8 +748,8 @@ export function saltView(map,canvas,back,settings){
       }
     }
     if(gpu){
-      gpu.render(rw,rh,cam,batches,dynamic,model,settings,game.animationTime??time,game,view.scale);
-      metrics.post=gpu.finish.active;
+      gpu.render(rw,rh,cam,batches,dynamic,model,settings,game.animationTime??time,game,view.scale,blasts,same);
+      metrics.post=gpu.finish.active;metrics.wave=!!(metrics.post&&blasts.wave);
       metrics.reflections=gpu.finish.active?gpu.finish.uniforms.march.value:0;
       metrics.sun=gpu.sunlight.uniforms.hasSun.value;metrics.bakes=gpu.sunlight.updates;
     }
@@ -778,6 +801,6 @@ export function saltView(map,canvas,back,settings){
     ctx.drawImage(snapshot.scaled,Math.round((w-sw)*.5+dx+snapshot.x*sw),Math.round(dy+h*.35*reload+snapshot.y*sh));
     ctx.restore();
   }
-  return {render,overlay,prime,portrait,finish,setLight,primeActor:i=>(gpu?.cast||closeCast).prime(i,!gpu),metrics,get camera(){return camera;},get gpu(){return !!gpu;},get frames(){return frame;}};
+  return {render,overlay,prime,portrait,finish,setLight,blasts,primeActor:i=>(gpu?.cast||closeCast).prime(i,!gpu),metrics,get camera(){return camera;},get gpu(){return !!gpu;},get frames(){return frame;}};
 }
 

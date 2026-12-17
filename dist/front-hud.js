@@ -270,7 +270,7 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
   function pointers(game,cam,view){
     const p=game.player,target=game.focus,zone=localZone(game);
     const used=[];
-    for(const z of [target,...game.zones.filter(q=>q!==target)]){
+    for(const z of view.minimal?[target]:[target,...game.zones.filter(q=>q!==target)]){
       const at=saltProject(cam,w,h,z,17),d=game.distance(p,z);
       if(z===zone||!at||Math.abs(at.x-w*.5)<145&&at.y<151||d>465&&z!==target||at.x<27||at.x>w-27||at.y<65||at.y>.79*h)continue;
       if(used.some(pt=>Math.abs(pt.x-at.x)<93&&Math.abs(pt.y-at.y)<52))continue;
@@ -291,6 +291,7 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
         }
       }
       if(!a.alive||a===p||p.car&&a.car===p.car||a.car&&a.car.driver!==a||game.distance(a,p)>145)continue;
+      if(view.minimal&&!a.team&&a.squad!==0)continue;
       const pt=saltProject(cam,w,h,view.poses?.[a.id]||a,a.car?a.car.h+.68:2.23+a.jump-(a.crouch?.4:0));
       if(!pt||pt.x<6||pt.x>w-6||pt.y<60||pt.y>h-12)continue;
       if(a.team&&(game.distance(a,p)>88||!game.visible(p,a)))continue;
@@ -433,7 +434,7 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     const margin=small?13:26,low=h-margin;
     const width=Math.min(small?151:202,w*.224),height=width*.76;
     radarBounds={x:margin,y:low-height-29,width,height};
-    if(!small&&h>=660){
+    if(!view.minimal&&!small&&h>=660){
       const y=radarBounds.y-57,bw=(width-12)/3;
       rect(margin-2,y,width+4,50,'#071a25df');
       for(let i=1;i<4;i++){
@@ -493,7 +494,15 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     const fraction=c?c.hp/c.max:p.health/100;
     rect(-wide+17,-24,wide-105,6,'#4e626c');rect(-wide+17,-24,(wide-105)*fraction,6,fraction<.35?orange:cyan);
     text(c?Math.ceil(c.hp)+' HP':Math.ceil(p.health)+' HP',-15,-21,14,fraction<.35?orange:cyan,'right');
-    if(!c){
+    if(!c&&view.minimal){
+      const remaining=p.special[p.gadget],active=p.gadget==='c4'&&game.chargesOnMap.some(q=>q.owner===p&&q.kind==='c4');
+      const slots=[['Q',p.mines],['F',p.pack],['G',p.grenades],['X',p.charges],['T',active?'●':remaining]];
+      rect(-wide,-141,wide,25,panel);
+      for(let i=0;i<5;i++){
+        const [key,n]=slots[i],x=-wide+(i+.5)*wide/5;
+        text(key+' '+n,x,-128,11,n?i===4&&active?orange:cyan:muted);
+      }
+    }else if(!c){
       const delay=p.arcAt-game.time;
       const slots=[
         ['Q','지뢰',p.mines,p.dropAt-game.time],
@@ -529,8 +538,10 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
         text(delay>0?delay.toFixed(1)+' s':'준비',-14,-178,12,color,'right');
       }
     }
-    rect(-wide, -226,wide,21,panel);
-    text('B    로드아웃 변경',-wide*.5,-215,11,muted);
+    if(!view.minimal){
+      rect(-wide,-226,wide,21,panel);
+      text('B    로드아웃 변경',-wide*.5,-215,11,muted);
+    }
     g.restore();
     if(w>727){
       let line1=c?'E  하차      Shift  가속      Space  제동':'E  승차     Q  지뢰     F  의료 가방';
@@ -540,13 +551,14 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       if(c?.fixed)line1='고정 포대    좌클릭 아크 포    우클릭 확대    E 하차';
       else if(c?.type==='vector')line1='좌클릭 주포   우클릭 확대   X 아크   Z 정면   E 하차';
       // Give new players the movement keys first, then the nearby action.
-      if(game.time<3.5&&!c?.fixed){
+      if(!view.minimal&&game.time<3.5&&!c?.fixed){
         if(c)line1='WASD  운전    Shift  가속    Space  제동    E  하차';
-        else line1='WASD  이동    Shift  '+(view.runToggle?'달리기 전환':'길게 달리기')+(nearest?'    E  탑승':'    Space  점프');
+        else line1='WASD  이동    Shift  '+(view.autoRun?'걷기':view.runToggle?'달리기 전환':'길게 달리기')+(nearest?'    E  탑승':'    Space  점프');
       }
       if(p.launcher)line1='좌클릭   발사      X   장비 넣기';
-      if(nearest||game.time<7||p.launcher)plate(w/2,h-(small?34:45),line1,nearest||p.launcher?cyan:white,small?11:13);
+      if(nearest||!view.minimal&&game.time<7||p.launcher)plate(w/2,h-(small?34:45),line1,nearest||p.launcher?cyan:white,small?11:13);
     }
+    if(view.minimal)return;
     if(!small){
       rect(23,21,180,50,panel);text('TIDE    /    A 분대',35,37,13,cyan,'left');
       text('64 vs 64    ·    '+p.kills+' 처치   '+p.captures+' 점령',35,56,12,white,'left');
@@ -637,7 +649,13 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
       }
     }
     if(game.time-p.hit<.18)for(const d of [-1,1])for(const s of [-1,1])line(x+6*d,y+6*s,x+12*d,y+12*s,orange,2.8);
-    if(p.reload)plate(x,y+66,'재장전    '+(p.reload-game.time).toFixed(1)+'s',cyan,12);
+    if(p.reload){
+      const left=Math.max(0,p.reload-game.time),progress=1-Math.min(1,left/FRONT_ARMS[p.slot].reload);
+      const start=Math.PI*.18,arc=Math.PI*.64;
+      ring(x,y,26,ink,4,start,start+arc);
+      ring(x,y,26,cyan,2,start,start+arc*progress);
+      if(!view.minimal)plate(x,y+66,'재장전    '+left.toFixed(1)+'s',cyan,12);
+    }
     const age=game.time-p.hurt;
     if(age<.85){
       const a=p.bearing-cam.yaw-Math.PI*.5;
@@ -720,7 +738,7 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
   // character models, terrain and UI stay at their own native resolution.
   // The browser can composite this low-resolution transparent layer directly.
   // Keep the full-size HUD separate so particles never soften its labels.
-  const haze=smokeLayer||saltCanvas(1,1),veil=haze.getContext('2d'),bursts=[];
+  const haze=smokeLayer||saltCanvas(1,1),veil=haze.getContext('2d');
   function showHaze(on){
     if(smokeLayer&&Boolean(smokeLayer.hidden)===on)smokeLayer.hidden=!on;
   }
@@ -764,17 +782,11 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     g.restore();
   }
   function bloom(game,cam,view,graphics){
-    const now=game.animationTime??game.time;
-    bursts.length=0;
-    for(const f of game.fx){
-      if(now<f.start||now>=f.start+f.life)continue;
-      if(f.type!=='wreck'&&f.type!=='ion'&&f.type!=='burst'&&f.type!=='fall')continue;
-      const x=f.x-cam.x,z=f.z-cam.z;
-      if(x*x+z*z>450*450||x*Math.cos(cam.yaw)+z*Math.sin(cam.yaw)<-20)continue;
-      bursts.push(f);
-    }
+    const bursts=graphics.blasts.visible;
+    const calm=view.effects==='calm'||view.motion===0;
+    const low=view.quality==='low'||view.scale<.85;
     if(!bursts.length){showHaze(false);return;}
-    const budget=graphics.gpu?(view.scale<.85?170000:360000):(bursts.length>5||view.scale<.9?53800:82000);
+    const budget=graphics.gpu?(low?140000:view.effects==='cinema'?448000:360000):(bursts.length>5||view.scale<.9?53800:82000);
     const pixelBudget=!graphics.gpu&&view.scale<.85?42000:budget;
     const scale=Math.min(1,Math.sqrt(pixelBudget/(w*h)));
     const sw=Math.ceil(w*scale),sh=Math.ceil(h*scale);
@@ -782,25 +794,19 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
     veil.setTransform(sw/w,0,0,sh/h,0,0);
     veil.clearRect(0,0,w,h);
     let smoke=false;
-    for(const f of bursts){
-      const age=now-f.start;
-      if(f.type!=='ion'&&fire(veil,game,cam,view,w,h,f,age,g,bursts.length))smoke=true;
+    for(const {f,pt,age} of bursts){
+      if(f.type!=='ion'&&fire(veil,game,cam,view,w,h,f,age,g,bursts.length,pt))smoke=true;
     }
     if(smokeLayer)showHaze(smoke);
     else if(smoke)g.drawImage(haze,0,0,w,h);
     let lit=false;
-    for(const f of bursts){
-      const age=now-f.start;
-      if(f.type==='fall')continue;
-      if(age>.68)continue;
-      const a=saltProject(cam,w,h,f,1.8);
-      if(!a||a.x<-90||a.x>w+90||a.y<-90||a.y>h+90||a.d>180||
-         !map.clear(cam.x,cam.y,cam.z,f.x,f.y+1.8,f.z))continue;
+    for(const {f,pt:a,age} of bursts){
+      if(f.type==='fall'||age>.68||a.d>180)continue;
       const r=Math.max(13,Math.min(h*.62,a.f*(f.type!=='ion'?11:6)));
       if(!lit){
         lit=true;g.save();g.globalCompositeOperation='lighter';
       }
-      g.globalAlpha=(1-age/.68)**2*(view.motion?(view.dim ? .48 : .78):.2);
+      g.globalAlpha=(1-age/.68)**2*(calm?.10:view.dim?.48:.78);
       g.drawImage(radiance(f.type==='ion'),a.x-r,a.y-r,r*2,r*2);
     }
     if(lit)g.restore();
@@ -830,6 +836,6 @@ export function saltHUD(map,canvas,chart,smokeLayer=null){
         x+10,y+46,11,cyan,'left',700,161);
     }
   }
-  return {preview,paint,select:(x,y)=>locate(x,y,activeMap),
+  return {preview,paint,primeSmoke:fire.prime,select:(x,y)=>locate(x,y,activeMap),
     startAt:(x,y)=>locate(x,y,{x:0,y:0,width:chart.width,height:chart.height})};
 }

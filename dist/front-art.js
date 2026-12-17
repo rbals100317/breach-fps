@@ -976,15 +976,20 @@ export function saltMoving(game,cam,software=false,m=new SaltStream(),cast=null,
       if(visible(f,25)&&dist(f)<335)saltFall(m,f,age,!software&&dist(f)<117);
       m.setOrigin(0,0,0);
     }else if(f.type==='wreck'||f.type==='burst'||f.type==='pulse'||f.type==='arc'||f.type==='ion'){
-      if(f.type==='arc'||visible(f,18)&&dist(f)<510)saltBurst(m,f,age,dist(f)<119,software);
+      if(f.type==='arc'||visible(f,18)&&dist(f)<510)saltBurst(m,f,age,dist(f)<119,software||low);
       m.setOrigin(0,0,0);
     }else if(visible(f,4)&&dist(f)<160&&(f.type==='hit'||f.type==='dust')){
       const size=f.type==='hit'?.66:1.05;
       m.setOrigin(f.x,f.y,f.z,now*3);
-      for(let i=0;i<(software?4:8);i++){
+      const spark=f.type==='hit',hot=spark&&!low&&!software&&m.effects!=='calm'&&dist(f)<80;
+      const pieces=software||low?4:hot?11:8;
+      for(let i=0;i<pieces;i++){
         const x=Math.cos(i*7.3)*k*size,z=Math.sin(i*7.3)*k*size;
-        const r=(1-k)*size*.32;
-        m.box(x,(1+i%3)*size*k,z,r,r*1.23,r,f.type==='dust'?0xc3ad88:k<.47?0xffc862:0x605c56);
+        const r=(1-k)*size*(spark?.155:.32);
+        const y=(1+i%3)*size*k*(spark?1-.66*k:1);
+        if(hot&&i%3){
+          m.beam([x*.54,y*.62,z*.54],[x*1.65,y,z*1.65],r*.19,k<.32?0xffef9b:0xff9738);
+        }else m.box(x,y,z,r,r*1.23,r,spark?k<.47?0xffc862:0x605c56:0xc3ad88);
       }
       m.setOrigin(0,0,0);
     }

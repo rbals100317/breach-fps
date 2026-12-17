@@ -183,6 +183,16 @@ function coachCase(b,x,y,z,w,l,h,col){
   }
 }
 
+// Ribbed, recessed lens cells. Bake both the silver rim and the angled
+// reflection bands into the existing packet for the CPU preview.
+function coachLens(face,x,y,r,z,tone){
+  face.disk(x,y,r,z,coachMetal,12);
+  face.disk(x,y,r*.88,z+.003,coachShadow,12);
+  face.disk(x,y+.015*r,r*.73,z+.006,tone,12);
+  face.disk(x,y-.19*r,r*.47,z+.009,0x1e3443,9);
+  face.disk(x-.24*r,y+.32*r,r*.22,z+.012,0xe6f7ee,7);
+  face.disk(x+.32*r,y-.36*r,r*.085,z+.014,0xa9dbe9,5);
+}
 function coachCrawler(b,c,rotating){
   const heavy=c.model==='atlas',body={stock:heavy?0xa38d65:c.team?0x924e39:0x455f5b,role:'base'};
   const accent=c.team?0xff844b:0x65d6cd,cloth=heavy?0x787454:0x616d57;
@@ -224,6 +234,19 @@ function coachCrawler(b,c,rotating){
     top.plate(-.648,-.147,.384,.23,.265,0,body,.041);
     top.grip(-.648,-.147,.246,.267);
     top.grill(-1.323,.292,.355,.598,.068,7,0x596a64);
+    if(b.fine){
+      // Offset panoramic head stays with the turning turret.
+      const sensor=b.end(.104,2.822,-.6,1);
+      sensor.plate(0,0,.385,.224,-.082,.104,coachShadow,.035,.015);
+      coachLens(sensor,0,0,.096,.025,heavy?0xc78346:0x57afbf);
+      for(const s of [-1,1]){
+        sensor.plate(.141*s,0,.043,.143,.024,.023,body,.009);
+        sensor.bolt(.141*s,.045,.048,.012);
+        const cell=b.end(.783,2.736,s*.482,1);
+        cell.plate(0,0,.193,.09,-.014,.021,coachShadow,.016);
+        coachLens(cell,0,0,.043,.009,0x81bace);
+      }
+    }
     return;
   }
   const rear=b.end(-3.006,1.105,0,-1),nose=b.end(3.022,1.33,0,1);
@@ -277,6 +300,19 @@ function coachCrawler(b,c,rotating){
   top.plate(1.869,0,.879,.991,.06,.021,coachRubber,.125);
   top.plate(1.871,0,.793,.886,.083,.012,body,.088);
   top.numerals(1.85,0,.458,heavy?81:32,.098,coachLight);
+  if(b.fine){
+    // Pair of draped braided lines and a central keeper on the rear plate.
+    for(const y of [.99,1.058]){
+      const path=[];
+      for(let i=-5;i<=5;i++){
+        const t=i/5;
+        path.push([-3.235-.075*(1-t*t),y-.293*(1-t*t),t*.94]);
+      }
+      b.tube(path,.027,y<1?0x566263:0x818784,5);
+    }
+    rear.plate(0,-.374,.138,.207,.099,.148,body,.027,.019);
+    rear.bolt(0,-.373,.252,.036);
+  }
   for(const z of [-1,1])top.grip(1.9,z*.356,.435,.099,.028);
 }
 
@@ -298,6 +334,24 @@ function coachWheels(b,c){
   for(const s of [-1,1]){
     let end=s*z;
     const side=b.flank(0,0,s*(z+.028),s);
+    if(b.fine){
+      // Double stay, bevelled housing, turn strip and two panes. Both
+      // brackets originate inside the cabin edge, following its grade.
+      const x=bug?.59:half-.813,y=bug?1.674:1.925,off=z+.274;
+      for(const sign of [-1,1]){
+        const dy=sign*.128;
+        b.tube([[x-.086,y+dy,.766*s*z],[x+.047,y+dy,s*(z+.039)],[x-.058,y+dy*.73,s*off]],.021,coachRubber,6);
+      }
+      const mirror=b.end(x-.093,y,s*off,-1),cap=b.end(x+.015,y,s*off,1);
+      mirror.plate(0,0,.249,.434,-.117,.122,coachRubber,.065,.025);
+      cap.plate(0,.004,.217,.379,0,.038,body,.051,.018);
+      cap.plate(0,-.027,.198,.043,.042,0,coachAmber,.008);
+      mirror.plate(0,.052,.205,.262,.008,0,0x456674,.038);
+      mirror.plate(0,.112,.202,.134,.01,0,0x89acb4,.032);
+      mirror.plate(0,-.133,.198,.085,.009,0,0x263e49,.026);
+      mirror.stripe(-.092,.056,.023,.107,.013,.093,0xd6e7e7);
+      mirror.stripe(-.031,-.16,.037,.057,.012,.037,0x7a999c);
+    }
     const hx=bug?1.28:1.27;
     const hood=b.top(half-.47,hx,.447*s);
     hood.grill(0,0,bug?.47:.293,.396,.059,5,0x475358);
@@ -409,6 +463,13 @@ function coachStation(b,c){
       for(let i=-2;i<=2;i++)rail.stripe(-.101+i*.148,-.052,.086,.129,.087,.093,coachAmber);
     }else rail.numerals(0,.018,.14,71,.09,coachLight);
     rail.bolt(-.497,0,.091,.034);rail.bolt(.497,0,.091,.034);
+    if(b.fine&&j%3===0){
+      const pod=b.face([2.324*co,.593,2.324*si],[si,0,-co],upAxis);
+      pod.plate(0,0,.513,.216,-.103,.21,coachRubber,.032,.028);
+      coachLens(pod,-.115,0,.093,.109,coachAmber);
+      coachLens(pod,.115,0,.093,.109,stripe);
+      pod.plate(0,.125,.567,.048,-.095,.247,coachMetal,.012);
+    }
     top.disk(1.331*co,1.331*si,.109,1.64,stripe,7);
     top.disk(1.331*co,1.331*si,.067,1.651,coachRubber,6);
   }

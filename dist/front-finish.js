@@ -26,6 +26,7 @@ export class FrontFinish{
     const geom=new T.BufferGeometry();
     geom.setAttribute('position',new T.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3));
     const uniforms=this.uniforms={
+      shock:{value:new T.Vector4()},waveGain:{value:0},
       image:{value:target.texture},depthMap:{value:target.depthTexture},
       up:{value:new T.Vector3()},march:{value:0},pixel:{value:new T.Vector2()},optics:{value:new T.Vector3()},sunset:{value:0},strength:{value:1}
     };
@@ -41,7 +42,8 @@ export class FrontFinish{
         uniform vec2 pixel;
         uniform vec3 optics,up;
         uniform int march;
-        uniform float sunset,strength;
+        uniform vec4 shock;
+        uniform float sunset,strength,waveGain;
         float distanceAt(vec2 p){
           float u=texture2D(depthMap,p).r;
           return optics.x*optics.y/(optics.y+(optics.x-optics.y)*u);
@@ -131,6 +133,24 @@ export class FrontFinish{
             occlusion*=1.-smoothstep(54.,108.,z);
             scene*=1.-vec3(.133,.127,.109)*min(2.4,occlusion)*strength;
           }
+          // Refract only the annulus behind a visible blast, in the existing
+          // finish pass. Never displace the weapon, HUD, or nearer scenery.
+          if(waveGain>0. && z>shock.z-.55){
+            vec2 radial=(p-shock.xy)/pixel;
+            float d=length(radial);
+            float radius=(1.+10.*(1.-(1.-shock.w)*(1.-shock.w)))*optics.z/shock.z;
+            float width=max(2.2,radius*.135);
+            float u=(d-radius)/width;
+            if(abs(u)<1. && d>1.){
+              float k=(1.-u*u)*waveGain;
+              vec2 q=p+pixel*(radial/d)*(clamp(width*.38,1.,6.)*(1.-2.*u*u)*k);
+              vec4 other=texture2D(image,q);
+              if(other.a>.45 && distanceAt(q)>shock.z-.55){
+                scene=mix(scene,other.rgb,.61*k);
+                scene+=vec3(.072,.041,.016)*k*max(0.,1.-abs(u)*2.);
+              }
+            }
+          }
           // A restrained highlight shoulder and local bloom. No prior frame
           // or temporal averaging: a quick pan leaves no trails.
           vec3 glint=max(around.rgb-.58,vec3(0.));
@@ -153,13 +173,20 @@ export class FrontFinish{
     this.scene=new T.Scene();this.scene.add(surface);
     this.camera=new T.Camera();this.target=target;
   }
-  begin(renderer,width,height,eye,settings,scale){
+  begin(renderer,width,height,eye,settings,scale,blasts){
     this.active=useFrontFinish(settings,scale);
     this.linear.value=this.active;
     if(!this.active)return;
     if(!this.target)this.setup(width,height);
     if(width!==this.target.width||height!==this.target.height)this.target.setSize(width,height);
     const u=this.uniforms;
+    const wave=blasts?.wave;
+    u.waveGain.value=0;
+    if(wave){
+      const t=wave.age/.74;
+      u.shock.value.set(wave.pt.x/blasts.width,1-wave.pt.y/blasts.height,wave.pt.d,t);
+      u.waveGain.value=blasts.amplitude*(1-t)*(wave.f.large||wave.f.type==='wreck'?1:.76);
+    }
     u.pixel.value.set(1/width,1/height);
     u.optics.value.set(eye.near,eye.far,height*.5*eye.projectionMatrix.elements[5]);
     u.march.value=frontReflectionSteps(settings,scale);

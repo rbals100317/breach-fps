@@ -34,6 +34,8 @@ export function openFront(){
   let sharedLight=['day','sunset','cloud','moon'].includes(lightParam);
   const num=(n,value,min,max)=>Number.isFinite(+n)?clamp(+n,min,max):value;
   const settings={
+    effects:['calm','cinema'].includes(saved.effects)?saved.effects:'auto',minimal:saved.minimal===true,
+    autoRun:saved.autoRun===true,blastVolume:num(saved.blastVolume,.85,0,1),ambience:num(saved.ambience,.35,0,1),
     livery:Object.hasOwn(FRONT_LIVERIES,saved.livery)?saved.livery:'stock',
     reflections:saved.reflections==='off'?'off':'auto',
     quality:levels.includes(saved.quality)?saved.quality:'auto',
@@ -41,7 +43,7 @@ export function openFront(){
     fov:num(saved.fov??classic.fov,75,55,105),
     zoomSense:num(saved.zoomSense,1,.25,2),driveSense:num(saved.driveSense,1,.25,2),
     motion:num(saved.motion,num(classic.movement,80,0,120)/100,0,1.2),
-    invert:saved.invert===true,runToggle:saved.runToggle===true,crouchToggle:saved.crouchToggle===true,
+    invert:saved.invert===true,runToggle:saved.autoRun!==true&&saved.runToggle===true,crouchToggle:saved.crouchToggle===true,
     aimToggle:saved.aimToggle===true,driveMode:saved.driveMode==='free'?'free':'follow',
     fx:saved.fx==='off'?'off':'auto',left:classic.handSide==='left',
     sensitivity:num(saved.sensitivity??classic.sensitivity,1,.15,3),
@@ -163,6 +165,7 @@ export function openFront(){
       mirageRole:selectedRole,field:selectedField,weapon:primary.value,gadget:gadget.value,
       side:side.value,difficulty:difficulty.value,volume:settings.volume,
       stepVolume:settings.stepVolume,shotVolume:settings.shotVolume,spatial:settings.spatial,
+      effects:settings.effects,minimal:settings.minimal,autoRun:settings.autoRun,blastVolume:settings.blastVolume,ambience:settings.ambience,
       fov:settings.fov,zoomSense:settings.zoomSense,driveSense:settings.driveSense,motion:settings.motion,
       invert:settings.invert,runToggle:settings.runToggle,crouchToggle:settings.crouchToggle,
       aimToggle:settings.aimToggle,driveMode:settings.driveMode,fx:settings.fx,reflections:settings.reflections,livery:settings.livery,
@@ -235,6 +238,18 @@ export function openFront(){
     else if(i!==null)tour.open(i);
   };
   select();
+  // Warm one small noise texture per idle slice, even if the loadout changes.
+  let nextCloud=0;
+  function warmCloud(){
+    if(document.hidden||state!=='intro')return;
+    hud.primeSmoke(nextCloud++);
+    if(nextCloud<4)queueCloud();
+  }
+  function queueCloud(){
+    if(window.requestIdleCallback)window.requestIdleCallback(warmCloud,{timeout:900});
+    else setTimeout(warmCloud,110);
+  }
+  queueCloud();
   // Only spend idle time on the chosen loadout, never all combinations.
   let warmGeneration=0;
   function warm(){
@@ -276,10 +291,10 @@ export function openFront(){
   sense.oninput=()=>{settings.sensitivity=+sense.value;desk.values(settings,view);save();};
   const tunePages=root.querySelectorAll('[data-options]'),tuneButtons=root.querySelectorAll('[data-tune]');
   const descriptions={
-    image:'물과 젖은 노면의 물체 반사는 WebGL 2와 정밀 음영을 켜면 적용돼요. 성능 모드에서는 꺼집니다.',
-    audio:'발소리와 총성은 전체 음량에 맞춰 조절됩니다. 변경한 소리는 경기 시작·재개 시 적용됩니다.',
+    image:'강화 효과는 화염과 불씨를 늘립니다. 충격파 굴절은 WebGL 2 정밀 음영에서 보입니다.',
+    audio:'전장과 날씨에 따라 바람과 빗소리가 달라집니다. 변경한 음량은 경기 시작·재개 시 적용됩니다.',
     look:'확대·차량 감도는 기본 감도에 곱해져요.',
-    move:'달리다가 C로 슬라이딩합니다. 차량에서 Z로 정면을 봅니다.'
+    move:'자동 질주 시 W로 뛰고 Shift로 걷습니다. 달리다가 C로 슬라이딩하고, 차량에서는 Z로 정면을 봅니다.'
   };
   let group='image';
   function tuneNote(){
@@ -309,14 +324,20 @@ export function openFront(){
   });
   const percent=v=>Math.round(v*100)+'%';
   const slides=[['frStepVolume','stepVolume',percent],['frShotVolume','shotVolume',percent],
+    ['frBlastVolume','blastVolume',percent],['frAmbience','ambience',percent],
     ['frZoom','zoomSense',v=>v.toFixed(2)+'×'],['frDriveSense','driveSense',v=>v.toFixed(2)+'×'],
     ['frFov','fov',v=>Math.round(v)+'°'],['frMotion','motion',v=>Math.round(v*100)+'%']];
-  const switches=[['frRunMode','runToggle'],['frLowMode','crouchToggle'],['frAimMode','aimToggle'],['frInvert','invert']];
+  const switches=[['frMinimal','minimal'],['frLowMode','crouchToggle'],['frAimMode','aimToggle'],['frInvert','invert']];
   function tuneValues(){
     for(const [id,k,label] of slides){
       el(id).value=settings[k];el(id+'Read').textContent=label(settings[k]);
     }
     for(const [id,k] of switches)el(id).value=settings[k]?'on':'off';
+    el('frRunMode').value=settings.autoRun?'auto':settings.runToggle?'on':'off';
+    el('frEffects').value=settings.effects;
+    view.minimal=settings.minimal;view.autoRun=settings.autoRun;
+    view.effects=reduce.matches?'calm':settings.effects;
+    settings.dim=view.dim=view.effects==='calm'||classic.flare!=='full';
     el('frSpatial').value=settings.spatial;
     el('frReflections').value=settings.reflections;
     el('frFX').value=settings.fx;el('frDriveMode').value=settings.driveMode;
@@ -330,19 +351,24 @@ export function openFront(){
   reduce.addEventListener?.('change',tuneValues);
   for(const [id,k] of slides)el(id).oninput=()=>{settings[k]=+el(id).value;applyTune();};
   for(const [id,k] of switches)el(id).onchange=()=>{settings[k]=el(id).value==='on';applyTune();};
+  el('frEffects').onchange=()=>{settings.effects=el('frEffects').value;applyTune();};
+  el('frRunMode').onchange=()=>{
+    const mode=el('frRunMode').value;
+    settings.runToggle=mode==='on';settings.autoRun=mode==='auto';applyTune();
+  };
   el('frDriveMode').onchange=()=>{settings.driveMode=el('frDriveMode').value;applyTune();};
   el('frReflections').onchange=()=>{settings.reflections=el('frReflections').value;applyTune();};
   el('frSpatial').onchange=()=>{settings.spatial=el('frSpatial').value;applyTune();};
   el('frFX').onchange=()=>{settings.fx=el('frFX').value;applyTune();};
   el('frDefaults').onclick=()=>{
     if(group==='image'){
-      Object.assign(settings,{quality:'auto',fx:'auto',reflections:'auto'});
+      Object.assign(settings,{quality:'auto',fx:'auto',reflections:'auto',effects:'auto',minimal:false});
       adaptive.reset();view.scale=1;view.stats=false;
     }else if(group==='audio'){
-      Object.assign(settings,{volume:.6,stepVolume:.85,shotVolume:1,spatial:'headphones'});
+      Object.assign(settings,{volume:.6,stepVolume:.85,shotVolume:1,blastVolume:.85,ambience:.35,spatial:'headphones'});
       audio.volume(settings.volume);
     }else if(group==='look')Object.assign(settings,{sensitivity:1,zoomSense:1,driveSense:1,fov:75,invert:false,motion:.8});
-    else Object.assign(settings,{runToggle:false,crouchToggle:false,aimToggle:false,driveMode:'follow'});
+    else Object.assign(settings,{autoRun:false,runToggle:false,crouchToggle:false,aimToggle:false,driveMode:'follow'});
     applyTune();
   };
   tuneTab('image');tuneValues();
@@ -578,6 +604,11 @@ export function openFront(){
       if(code==='ArrowRight'||code==='PageDown'||code==='End'){view.scorePage=1;e.preventDefault();}
       lastDraw=0;return;
     }
+    if(code==='KeyJ'&&!view.map&&p.alive){
+      settings.minimal=!settings.minimal;applyTune();
+      game.note(view.minimal?'화면 정보 간소화   ·   J 복원':'기본 화면 정보',1.45);
+      return;
+    }
     if(code==='KeyI'){view.stats=!view.stats;desk.values(settings,view);save();return;}
     if(code==='KeyM'&&p.alive){strategy(!view.map);return;}
     if(!p.alive||view.map){
@@ -632,7 +663,7 @@ export function openFront(){
       if(middle&&Math.hypot(e.clientX-middle.x,e.clientY-middle.y)>4)middle=null;
     }
     const p=game.player;
-    const speed=frontLookRate(settings,p.car,aim&&!p.reload&&!p.launcher,FRONT_ARMS[p.slot].scope);
+    const speed=frontLookRate(settings,p.car,aim&&!p.reload&&!p.launcher,FRONT_ARMS[p.slot].scope,view.last);
     look(e.movementX*speed,e.movementY*speed*(settings.invert?-1:1));
   });
   screen.oncontextmenu=e=>e.preventDefault();
@@ -765,6 +796,7 @@ export function openFront(){
   window.breachDiagnostics=()=>({
     ready:true,mode:'frontline',state,field:map.rules.id,
     mix:{volume:settings.volume,shotVolume:settings.shotVolume,stepVolume:settings.stepVolume,spatial:settings.spatial},
+    effectMode:view.effects,minimal:view.minimal,autoRun:settings.autoRun,ambience:settings.ambience,blastVolume:settings.blastVolume,
     livery:settings.livery,reflections:settings.reflections,
     primary:view.overview?primary.value:game.loadout,side:view.overview?side.value:game.sidearm,gadget:view.overview?gadget.value:game.gadget,
     hull:game.player.car?.yaw,turret:game.player.car?.turret,
@@ -783,7 +815,7 @@ export function openFront(){
     squadSpawn:game.squadSpawn,command:game.command,spawnId:game.spawnId,map:view.map,scoreboard:view.board,scorePage:view.scorePage+1,teamSize:FRONT.teamSize,squads:FRONT.squads.length*2,
     damaged:map.modified.size,grenades:game.player.grenades,charges:game.player.charges,boxes:game.boxes.length,mines:game.mines.length,stats:{...game.stats}
   });
-  document.title='BREACH 8.0 — '+map.rules.title+' / FRONTLINE 128';
+  document.title='BREACH 8.1 — '+map.rules.title+' / FRONTLINE 128';
   el('game').classList.add('hidden');el('loading').classList.add('hidden');
   root.hidden=false;
   // A shared showroom link never changes the saved outfit or starts a match.
